@@ -46,8 +46,8 @@
         h("h1", {}, ["Altersvorsorge-Vergleich"]),
         h("p", { class: "lead" }, ["Dieselbe Sparrate, verschiedene Wege: Was wird aus deinem Geld in Bitcoin, ETF, Immobilie, Gold oder einem geförderten Vorsorgeprodukt?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So wird gerechnet"]), h("div", { html:
-          "<p><b>Stichtag wie im DCA-Plan</b>: " + n + (n === 1 ? " Sparjahr" : " Sparjahre") + " = " + R.startYear + (n > 1 ? "–" + R.endYear : "") + ", je 12 Monatsraten. <b>Bitcoin</b>: Jeden Monat wird für die Sparrate gekauft, alle Käufe eines Jahres zum Modellkurs am 1.1. dieses Jahres. Bewertet wird jedes Jahr zum Kurs am 1.1. des Jahres, der Endwert also zum Kurs am 1.1." + R.endYear + " (letztes Sparjahr) – genau wie im DCA-Plan, damit gleiche Eingaben gleiche Zahlen ergeben.</p>" +
-          "<p><b>Andere Pfade</b>: gleiche Zahl an Monatsraten. Einzahlung am Monatsanfang, danach ein Monat Rendite (Jahresrendite in Monatsschritte umgerechnet, Zinseszins). Zuschüsse und Steuerboni werden einmal im Jahr nach der 12. Rate gutgeschrieben und weiter verzinst. Höchstbeträge in fremder Währung werden mit dem heutigen Wechselkurs umgerechnet.</p>" +
+          "<p><b>Zeitraum</b>: " + n + (n === 1 ? " Sparjahr" : " Sparjahre") + " = " + R.startYear + (n > 1 ? "–" + R.endYear : "") + ", je 12 Monatsraten. <b>Bitcoin</b>: Jeden Monat wird für die Sparrate gekauft, im laufenden Jahr zum heutigen Kurs, danach alle Käufe eines Jahres zum Modellkurs am 1.1. dieses Jahres. Bewertet wird jedes Jahr zum Kurs am 1.1. des Jahres, der Endwert also zum Kurs am 1.1." + R.endYear + " (letztes Sparjahr).</p>" +
+          "<p><b>Andere Pfade</b>: gleiche Zahl an Monatsraten. Einzahlung am Monatsanfang, danach ein Monat Rendite (Jahresrendite ÷ 12, monatlicher Zinseszins). Zuschüsse und Steuerboni werden einmal im Jahr nach der 12. Rate gutgeschrieben und weiter verzinst. Höchstbeträge in fremder Währung werden mit dem heutigen Wechselkurs umgerechnet.</p>" +
           "<p><b>Höchstbeträge</b>: Bei bAV, Rürup und Altersvorsorgedepot ist der Höchstbetrag ein Förderdeckel – die ganze Rate fließt ins Produkt, gefördert wird nur der Teil bis zum Höchstbetrag. Bei Säule 3a, 401(k) und Roth IRA ist er eine gesetzliche Einzahlungsgrenze – ins Produkt geht nur der Höchstbetrag, der Überschuss wird im ETF angelegt (ausgewiesen als „+ Überschuss im ETF“).</p>" +
           "<p><b>Immobilie (Eigenkapital-Sicht)</b>: Zuerst wird die Sparrate angespart (Zins " + F().num(+I.immoSave || 0, 1) + " %, z. B. Tagesgeld). Gekauft wird im ersten Monat, in dem das Angesparte als Eigenkapital (" + F().num(100 - I.immoLtv, 0) + " %) reicht: Das Darlehen (" + F().num(I.immoRate, 1) + " % Zins) ist so groß, dass die Monatsrate gleich der Sparrate ist und es bis zum Ende genau getilgt wird; Kaufpreis = Angespartes + Darlehen. Bis zum Kauf ist der Wert das Angesparte, danach Objektwert (" + F().num(I.immoGrowth, 1) + " % Wertsteigerung p. a.) minus Restschuld. Vereinfacht: Miete bzw. gesparte Miete deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern.</p>" +
           "<p>Steuern auf Erträge und Auszahlungen sind nicht berücksichtigt. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
@@ -99,7 +99,7 @@
       var b = R.btc, n = R.years, top = R.ranking[0].final, box = h("section", { class: "card" });
       var real = I.real ? " (heutige Kaufkraft)" : "";
       if (b) box.appendChild(h("p", { class: "vg-head" }, ["Bitcoin nach " + n + (n === 1 ? " Jahr: " : " Jahren: ") + F().money(b.final) + real]));
-      box.appendChild(h("p", { class: "mut" }, ["Eigene Einzahlungen " + F().money(R.deposits) + " · Bitcoin bewertet zum Kurs am 1.1." + R.endYear + " (wie DCA-Plan)" +
+      box.appendChild(h("p", { class: "mut" }, ["Eigene Einzahlungen " + F().money(R.deposits) + " · Bitcoin bewertet zum Kurs am 1.1." + R.endYear + "" +
         (b ? " · Bitcoin " + F().num(b.multiple, 1) + "-fach, " + F().btc(b.rows[b.rows.length - 1].btc, 4) + (I.floorOnly ? " · nur unteres Band" : "") : " · Bitcoin ist nicht ausgewählt")]));
       box.appendChild(h("div", { class: "vg-rank" }, R.ranking.map(function (p) {
         var w = top > 0 ? Math.max(0.5, p.final / top * 100) : 0;
@@ -129,7 +129,7 @@
           h("div", { class: "seg small", role: "group", "aria-label": "Achse" }, [["lin", "linear"], ["log", "logarithmisch"]].map(function (o) {
             return h("button", { type: "button", class: S.scale === o[0] ? "on" : "", onclick: function () { S.scale = o[0]; BN.store.set("vergleich:scale", o[0]); draw(); } }, [o[1]]);
           }))]),
-        h("p", { class: "mut sm" }, ["Bitcoin zum Kurs am 1.1. des Planjahres (wie DCA-Plan), andere Pfade nach den 12 Raten des Jahres."]),
+        h("p", { class: "mut sm" }, ["Bitcoin zum Kurs am 1.1. des Planjahres, andere Pfade nach den 12 Raten des Jahres."]),
         BN.ui.chart({ type: "line", data: { labels: labels, datasets: ds }, options: {
           plugins: { tooltip: { callbacks: { label: function (it) { return it.dataset.label + ": " + F().money(it.parsed.y); } } } },
           scales: { y: { type: log ? "logarithmic" : "linear", ticks: { callback: function (v) { return log && !/^[125]/.test(String(v)) ? "" : F().short(v); } } } }

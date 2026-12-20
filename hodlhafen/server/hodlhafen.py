@@ -22,7 +22,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 APP_DIR = os.environ.get("STAPEL_APP", "/app")
 DATA_DIR = os.environ.get("STAPEL_DATA", "/data")
 PORT = int(os.environ.get("STAPEL_PORT", "8099"))

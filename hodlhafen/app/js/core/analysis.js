@@ -164,7 +164,7 @@
   /* Sparplan mit monatlicher Verzinsung: Einzahlung am Monatsanfang, dann ein Monat Rendite.
      Zulage einmal je Jahr am Jahresende (nach Dezember). Rückgabe je Jahr {year, k, deposit, bonus, value} */
   function ratePath(rate, years, retPct, bonusFn) {
-    var g = Math.pow(1 + retPct / 100, 1 / 12), bal = 0, dep = 0, bon = 0, rows = [];
+    var g = 1 + retPct / 100 / 12, bal = 0, dep = 0, bon = 0, rows = [];   // nominaler Jahreszins / 12, monatlich verzinst
     for (var k = 1; k <= years; k++) {
       for (var mo = 0; mo < 12; mo++) { bal = (bal + rate) * g; dep += rate; }
       var b = bonusFn ? bonusFn(rate * 12) : 0; bal += b; bon += b;
@@ -176,10 +176,12 @@
      = BTC × Kurs am 1.1. dieses Jahres – dieselbe Konvention wie BN.calc.dca (Endwert = BTC × Kurs 1.1. des letzten Sparjahres). */
   function btcPath(rate, years, startYear, opt, cur) {
     var m = M(), fx = m.fx(cur), P = BN.calc.dca.monthPricer(opt, startYear, startYear + years + 1, fx), btc = 0, dep = 0, rows = [];
+    var cy = m.currentYear(), spot = (opt && opt.override && opt.override[cy] != null ? opt.override[cy] : m.D.spot.USD) * fx;
     for (var k = 1; k <= years; k++) {
       var y = startYear + k - 1;
-      for (var mo = 0; mo < 12; mo++) { btc += rate / P(y, mo); dep += rate; }
-      var px = P.year(y);
+      // laufendes Jahr: alle zwölf Raten ab heute zum aktuellen Kurs (vergangene Monate zählen nicht)
+      for (var mo = 0; mo < 12; mo++) { btc += rate / (y === cy ? spot : P(y, mo)); dep += rate; }
+      var px = y === cy ? spot : P.year(y);
       rows.push({ k: k, deposit: dep, bonus: 0, value: btc * px, btc: btc, price: px });
     }
     return rows;
@@ -215,7 +217,7 @@
   }
 
   function compare(inp, priceOverride) {
-    var m = M(), I = Object.assign({}, VDEFAULTS, inp), cy = m.currentYear(), y0 = cy + 1;
+    var m = M(), I = Object.assign({}, VDEFAULTS, inp), cy = m.currentYear(), y0 = cy;   // Start im laufenden Jahr (erste Rate zum heutigen Kurs)
     var n = Math.max(1, Math.min(50, Math.round(+I.years || 1))), rate = Math.max(0, +I.rate || 0), cur = I.cur || "EUR";
     var allowed = COUNTRY_PATHS[I.country] || COUNTRY_PATHS.other;
     var ids = (I.paths || []).filter(function (id) { return allowed.indexOf(id) >= 0; });

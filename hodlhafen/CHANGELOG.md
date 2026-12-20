@@ -1,3 +1,8 @@
+## 1.0.4
+
+- Altersvorsorge-Vergleich: Sparplan startet im laufenden Jahr (erste Raten zum heutigen Kurs), Endwert zum 1.1. des letzten Sparjahres.
+- ETF und Vorsorgeprodukte: Jahresrendite ÷ 12 als Monatszins.
+
 ## 1.0.3
 - Letzte Reste der Benachrichtigungen entfernt; das Add-on braucht keinen Zugriff mehr auf Home-Assistant-Dienste.
 - Monte-Carlo-Simulation neu abgestimmt (Jahresschritte ab heute, φ = 0,5, σ = 0,5).
