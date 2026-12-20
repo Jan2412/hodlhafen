@@ -34,8 +34,11 @@
       return k in mem ? JSON.parse(mem[k]) : def;
     },
     set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, v); },
-    del: function (k) { delete mem[k]; try { localStorage.removeItem("stapel:" + k); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, null); }
+    del: function (k) { delete mem[k]; try { localStorage.removeItem("stapel:" + k); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, null); },
+    // Browser-Zwischenspeicher leeren (nach dem Zurückspielen einer Sicherung im Add-on)
+    clearLocal: function () { mem = {}; try { localKeys().forEach(function (lk) { localStorage.removeItem(lk); }); } catch (e) { } }
   };
+  function localKeys() { var out = []; for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf("stapel:") === 0) out.push(lk); } return out; }
 
   /* Home-Assistant-Add-on: Dienst unter relativer Adresse api/… (Ingress). Ohne Add-on schlägt api/info fehl → normaler Modus. */
   BN.server = {
@@ -63,7 +66,11 @@
       }).then(function (res) {
         if (!res) return;
         var store = res[0] || {}, keys = Object.keys(store);
-        if (keys.length) keys.forEach(function (k) { var s = JSON.stringify(store[k]); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } });
+        if (keys.length) {
+          // Das Add-on ist maßgeblich: im Browser liegengebliebene Schlüssel (z. B. auf einem anderen Gerät gelöscht) entfernen
+          try { localKeys().forEach(function (lk) { if (!(lk.slice(7) in store)) localStorage.removeItem(lk); }); } catch (e) { }
+          keys.forEach(function (k) { var s = JSON.stringify(store[k]); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } });
+        }
         else { // erstes Öffnen: vorhandene Browserdaten ins Add-on übernehmen
           try { for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf("stapel:") === 0) S.req("PUT", "api/store/" + encodeURIComponent(lk.slice(7)), JSON.parse(localStorage.getItem(lk))).catch(function () { }); } } catch (e) { }
         }

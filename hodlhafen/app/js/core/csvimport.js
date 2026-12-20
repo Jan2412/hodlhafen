@@ -286,7 +286,7 @@
       date: ["timestamp", "date (utc)"], type: ["transaction type"], outAsset: ["outgoing asset"], outAmount: ["outgoing amount"],
       inAsset: ["incoming asset"], inAmount: ["incoming amount"], feeAsset: ["fee asset"], fee: ["fee amount"], txid: ["transaction id", "trx. id"], note: ["note"] },
       detect: ["blockpit id", "outgoing asset", "incoming asset", "outgoing amount", "incoming amount", "integration name"] },
-    bitvavo: { label: "Bitvavo", mode: "single", feeIncluded: false, fields: {
+    bitvavo: { label: "Bitvavo", mode: "single", feeIncluded: true, withdrawalFeeIncluded: true, fields: {  // geprüft mit echtem Export 2025: Bezahlt = Gegenwert + Gebühr; Auszahlungsmenge enthält die Netzwerkgebühr
       date: ["date", "datum"], type: ["type", "typ"], asset: ["currency", "valuta"], btc: ["amount", "bedrag"],
       fiat: ["received / paid amount", "eur received / paid", "received / paid", "received/paid amount", "ontvangen / betaald"],
       cur: ["received / paid currency", "received/paid currency", "quote currency"], fee: ["fee amount", "fee", "kosten"], feeAsset: ["fee currency"],
@@ -528,6 +528,8 @@
           else if (!feeAs || isFiat(feeAs)) { o.feeFiat = Math.abs(feeV); o.feeCur = feeAs ? normCur(feeAs) : null; }
         }
         if (map.feeBtc != null) o.feeBtc = Math.abs(num(col(r, "feeBtc")) || 0);
+        // Börsen wie Bitvavo weisen bei Auszahlungen die Menge inklusive Netzwerkgebühr aus: angekommen ist Menge − Gebühr
+        if (t.withdrawalFeeIncluded && o.kind === "withdrawal" && o.feeBtc > 0) o.btc = Math.max(0, o.btc - o.feeBtc);
         if (map.wallet != null && opts.resolveWallet && col(r, "wallet")) o.wallet = opts.resolveWallet(col(r, "wallet"));
         if (map.toWallet != null && opts.resolveWallet && col(r, "toWallet")) o.toWallet = opts.resolveWallet(col(r, "toWallet"));
         if (map.account != null) o.account = col(r, "account");

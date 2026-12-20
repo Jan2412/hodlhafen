@@ -1,3 +1,9 @@
+## 1.2.0
+
+- Meine Daten: Tagessicherungen auflisten und mit einem Klick zurückspielen. Der Stand davor wird ebenfalls gesichert.
+- Bitvavo-Import mit echtem Export geprüft und korrigiert: Gebühren wurden beim Kauf doppelt gezählt, Auszahlungen enthielten die Netzwerkgebühr zweimal.
+- Geräteabgleich: Im Add-on gelöschte Einträge verschwinden jetzt auch aus dem Browser-Zwischenspeicher anderer Geräte.
+
 ## 1.1.1
 
 - Tägliche Sicherung des Datenstands im Add-on (letzte 14 Tage), zusätzlich zu den Home-Assistant-Backups.

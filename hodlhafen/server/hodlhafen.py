@@ -25,7 +25,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 
 
 def env(name, default=""):
@@ -352,6 +352,52 @@ def backup_store():
         log("Sicherung von store.json fehlgeschlagen:", e)
 
 
+BACKUP_RE = re.compile(r"^store-[0-9]{4}-[0-9]{2}-[0-9]{2}[A-Za-z0-9\-]*\.json$")
+
+
+def backups_list():
+    bdir = path("backups")
+    out = []
+    try:
+        names = sorted((n for n in os.listdir(bdir) if BACKUP_RE.match(n)), reverse=True)
+    except FileNotFoundError:
+        return out
+    for n in names:
+        f = os.path.join(bdir, n)
+        try:
+            with open(f, "r", encoding="utf-8") as fh:
+                d = json.load(fh)
+        except Exception:
+            continue
+        cnt = lambda k: len(d.get(k) or []) if isinstance(d.get(k), list) else 0
+        out.append({"name": n, "date": n[6:16], "time": int(os.path.getmtime(f)), "size": os.path.getsize(f),
+                    "purchases": cnt("purchases"), "wallets": cnt("wallets"), "plans": cnt("plans"),
+                    "before_restore": "vorher" in n})
+    return out
+
+
+def backup_restore(name):
+    """Sicherung zurückspielen. Der aktuelle Stand wird vorher als eigene Sicherung abgelegt."""
+    if not BACKUP_RE.match(name or ""):
+        raise ValueError("Ungültige Sicherung")
+    src = os.path.join(path("backups"), name)
+    if not os.path.exists(src):
+        raise ValueError("Sicherung nicht gefunden")
+    with open(src, "r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    if not isinstance(data, dict):
+        raise ValueError("Sicherung ist beschädigt")
+    with LOCK:
+        cur = path("store.json")
+        if os.path.exists(cur):
+            os.makedirs(path("backups"), exist_ok=True)
+            stamp = dt.datetime.now().strftime("%Y-%m-%dT%H%M%S")
+            with open(cur, "rb") as f, open(os.path.join(path("backups"), "store-%s-vorher.json" % stamp), "wb") as g:
+                g.write(f.read())
+        save_json("store.json", data)
+    return {"ok": True, "keys": len(data)}
+
+
 def store_put(key, value):
     with LOCK:
         backup_store()
@@ -577,7 +623,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 o = options()
                 ready = ai_ready(o)
                 return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True,
-                                       "news": ready, "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
+                                       "news": ready, "backups": True, "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
                                        "ai_model": o["ai_model"] if ready else None, "updated": MARKET.get("updated", {})})
             if p == "/api/market" and method == "GET":
                 return self.send_json(market_payload())
@@ -593,6 +639,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if method == "DELETE":
                     store_put(key, None)
                     return self.send_json({"ok": True})
+            if p == "/api/backups" and method == "GET":
+                return self.send_json(backups_list())
+            if p == "/api/backups/restore" and method == "POST":
+                b = self.body() or {}
+                return self.send_json(backup_restore(str(b.get("name", ""))))
             if p == "/api/news" and method == "POST":
                 b = self.body() or {}
                 return self.send_json(news(str(b.get("prompt", ""))))

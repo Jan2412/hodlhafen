@@ -120,6 +120,27 @@
       var S = BN.server;
       if (S.on) el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Home-Assistant-Add-on"]),
         h("p", {}, ["Deine Daten liegen im Add-on (Version " + S.info.version + ") und sind Teil der Home-Assistant-Backups. Kurse kommen live. KI-Einordnung in Live-News: " + (S.info.news ? "an" : "aus (kein API-Schlüssel)") + "."])]));
+      if (S.on && S.info.backups) {
+        var bl = h("div", {}, [h("p", { class: "mut" }, ["Lade Sicherungen …"])]);
+        el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Tagessicherungen"]),
+          h("p", { class: "mut sm" }, ["Das Add-on sichert deinen Datenstand einmal am Tag, bevor er zum ersten Mal geändert wird, und behält die letzten 14 Tage. Beim Zurückspielen wird der aktuelle Stand vorher ebenfalls gesichert, du kannst also jederzeit zurück."]), bl]));
+        S.req("GET", "api/backups").then(function (list) {
+          bl.innerHTML = "";
+          if (!list.length) { bl.appendChild(h("p", { class: "mut" }, ["Noch keine Sicherung vorhanden. Die erste entsteht, sobald du heute etwas änderst."])); return; }
+          bl.appendChild(h("ul", { class: "plist" }, list.map(function (b) {
+            var when = b.before_restore ? new Date(b.time * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }) + " (vor dem Zurückspielen)" : new Date(b.date + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+            return h("li", {}, [h("b", {}, [when]),
+              h("small", { class: "mut" }, [" " + b.purchases + " Buchungen · " + b.wallets + " Wallets · " + b.plans + " Pläne"]),
+              h("button", { class: "lnk", onclick: function (ev) {
+                var btn = ev.currentTarget; if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "Wirklich zurückspielen? Nochmal klicken"; return; }
+                btn.disabled = true;
+                S.req("POST", "api/backups/restore", { name: b.name }).then(function () {
+                  BN.store.clearLocal(); BN.ui.toast("Sicherung zurückgespielt – lade neu …"); setTimeout(function () { location.reload(); }, 600);
+                }).catch(function (e) { btn.disabled = false; BN.ui.toast("Zurückspielen fehlgeschlagen: " + e.message); });
+              } }, ["Zurückspielen"])]);
+          })));
+        }).catch(function () { bl.innerHTML = ""; bl.appendChild(h("p", { class: "mut" }, ["Sicherungen konnten nicht geladen werden."])); });
+      }
       var ta = h("textarea", { rows: 6, placeholder: "Sicherung hier einfügen …", style: "width:100%" });
       var file = h("input", { type: "file", accept: ".json,application/json", onchange: function () { var fr = new FileReader(); fr.onload = function () { ta.value = fr.result; }; if (file.files[0]) fr.readAsText(file.files[0]); } });
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Sichern und wiederherstellen"]),

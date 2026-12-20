@@ -86,5 +86,27 @@ ok(L.taxYear(big, 2025, { country: "DE" }).tax > 0, "DE: 1.000 € Gewinn voll s
 const over = L.compute([{ id: "s", type: "sell", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1, cur: "EUR" }], { cur: "EUR" });
 ok(over.warnings.length === 1, "Warnung bei Verkauf ohne Bestand");
 
+// ---------------------------------------------------------------- Bitvavo-Import (Aufbau wie echter Export 2025, Werte erfunden)
+const C = BN.csvimport;
+const bv = [
+  "Timezone,Date,Time,Type,Currency,Amount,Quote Currency,Quote Price,Received / Paid Currency,Received / Paid Amount,Fee currency,Fee amount,Status,Transaction ID,Address",
+  "Europe/Berlin,2025-03-01,09:00:00,deposit,EUR,500,,,,,EUR,0,Completed,00000000-0000-0000-0000-000000000001,",
+  "Europe/Berlin,2025-03-01,09:05:00.120,buy,BTC,0.00498750,EUR,80000,EUR,-400.00,EUR,0.99999999,Completed,00000000-0000-0000-0000-000000000002,",
+  "Europe/Berlin,2025-03-02,10:00:00,buy,BTC,0.00099750,EUR,100000,EUR,-100.00,EUR,0.25,Completed,00000000-0000-0000-0000-000000000003,",
+  "Europe/Berlin,2025-03-02,10:00:01,rebate,EUR,0.04,,,,,,,Completed,00000000-0000-0000-0000-000000000004,",
+  "Europe/Berlin,2025-03-03,12:00:00,withdrawal,BTC,-0.005985,,,,,BTC,0.0000063,Completed,00000000-0000-0000-0000-000000000005,bc1qexampleexampleexampleexampleexample0",
+  "Europe/Berlin,2025-03-04,12:00:00,buy,BTC,0.001,EUR,90000,EUR,-90.00,EUR,0.2,Canceled,00000000-0000-0000-0000-000000000006,"
+].join("\n");
+const bt = C.parse(bv);
+ok(C.detect(bt.header) === "bitvavo", "Bitvavo-Export erkannt", C.detect(bt.header));
+const bres = C.convert(bt, C.autoMap(bt.header, "bitvavo"), { template: "bitvavo", wallet: "bv", today: "2026-12-20", withdrawals: "transfer", otherWallet: "hw" });
+const bbuys = bres.txs.filter(t => t.type === "buy");
+ok(bbuys.length === 2, "Bitvavo: 2 abgeschlossene Käufe (abgebrochener übersprungen)", bbuys.length);
+ok(bbuys[0].fiat === 400 && bbuys[1].fiat === 100, "Bitvavo: bezahlter Betrag enthält die Gebühr schon (nicht doppelt)", bbuys.map(t => t.fiat));
+const bw = bres.txs.find(t => t.type === "transfer");
+ok(bw && Math.abs(bw.btc - 0.0059787) < 1e-9 && bw.feeBtc === 0.0000063, "Bitvavo: Auszahlung = Menge − Netzwerkgebühr", bw);
+const bl = L.compute(bres.txs, { cur: "EUR" });
+ok(bl.warnings.length === 0 && Math.abs((bl.balances.bv || 0)) < 1e-9, "Bitvavo: Börse nach Auszahlung leer, keine Warnung", [bl.balances, bl.warnings.length]);
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

@@ -110,4 +110,18 @@ for i in range(20):
     open(os.path.join(bdir, "store-2000-01-%02d.json" % (i + 1)), "w").write("{}")
 os.remove(os.path.join(bdir, names[0])); S.store_put("plan:a", {"x": 3})
 ok(len(os.listdir(bdir)) == S.BACKUP_DAYS, "alte Sicherungen werden gelöscht", len(os.listdir(bdir)))
+# Sicherungen auflisten und zurückspielen
+S.store_put("purchases", [1, 2, 3])
+bl = S.backups_list()
+ok(bl and bl[0]["name"] > bl[-1]["name"] and all("purchases" in x for x in bl), "Sicherungen neueste zuerst", bl[:2])
+target = next(x["name"] for x in bl if x["date"] == dt.date.today().isoformat())
+before = S.store_all()
+r = S.backup_restore(target)
+ok(r["ok"] and S.store_all() == json.load(open(os.path.join(bdir, target))), "Sicherung zurückgespielt")
+ok(any(x["before_restore"] and json.load(open(os.path.join(bdir, x["name"]))) == before for x in S.backups_list()), "Stand vor dem Zurückspielen gesichert")
+for bad in ["../store.json", "store.json", "store-2020-01-01.json/../../x", ""]:
+    try:
+        S.backup_restore(bad); ok(False, "ungültiger Name abgelehnt", bad)
+    except ValueError:
+        pass
 print("%d Fehler" % len(fails)); sys.exit(1 if fails else 0)
