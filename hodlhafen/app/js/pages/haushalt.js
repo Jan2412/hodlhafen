@@ -7,13 +7,13 @@
   BN.calcPage({
     id: "haushalt", title: "Haushaltsplan", group: "Strategien", pro: true,
     lead: "Bitcoin, ETF, Renten und Miete in einem Plan: Wer bezahlt im Ruhestand was – und reicht es bis zum Schluss?",
-    help: "<p>Bis zum Ruhestand sparst du monatlich in Bitcoin und ETFs – das laufende Jahr zählt schon mit. Bitcoin kaufst du dabei zum Kurs vom 1. Januar des jeweiligen Jahres, das ETF-Depot wird monatlich verzinst. Ab dem Ruhestand deckt der Plan deinen Bedarf jedes Jahr in fester Reihenfolge: zuerst Renten, Miete und ein eventuelles Einkommen des Partners, dann Verkäufe aus ETF und weiteren Anlagen, erst danach Bitcoin (zum Kurs vom 1. Januar). Was dann noch fehlt, ist die <b>Lücke</b>. Das Depot wächst im Ruhestand jeweils übers Jahr, bevor entnommen wird.</p>" +
+    help: "<p>Bis zum Ruhestand sparst du in Bitcoin und ETFs – das laufende Jahr zählt schon mit. Bitcoin kaufst du dabei zum Kurs vom 1. Januar des jeweiligen Jahres (im laufenden Jahr zum heutigen Kurs), der ETF-Sparbetrag eines Jahres wird zum Jahresbeginn angelegt. Mit Partner beginnt der gemeinsame Ruhestand erst, wenn ihr beide aufgehört habt zu arbeiten: Bis dahin läuft die ETF-Sparrate weiter, in Bitcoin spart jede Person bis zu ihrem eigenen Ruhestand. Ab dem Ruhestand deckt der Plan euren Bedarf jedes Jahr in fester Reihenfolge: zuerst Renten und Miete, dann Verkäufe aus ETF und weiteren Anlagen, erst danach Bitcoin (zum Kurs vom 1. Januar). Was dann noch fehlt, ist die <b>Lücke</b>. Das Depot wächst im Ruhestand jeweils übers Jahr, bevor entnommen wird.</p>" +
       "<p>Bedarf, Renten und Miete gibst du in heutiger Kaufkraft an; sie steigen mit der Inflation. Mieteinnahmen vor dem Ruhestand fließen in deinen laufenden Haushalt, nicht ins Vermögen. Überschüsse im Ruhestand (Einkünfte größer als Bedarf) fließen ins Depot. Steuern sind stark vereinfacht und standardmäßig 0: ein pauschaler Abzug auf Renten und Miete, ein Satz auf den Gewinnanteil bei ETF-Verkäufen (z. B. 18,5 % ≈ Abgeltungsteuer nach Teilfreistellung) und einer für Bitcoin (0 % = in Deutschland nach einem Jahr Haltedauer steuerfrei). Der Plan läuft, bis beide das Planungsalter erreicht haben; Renten laufen bis zum Ende weiter (keine Hinterbliebenen-Regeln).</p>",
     calc: C,
     sentence: function (I) {
       var s = ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und spare ", { f: "btcSave" }, " in Bitcoin und ", { f: "etfSave" }, " in ETFs. Mit ", { f: "retireAge" },
         " gehe ich in den Ruhestand und brauche dann ", { f: "need" }, " (heutige Kaufkraft). Ab ", { f: "pensionAge1" }, " bekomme ich ", { f: "pension1" }, " Rente, dazu ", { f: "rent" }, " Mieteinnahmen."];
-      if (I.partner) s = s.concat([" Mein Partner ist ", { f: "partnerAge" }, " alt und bekommt ab ", { f: "pensionAge2" }, " ", { f: "pension2" }, " Rente."]);
+      if (I.partner) s = s.concat([" Mein Partner ist ", { f: "partnerAge" }, " alt, hat ", { f: "partnerBtc" }, ", spart ", { f: "partnerBtcSave" }, " in Bitcoin, hört mit ", { f: "partnerRetire" }, " auf zu arbeiten und bekommt ab ", { f: "pensionAge2" }, " ", { f: "pension2" }, " Rente."]);
       return s.concat([" Rechne bis Alter ", { f: "planAge" }, "."]);
     },
     fields: function (I) {
@@ -44,13 +44,14 @@
           { id: "pensionIndex", label: "Renten steigen mit der Inflation", type: "check" },
           { id: "rentIndex", label: "Miete steigt mit der Inflation", type: "check" }
         ] },
-        { label: "Partner", inSimple: true, open: !!I.partner, sub: function (I) { return I.partner ? I.partnerAge + " Jahre · " + F.money(I.pension2) + " Rente" : "ohne"; }, items: [
+        { label: "Partner", inSimple: true, open: !!I.partner, sub: function (I) { return I.partner ? I.partnerAge + " Jahre · " + F.num(I.partnerBtc || 0, 4) + " BTC · Rente " + F.money(I.pension2) + " ab " + I.pensionAge2 + " · aufhören mit " + I.partnerRetire : "ohne"; }, items: [
           { id: "partner", label: "Mit Partner planen", type: "check" },
           { id: "partnerAge", label: "Alter Partner heute", type: "num", suffix: "Jahre", min: 18, max: 100, show: function (I) { return I.partner; } },
           { id: "pension2", label: "Rente Partner pro Monat (heutige Kaufkraft)", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; } },
           { id: "pensionAge2", suffix: "", label: "Rente Partner ab Alter", type: "num", min: 50, max: 80, show: function (I) { return I.partner; } },
-          { id: "partnerIncome", label: "Einkommen Partner netto pro Monat, solange er arbeitet", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; }, help: "Zählt erst ab deinem Ruhestand mit (davor steckt es in euren Sparraten)." },
-          { id: "partnerRetire", label: "Partner arbeitet bis Alter", type: "num", suffix: "Jahre", min: 30, max: 90, show: function (I) { return I.partner; } }
+          { id: "partnerBtc", label: "Bitcoin Partner heute", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return I.partner; } },
+          { id: "partnerBtcSave", label: "Sparrate Bitcoin Partner pro Monat", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; }, help: "Läuft, bis dein Partner aufhört zu arbeiten." },
+          { id: "partnerRetire", suffix: "", label: "Partner hört auf zu arbeiten mit", type: "num", min: 30, max: 90, show: function (I) { return I.partner; }, help: "Der gemeinsame Ruhestand beginnt, wenn ihr beide aufgehört habt. Bis dahin spart ihr weiter." }
         ] },
         Object.assign(BN.modelFields(), { inSimple: true }),
         { label: "Inflation und Steuern", open: false, sub: function (I) { return F.num(I.inflation, 1) + " % Inflation"; }, items: [

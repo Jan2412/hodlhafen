@@ -50,6 +50,14 @@ near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am En
 const hh = BN.calc.haushalt.run({});
 ok(hh.reachYear === 2051, "Haushaltsplan: Geld reicht bis 2051 (wie Referenz)", hh.reachYear);
 near(hh.rows[0].etfValue, 140049, 0.0005, "Haushaltsplan: ETF 2027 (Jahressparbetrag zum Jahresbeginn)");
+// Haushalt mit Partner (Beispiel der Referenz: Partner 42, 0,01 BTC, 25 €/Monat, hört mit 58 auf, Rente 900 € ab 67)
+const hp = BN.calc.haushalt.run({ partner: true });
+ok(hp.retireYear === 2042, "Partner: gemeinsamer Ruhestand erst, wenn beide aufgehört haben (2042)", hp.retireYear);
+ok(hp.reachYear === 2076 && hp.ok, "Partner: Geld reicht bis Planende 2076", hp.reachYear);
+near(hp.wealthRetire, 754497, 0.01, "Partner: Vermögen zum Ruhestand");
+near(hp.rows.find(r => r.year === 2041).etfValue, 351370, 0.0005, "Partner: ETF-Sparrate läuft bis zum gemeinsamen Ruhestand");
+near(hp.rows.find(r => r.year === 2027).btc, 0.0810, 0.01, "Partner: Bitcoin beider Personen");
+ok(Math.abs(hp.incomeShare - 0.52) < 0.01, "Partner: Renten und Miete decken 52 %", hp.incomeShare);
 // Zyklusmodell: Jahreskurse der Referenzrechnung (EUR, Entnahmeplan 2030–2049), Abweichung inkl. Wechselkurs < 1,2 %
 const REF = { 2030: 222494, 2033: 800829, 2035: 731397, 2039: 1720296, 2042: 3260589, 2045: 7368395, 2047: 6976068, 2049: 13157808 };
 for (const y in REF) near(m.price(+y, { model: "cycle" }, "EUR"), REF[y], 0.012, "Zykluskurs " + y);

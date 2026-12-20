@@ -1,3 +1,10 @@
+## 1.3.0
+
+- Haushaltsplan mit Partner wie in der Referenz: Der gemeinsame Ruhestand beginnt, wenn beide aufgehört haben zu arbeiten. Bis dahin läuft die ETF-Sparrate weiter.
+- Neu: Bitcoin-Bestand und Bitcoin-Sparrate des Partners. Jede Person spart in Bitcoin bis zu ihrem eigenen Ruhestand.
+- Entfällt: „Einkommen Partner im Ruhestand“ (in gespeicherten Plänen wird der Wert ignoriert).
+- „Vermögen zum Ruhestand“ zeigt den Stand am Ende des letzten Sparjahres.
+
 ## 1.2.1
 
 - Zyklus-Kursmodell neu kalibriert: Jahreskurse 2030–2049 liegen jetzt unter 1 % an der Referenz (vorher bis 3 %). Entnahmeplan: Rest 0,243 statt 0,246 BTC.
