@@ -1,15 +1,60 @@
-# Hodlhafen – Home-Assistant-Add-on
+# Hodlhafen
 
-Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on.
+**Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on.**
+
+Hodlhafen rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entnehmen, beim Beleihen und zusammen mit Rente und ETF. Die Kurs-Projektionen folgen einem Power-Law-Modell. Jeder Plan lässt sich gegen Crash-Szenarien und 10.000 simulierte Kursverläufe prüfen. Alles läuft lokal in deinem Home Assistant, deine Daten verlassen dein Netz nicht.
+
+## Funktionen
+
+### Planen
+- **DCA-Plan:** regelmäßiger Kauf mit Startbestand, Einmalbetrag, Sparziel und Vergleich mit dem S&P 500
+- **FIRE-Rechner:** benötigte Sparrate für einen Ruhestand zum Wunschtermin oder frühester möglicher Ausstieg
+- **Buy. Borrow. Die.:** von Krediten gegen Bitcoin leben, mit LTV-Verlauf, Margin-Call- und Liquidationskurs
+- **Entnahmeplan:** wie lange der Bestand reicht, mit vereinfachter Steuer für DE, AT, CH und USA
+- **Haushaltsplan:** Bitcoin, ETF, Rente, Miete und Partner in einem Plan
+- **Plan-Assistent:** führt mit wenigen Fragen zum passenden Rechner
+
+Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
+
+### Mein Bitcoin
+- **Meine Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
+- **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
+- **Plan-Check:** vergleicht deinen gespeicherten Plan mit dem tatsächlichen Bestand
+
+### Analyse und Werkzeuge
+- Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten, Halvings und Messfunktion
+- Power-Law-Seite mit Zonen, Zeitreise, Fächerdiagramm und Zielkurs-Wahrscheinlichkeit
+- Markt-Indikatoren (200-Wochen- und 200-Tage-Schnitt, MVRV, Fear & Greed, RSI, Miner) mit Gesamtsignal und Rückblick
+- Altersvorsorge-Vergleich (ETF, Gold, Immobilie, bAV, Rürup, Altersvorsorgedepot, Säule 3a, 401(k) u. a.)
+- Bitcoin im Vergleich zum Weltvermögen
+- Kursrechner, Break-even, Sats-Rechner
+- Live-News mit optionaler KI-Einordnung (eigener Anthropic-API-Schlüssel)
 
 ## Installation
 
 1. Home Assistant → **Einstellungen → Add-ons → Add-on-Store** → ⋮ oben rechts → **Repositories**
 2. `https://github.com/Jan2412/hodlhafen` eintragen → **Hinzufügen**
-3. Im Store „Hodlhafen“ öffnen → **Installieren** (der erste Bau dauert einige Minuten)
-4. Reiter **Konfiguration**: Benachrichtigungsdienst eintragen (z. B. `mobile_app_pixel_7a`), optional Anthropic-Schlüssel
+3. Im Store **Hodlhafen** öffnen → **Installieren** (der erste Bau dauert einige Minuten)
+4. Optional im Reiter **Konfiguration**: Anthropic-API-Schlüssel für Live-News
 5. **Starten** und **In Seitenleiste anzeigen** einschalten
 
-Details: [hodlhafen/DOCS.md](hodlhafen/DOCS.md). Die Daten bleiben im Add-on-Ordner deines Home Assistant; dieses Repository enthält nur Programmcode.
+Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 
-Rechenhilfe, keine Anlage-, Steuer- oder Rechtsberatung.
+## Daten und Datenschutz
+
+- Käufe, Wallets und Pläne liegen im Datenordner des Add-ons und sind Teil jeder Home-Assistant-Sicherung.
+- Zugriff nur über die Home-Assistant-Anmeldung (Ingress), keine offenen Ports.
+- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me) und, falls ein Schlüssel hinterlegt ist, Marktzahlen für Live-News an Anthropic.
+- Dieses Repository enthält nur Programmcode, keine Nutzerdaten.
+
+## Technik
+
+- Oberfläche: statische Web-App ohne Build-Schritt (klassisches JavaScript, Chart.js)
+- Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
+- Architekturen: amd64, aarch64
+
+## Hinweis
+
+Hodlhafen ist eine Rechenhilfe für private Zwecke. Projektionen sind keine Prognosen. Hodlhafen bietet keine Anlage-, Steuer- oder Rechtsberatung.
+
+Chart.js steht unter der MIT-Lizenz (siehe `hodlhafen/app/vendor/chart.js-LICENSE.md`).
