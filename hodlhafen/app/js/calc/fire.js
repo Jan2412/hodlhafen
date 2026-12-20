@@ -1,0 +1,191 @@
+/* FIRE-Rechner – benötigte Sparrate (Standard) oder frühestes Ausstiegsjahr. Reine Rechenlogik (ohne DOM). */
+(function (root) {
+  var BN = root.BN = root.BN || {}; BN.calc = BN.calc || {};
+
+  var TAX = {
+    DE: { label: "Deutschland", rate: 26 },
+    AT: { label: "Österreich", rate: 27.5 },
+    CH: { label: "Schweiz", rate: 0 },
+    US: { label: "USA", rate: 15 },
+    other: { label: "anderes Land", rate: 25 }
+  };
+  var DE_FREIGRENZE = 1000;
+
+  var DEFAULTS = {
+    calcMode: "rate",                // 'rate' = benötigte Sparrate bei festem Rentenalter | 'exit' = frühester Ausstieg bei fester Sparrate
+    age: 40, btc: 0, retireAge: 60, needMonthly: 3000, endAge: 80,
+    saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "retire",
+    tax: "DE", taxRate: 26, costBasis: 30000, startTaxFree: true,
+    bufferYears: 0, floorCheck: false,
+    exitMode: "auto", exitYear: null,
+    model: "cycle", cur: "EUR",
+    events: [],          // [{type:'expense'|'income'|'parttime', year, to, amount}]
+    custom: null, crashes: null
+  };
+
+  // Ist ein Los (Kaufjahr ly) beim Verkauf im Jahr y steuerpflichtig?
+  function taxable(country, ly, y) {
+    if (country === "CH") return false;
+    if (country === "DE") return ly >= y - 1;          // Haltefrist 1 Jahr (vereinfacht: Käufe des Vorjahrs gelten als < 1 Jahr)
+    if (country === "AT") return ly !== -Infinity;     // Altbestand (vor 1.3.2021) steuerfrei
+    return true;                                         // US (vereinfacht Langfrist-Satz), anderes Land
+  }
+
+  /* Eine Simulation mit festem Ausstiegsjahr X (ab X keine Sparrate, Entnahmen ab X).
+     prices[k] = Kurs (Währung) am 1.1. des Jahres y0+k, k = 0..n (n = Folgejahr für den Kaufkurs). */
+  function simulate(I, X, prices, y0, n, rowsOut) {
+    var cy = BN.model.currentYear(), country = I.tax, rate = country === "CH" ? 0 : (+I.taxRate || 0) / 100;
+    var infl = (+I.inflation || 0) / 100, inc = (+I.saveIncrease || 0) / 100, ev = I.events || [];
+    // Lose (FIFO)
+    var lotY = [I.startTaxFree && (country === "DE" || country === "AT") ? -Infinity : cy], lotB = [+I.btc || 0], lotC = [+I.costBasis || 0], head = 0;
+    var brokeYear = null, shortTotal = 0, tot = { saved: 0, net: 0, tax: 0, income: 0, expense: 0 };
+    // Bedarf in Kaufkraft von heute (Basis aktuelles Jahr) oder ab Rentenbeginn (Basis Ausstiegsjahr)
+    var infBase = I.needBase === "retire" ? X : cy;
+    var btcAt = null, valAt = null, btcPre = null, valPre = null, btc = +I.btc || 0, lastNeed = 0, lastValue = 0;
+
+    // Verkauf: netto-Betrag beschaffen; mutate=false = Probelauf
+    function sell(net, P, y, r, mutate) {
+      var got = 0, gross = 0, tax = 0, gain = 0, sold = 0, i = head, rest;
+      while (got < net - 1e-9 && i < lotB.length) {
+        var b = lotB[i]; if (b <= 0) { i++; continue; }
+        var tx = taxable(country, lotY[i], y), g = Math.max(0, P - lotC[i]), perNet = P - (tx ? r * g : 0);
+        var need = (net - got) / perNet, take = need < b ? need : b;
+        got += take * perNet; gross += take * P; sold += take;
+        if (tx) { tax += take * r * g; gain += take * g; }
+        if (mutate) { lotB[i] = b - take; if (lotB[i] <= 1e-12) { lotB[i] = 0; } }
+        if (take >= b) i++;
+      }
+      if (mutate) { head = i; while (head < lotB.length && lotB[head] <= 0) head++; }
+      rest = net - got;
+      return { gross: gross, tax: tax, gain: gain, sold: sold, short: rest > 1e-6 ? rest : 0, net: got };
+    }
+    function withdraw(net, P, y) {
+      if (net <= 0) return { gross: 0, tax: 0, sold: 0, short: 0, net: 0 };
+      if (country === "DE" && rate > 0) {
+        var probe = sell(net, P, y, 0, false);            // Freigrenze: Gewinn bei steuerfreiem Verkauf < 1.000 € → alles frei
+        if (probe.gain < DE_FREIGRENZE) return sell(net, P, y, 0, true);
+        return sell(net, P, y, rate, true);
+      }
+      return sell(net, P, y, rate, true);
+    }
+    function buy(amount, P, y) { if (amount <= 0) return 0; var b = amount / P; lotY.push(y); lotB.push(b); lotC.push(P); btc += b; return b; }
+
+    for (var k = 0; k < n; k++) {
+      var y = y0 + k, P = prices[k], retired = y >= X;
+      var needY = (+I.need || 0) * Math.pow(1 + infl, y - infBase);
+      var save = 0, part = null, extraOut = 0, extraIn = 0;
+      for (var j = 0; j < ev.length; j++) {
+        var e = ev[j], a = +e.amount || 0;
+        if (e.type === "parttime" && y >= +e.year && y <= +(e.to || e.year)) part = a;
+        else if (e.type === "expense" && +e.year === y) extraOut += a;
+        else if (e.type === "income" && +e.year === y) extraIn += a;
+      }
+      var netW = 0, bought = 0;
+      if (!retired) {
+        save = 12 * (part != null ? part : (+I.saveRate || 0) * Math.pow(1 + inc, k));
+        bought = buy(save, P, y);   // Sparrate des Jahres zum Kurs am 1.1. (wie im DCA-Plan)
+        tot.saved += save;
+      } else {
+        netW = Math.max(0, needY - (part != null ? 12 * part : 0));
+      }
+      if (extraIn > 0) { bought += buy(extraIn, P, y); tot.income += extraIn; }
+      if (y === X && btcPre == null) { btcPre = btc; valPre = btc * P; }
+      var target = netW + extraOut, w = withdraw(target, P, y);
+      btc -= w.sold; if (btc < 1e-12) btc = 0;
+      tot.net += w.net; tot.tax += w.tax; tot.expense += extraOut;
+      if (w.short > 0) { shortTotal += w.short; if (brokeYear == null) brokeYear = y; }
+      if (y === X) { btcAt = btc; valAt = btc * P; }
+      if (y === X - 1) { btcPre = btc; valPre = btc * P; }   // Bestand bei Renteneintritt, bewertet mit dem Kurs des letzten Sparjahres
+      lastNeed = needY; lastValue = btc * P;
+      if (rowsOut) rowsOut.push({
+        year: y, age: +I.age + (y - cy), retired: retired, price: P, need: retired ? needY : 0, saved: save, bought: bought,
+        target: target, net: w.net, gross: w.gross, tax: w.tax, sold: w.sold, short: w.short, extraIn: extraIn, extraOut: extraOut,
+        part: part, btc: btc, value: btc * P
+      });
+    }
+    var bufferNeed = (+I.bufferYears || 0) * lastNeed;
+    return {
+      brokeYear: brokeYear, short: shortTotal, endBtc: btc, endValue: lastValue, lastNeed: lastNeed,
+      bufferNeed: bufferNeed, bufferOk: lastValue >= bufferNeed - 1e-6, btcAtExit: btcAt, valueAtExit: valAt, btcAtRetire: btcPre, valueAtRetire: valPre, totals: tot
+    };
+  }
+
+  function priceArray(opt, y0, n, fx) {
+    var a = new Array(n + 1);
+    for (var k = 0; k <= n; k++) a[k] = BN.model.priceUSD(y0 + k, opt) * fx;
+    return a;
+  }
+
+  // Suche des frühesten tragfähigen Ausstiegsjahrs (ohne Crash/Override → bleibt im Stress-Test fest)
+  var cache = new Map();
+  function keyOf(tag, I, y0, n, fx, extra) {
+    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree,
+      I.bufferYears, I.floorCheck, I.model, I.custom, I.cur, I.events, y0, n, fx, BN.model.D.spot.USD]);
+  }
+  function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
+  function viableAt(I, X, base, floor, y0, n) {
+    var s = simulate(I, X, base, y0, n, null);
+    if (s.brokeYear != null || !s.bufferOk) return false;
+    return !(floor && simulate(I, X, floor, y0, n, null).brokeYear != null);
+  }
+  /* Kleinste Sparrate pro Monat (auf ganze Einheiten aufgerundet), mit der der Plan bei Ausstieg X tragfähig ist; null = nicht erreichbar */
+  function searchRate(I, X, y0, n, fx) {
+    var key = keyOf("rate", I, y0, n, fx, X);
+    if (cache.has(key)) return cache.get(key);
+    var base = priceArray({ model: I.model, custom: I.custom }, y0, n, fx);
+    var floor = I.floorCheck ? priceArray({ model: "floor" }, y0, n, fx) : null;
+    var J = Object.assign({}, I), test = function (r) { J.saveRate = r; return viableAt(J, X, base, floor, y0, n); };
+    if (test(0)) return remember(key, 0);
+    if (X <= y0) return remember(key, null);              // keine Sparjahre mehr
+    var lo = 0, hi = 100;
+    while (!test(hi)) { lo = hi; hi *= 2; if (hi > 1e8) return remember(key, null); }
+    while (hi - lo > 0.5) { var mid = (lo + hi) / 2; if (test(mid)) hi = mid; else lo = mid; }
+    var r = Math.ceil(hi);
+    while (r > 0 && test(r - 1)) r--;
+    return remember(key, r);
+  }
+  function search(I, y0, n, fx) {
+    var key = keyOf("exit", I, y0, n, fx, null);
+    if (cache.has(key)) return cache.get(key);
+    var base = priceArray({ model: I.model, custom: I.custom }, y0, n, fx);
+    var floor = I.floorCheck ? priceArray({ model: "floor" }, y0, n, fx) : null;
+    var found = null;
+    for (var X = y0; X <= y0 + n - 1; X++) if (viableAt(I, X, base, floor, y0, n)) { found = X; break; }
+    return remember(key, found);
+  }
+
+  function run(inp, priceOverride) {
+    var m = BN.model, I = Object.assign({}, DEFAULTS, inp);
+    var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
+    I.need = 12 * (+I.needMonthly || 0);                             // intern: Jahresbedarf
+    var n = Math.max(1, Math.round(+I.endAge - +I.age));          // Jahre bis zum Planungsalter (letztes Jahr: Alter = Planungsalter)
+    var rateMode = I.calcMode !== "exit", auto, found, X, needRate = null;
+    if (rateMode) {
+      auto = false;
+      X = Math.max(y0, Math.min(y0 + n - 1, cy + Math.round(+I.retireAge - +I.age)));
+      needRate = searchRate(I, X, y0, n, fx);
+      found = needRate != null;
+      I.saveRate = needRate != null ? needRate : 0;
+    } else {
+      auto = I.exitMode !== "fixed" || !I.exitYear;
+      found = auto ? search(I, y0, n, fx) : null;
+      var fallback = Math.min(y0 + n - 1, Math.max(y0, cy + Math.max(0, 67 - +I.age)));
+      X = auto ? (found != null ? found : fallback) : Math.max(y0, Math.min(y0 + n, +I.exitYear));
+    }
+    var opt = { model: I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var prices = priceArray(opt, y0, n, fx), rows = [];
+    var s = simulate(I, X, prices, y0, n, rows);
+    for (var k = 0; k < rows.length; k++) rows[k].phase = I.model === "cycle" ? (rows[k].year > cy + 1 ? m.phase(rows[k].year) : "Start") : I.model === "median" ? "Median" : "Unteres Band";
+    return {
+      input: I, rows: rows, startYear: y0, endYear: y0 + n - 1,
+      mode: rateMode ? "rate" : "exit", needRate: needRate, rateFound: rateMode ? found : null, saveRate: I.saveRate,
+      auto: auto, found: auto ? found != null : null, exitYear: X, exitAge: +I.age + (X - cy),
+      brokeYear: s.brokeYear, short: s.short, endBtc: s.endBtc, endValue: s.endValue, endValueReal: s.endValue / Math.pow(1 + (+I.inflation || 0) / 100, y0 + n - 1 - cy), lastNeed: s.lastNeed,
+      bufferNeed: s.bufferNeed, bufferOk: s.bufferOk, btcAtExit: s.btcAtExit, valueAtExit: s.valueAtExit, btcAtRetire: s.btcAtRetire, valueAtRetire: s.valueAtRetire, firstNeed: I.need * Math.pow(1 + (+I.inflation || 0) / 100, I.needBase === "retire" ? 0 : X - cy), totals: s.totals,
+      viable: s.brokeYear == null && s.bufferOk,
+      ok: s.brokeYear == null
+    };
+  }
+
+  BN.calc.fire = { TAX: TAX, DEFAULTS: DEFAULTS, run: run, simulate: simulate, taxable: taxable, _cache: cache };
+})(typeof window !== "undefined" ? window : globalThis);

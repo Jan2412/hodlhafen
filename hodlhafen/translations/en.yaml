@@ -1,0 +1,10 @@
+configuration:
+  anthropic_api_key:
+    name: Anthropic API key (optional)
+    description: For the AI summary in Live-News. Only market figures are sent.
+  anthropic_model:
+    name: Claude model
+    description: Model used for Live-News.
+  check_minutes:
+    name: Price refresh (minutes)
+    description: How often the live price is fetched.

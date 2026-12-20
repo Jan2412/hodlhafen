@@ -1,0 +1,122 @@
+/* Haushaltsplan – reine Rechenlogik (ohne DOM).
+   Ansparphase bis zum Ruhestand, danach deckt jedes Jahr: Renten + Miete (+ Einkommen Partner) → ETF/Anlagen → Bitcoin → Lücke. */
+(function (root) {
+  var BN = root.BN = root.BN || {}; BN.calc = BN.calc || {};
+
+  var DEFAULTS = {
+    age: 45, btc: 0.03, btcSave: 50, btcBasis: 0,
+    etf: 120000, etfSave: 300, etfReturn: 5, other: 0, otherReturn: 2, saveIncrease: 0,
+    rent: 650, rentIndex: true,
+    pension1: 1400, pensionAge1: 67, pensionIndex: true,
+    partner: false, partnerAge: 43, pension2: 1000, pensionAge2: 67, partnerIncome: 0, partnerRetire: 63,
+    retireAge: 58, need: 5000, planAge: 92,
+    model: "cycle", cur: "EUR", inflation: 2,
+    taxIncome: 0, taxEtf: 0, taxBtc: 0,
+    events: [],         // [{type:'ausgabe'|'einnahme'|'bedarf'|'pause', year, to, amount}]
+    custom: null, crashes: null
+  };
+
+  // Aus einem Topf (Wert V, Einstand Bas, Steuersatz t auf den Gewinnanteil) netto X holen.
+  // Rückgabe [verkauft brutto, netto erhalten]; Durchschnittskosten-Methode.
+  function draw(V, Bas, t, X) {
+    if (V <= 0 || X <= 0) return [0, 0];
+    var g = Bas >= V ? 0 : 1 - Bas / V, k = 1 - t * g, maxNet = V * k;
+    if (maxNet <= X) return [V, maxNet];
+    return [X / k, X];
+  }
+
+  function run(inp, priceOverride) {
+    var m = BN.model, I = Object.assign({}, DEFAULTS, inp);
+    var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
+    var opt = { model: I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var inf = 1 + (I.inflation || 0) / 100, rE = (I.etfReturn || 0) / 100, rO = (I.otherReturn || 0) / 100, sInc = 1 + (I.saveIncrease || 0) / 100;
+    var tI = (I.taxIncome || 0) / 100, tE = (I.taxEtf || 0) / 100, tB = (I.taxBtc || 0) / 100;
+    var partner = !!I.partner, ev = I.events || [], EL = ev.length, k;
+    // Ende: beide Personen haben das Planungsalter erreicht
+    var endYear = cy + Math.max(I.planAge - I.age, partner ? I.planAge - I.partnerAge : 0);
+    if (endYear < y0) endYear = y0;
+    var retireYear = Math.max(y0, cy + (I.retireAge - I.age));
+    var rm = Math.pow(1 + rE, 1 / 12) - 1;   // Monatsrendite ETF (Zinseszins monatlich)
+    var btc = I.btc, btcBas = I.btcBasis || 0, etf = I.etf, etfBas = I.etf, oth = I.other, othBas = I.other;
+    var rows = [], tot = { need: 0, income: 0, gap: 0, etf: 0, btc: 0 }, firstGap = null, wealthRetire = null, wealthRetireReal = null;
+    // Das laufende Jahr zählt als erstes Sparjahr (Jahre bis Ruhestand = Ruhestandsalter − Alter).
+    // Es erzeugt keine Zeile; Bitcoin wird zum echten Kurs vom 1.1. des laufenden Jahres gekauft.
+    for (var y = cy; y <= endYear; y++) {
+      var i = y - cy, defl = Math.pow(inf, i), retired = y >= retireYear;
+      if (y === cy && I.retireAge <= I.age) continue;   // schon im Ruhestand: kein Sparjahr mehr
+      var P = y === cy ? m.histUSD(m.jan1(cy)) * fx : m.priceUSD(y, opt) * fx;
+      var a1 = I.age + i, a2 = I.partnerAge + i;
+      var pause = false, oneOff = 0, inflow = 0, needBase = I.need;
+      for (k = 0; k < EL; k++) {
+        var e = ev[k];
+        if (e.type === "pause" && y >= e.year && y <= (e.to || e.year)) pause = true;
+        else if (e.type === "ausgabe" && y === +e.year) oneOff += +e.amount;
+        else if (e.type === "einnahme" && y === +e.year) inflow += +e.amount;
+        else if (e.type === "bedarf" && y >= e.year) needBase = +e.amount;
+      }
+      if (inflow > 0) { etf += inflow; etfBas += inflow; }
+      var row = { year: y, age: a1, age2: partner ? a2 : null, price: P, retired: retired, need: 0, p1: 0, p2: 0, inc2: 0, rent: 0, fromEtf: 0, fromBtc: 0, gap: 0, saveBtc: 0, saveEtf: 0, surplus: 0, btcSold: 0 };
+      row.wealthBefore = btc * P + etf + oth;   // Stand am 1.1.
+      var spend = oneOff;   // einmalige Ausgaben auch in der Ansparphase aus den Töpfen
+      if (!retired) {
+        var f = Math.pow(sInc, i), sb = pause ? 0 : 12 * I.btcSave * f, se = pause ? 0 : 12 * I.etfSave * f;
+        // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: monatlich verzinst, Rate am Monatsende
+        if (P > 0 && sb > 0) { btc += sb / P; btcBas += sb; }
+        for (k = 0; k < 12; k++) etf = etf * (1 + rm) + se / 12;
+        etfBas += se; oth *= 1 + rO;
+        row.saveBtc = sb; row.saveEtf = se;
+      } else {
+        // Depot wächst übers Jahr, entnommen wird am Jahresende; Bitcoin wird zum Kurs vom 1.1. verkauft
+        etf *= 1 + rE; oth *= 1 + rO;
+        var need = 12 * needBase * defl, idxP = I.pensionIndex ? defl : 1, idxR = I.rentIndex ? defl : 1;
+        row.p1 = a1 >= I.pensionAge1 ? 12 * I.pension1 * idxP * (1 - tI) : 0;
+        row.p2 = partner && a2 >= I.pensionAge2 ? 12 * I.pension2 * idxP * (1 - tI) : 0;
+        row.inc2 = partner && a2 < I.partnerRetire ? 12 * I.partnerIncome * defl * (1 - tI) : 0;
+        row.rent = 12 * I.rent * idxR * (1 - tI);
+        var incomes = row.p1 + row.p2 + row.inc2 + row.rent;
+        row.need = need;
+        tot.need += need; tot.income += Math.min(need, incomes);
+        if (incomes > need) { row.surplus = incomes - need; etf += row.surplus; etfBas += row.surplus; }
+        spend += Math.max(0, need - incomes);
+        row.need += oneOff;
+      }
+      if (!retired && oneOff) row.need = oneOff;
+      if (spend > 0) {
+        // ETF, dann weitere Anlagen
+        var d = draw(etf, etfBas, tE, spend);
+        if (d[0] > 0) { etfBas *= etf > 0 ? 1 - d[0] / etf : 0; etf -= d[0]; }
+        var got = d[1], rest = spend - got;
+        if (rest > 1e-9) {
+          d = draw(oth, othBas, tE, rest);
+          if (d[0] > 0) { othBas *= oth > 0 ? 1 - d[0] / oth : 0; oth -= d[0]; }
+          got += d[1]; rest -= d[1];
+        }
+        row.fromEtf = got;
+        if (rest > 1e-9) {
+          var V = btc * P; d = draw(V, btcBas, tB, rest);
+          if (d[0] > 0) { var q = d[0] / P; btcBas *= btc > 0 ? 1 - q / btc : 0; btc -= q; row.btcSold = q; }
+          row.fromBtc = d[1]; rest -= d[1];
+        }
+        row.gap = rest > 0.01 ? rest : 0;
+        tot.etf += row.fromEtf; tot.btc += row.fromBtc; tot.gap += row.gap;
+        if (row.gap > 0 && firstGap == null) firstGap = y;
+      }
+      if (btc < 1e-12) btc = 0; if (etf < 1e-9) etf = 0; if (oth < 1e-9) oth = 0;
+      row.btc = btc; row.btcValue = btc * P; row.etfValue = etf + oth; row.wealth = row.btcValue + row.etfValue;
+      row.wealthReal = row.wealth / defl; row.defl = defl;
+      if (y === retireYear) { wealthRetire = row.wealthBefore; wealthRetireReal = wealthRetire / defl; }
+      if (y > cy) rows.push(row);
+    }
+    var last = rows[rows.length - 1];
+    return {
+      input: I, rows: rows, startYear: y0, endYear: last.year, retireYear: retireYear,
+      wealthRetire: wealthRetire == null ? rows[0].wealth : wealthRetire, wealthRetireReal: wealthRetireReal == null ? rows[0].wealth : wealthRetireReal,
+      incomeShare: tot.need > 0 ? tot.income / tot.need : 1,
+      totals: { need: tot.need, income: tot.income, etf: tot.etf, btc: tot.btc, gap: tot.gap, wealthEnd: last.wealth, wealthEndReal: last.wealthReal },
+      firstGap: firstGap, reachYear: firstGap == null ? last.year : firstGap - 1,
+      ok: firstGap == null
+    };
+  }
+
+  BN.calc.haushalt = { DEFAULTS: DEFAULTS, run: run, draw: draw };
+})(typeof window !== "undefined" ? window : globalThis);

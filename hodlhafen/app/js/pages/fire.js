@@ -1,0 +1,187 @@
+/* FIRE-Rechner – Seitenkonfiguration */
+(function () {
+  var F = BN.fmt, C = BN.calc.fire;
+  var cy = function () { return BN.model.currentYear(); };
+  // Text „reicht bis …“; reicht es nicht einmal für das erste Entnahmejahr, sag das direkt
+  var lasts = function (r) { return r.brokeYear <= r.exitYear ? "reicht nicht für das erste Entnahmejahr (" + r.brokeYear + ")" : "reicht bis " + (r.brokeYear - 1) + " (Alter " + (r.input.age + r.brokeYear - 1 - cy()) + ")"; };
+  // Hebel: gefundenes Ergebnis festhalten (Sparrate und Ausstieg fest → Modus „Frühester Ausstieg“ mit festem Jahr)
+  var fixAt = function (I, plus) { var r = C.run(I); return { calcMode: "exit", exitMode: "fixed", exitYear: r.exitYear + (plus || 0), saveRate: r.saveRate }; };
+  var isRate = function (I) { return I.calcMode !== "exit"; };
+  var perMonth = function (v) { return F.money(v) + " / Monat"; };
+  var endTxt = function (r, I) { return r.ok ? "Dein Geld reicht bis " + I.endAge + " (" + r.endYear + "), am Ende bleiben " + F.money(r.endValue) + (r.bufferOk ? "." : " – weniger als der gewünschte Puffer von " + F.money(r.bufferNeed) + ".") : "Das Geld " + lasts(r) + "."; };
+
+  BN.calcPage({
+    id: "fire", title: "FIRE-Rechner", group: "Strategien",
+    lead: "Wie viel musst du sparen, um mit Bitcoin in Rente zu gehen – oder ab wann kannst du aufhören?",
+    help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt.</p>" +
+      "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – wahlweise ab heute (Bedarf in heutiger Kaufkraft) oder erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
+      "<p>Steuern vereinfacht: Deutschland – nach 1 Jahr Haltedauer steuerfrei, sonst Satz auf den Gewinn (Freigrenze 1.000 €); Österreich – Altbestand vor März 2021 frei, sonst 27,5 %; Schweiz – privat steuerfrei; USA – 15 % auf den Gewinn. Verkauft wird nach FIFO (älteste zuerst).</p>" +
+      "<p>Im Stress-Test und im Monte Carlo bleiben Sparrate und Ausstiegsjahr so, wie sie gefunden wurden; geprüft wird, ob das Geld bis zum Planungsalter reicht. Übernimmst du einen Hebel, wechselt der Plan zu „Frühester Ausstieg“ mit festem Jahr.</p>",
+    calc: C,
+    onInput: function (I, id) {
+      if (id === "tax") I.taxRate = C.TAX[I.tax].rate;
+      if (id === "exitMode" && I.exitMode === "fixed" && !I.exitYear) { var r = C.run(Object.assign({}, I, { exitMode: "auto" })); I.exitYear = r.exitYear; }
+      if (id === "calcMode" && I.calcMode === "exit") { var q = C.run(Object.assign({}, I, { calcMode: "rate" })); if (q.needRate != null) I.saveRate = q.needRate; I.exitMode = "auto"; }
+      if (id === "endAge" && I.endAge <= I.age) I.endAge = I.age + 1;
+      return I;
+    },
+    sentence: function (I) {
+      if (isRate(I)) return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und will mit ", { f: "retireAge" }, " in Rente. Dann brauche ich ", { f: "needMonthly" }, " netto im Monat, geplant bis ", { f: "endAge" }, "."];
+      return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und spare jeden Monat ", { f: "saveRate" }, ". Wenn ich aufhöre, brauche ich ", { f: "needMonthly" }, " netto im Monat, geplant bis ", { f: "endAge" }, "."];
+    },
+    fields: function (I) {
+      var y1 = cy() + 1, g = [
+        { label: "Was willst du wissen?", inSimple: true, items: [
+          { id: "calcMode", label: "Rechnung", type: "seg", options: [{ v: "rate", l: "Benötigte Sparrate" }, { v: "exit", l: "Frühester Ausstieg" }] }
+        ] },
+        { label: "Grunddaten", items: [
+          { id: "age", label: "Dein Alter", type: "num", suffix: "Jahre", min: 16, max: 90 },
+          { id: "btc", label: "Bitcoin heute", type: "btc", dec: 4, min: 0, max: 10000 },
+          { id: "retireAge", label: "Rente mit", type: "num", suffix: "Jahren", sentenceSuffix: "", min: 17, max: 100, show: isRate },
+          { id: "saveRate", label: "Sparrate pro Monat", type: "money", min: 0, show: function (I) { return !isRate(I); } },
+          { id: "saveIncrease", label: "Sparrate steigt jährlich um", type: "pct", dec: 1, min: 0, max: 30 },
+          { id: "needMonthly", label: "Bedarf netto pro Monat", type: "money", min: 0 },
+          { id: "inflation", label: "Inflation", type: "pct", dec: 1, min: 0, max: 20 },
+          { id: "needBase", label: "Bedarf gilt in Kaufkraft", type: "seg", options: [{ v: "retire", l: "bei Rentenbeginn" }, { v: "today", l: "von heute" }] },
+          { id: "endAge", label: "Geplant bis Alter", type: "num", suffix: "Jahre", sentenceSuffix: "", min: 18, max: 110, help: "Bis zu diesem Alter muss das Geld reichen." }
+        ] },
+        Object.assign(BN.modelFields(), { inSimple: true }),
+        { label: "Sicherheit", inSimple: true, open: false, sub: function (I) { return (I.bufferYears > 0 ? F.num(I.bufferYears, 0) + " Jahresbedarfe Puffer" : "kein Puffer") + (I.floorCheck ? " · auch am unteren Band" : ""); }, items: [
+          { id: "bufferYears", label: "Puffer am Ende", type: "num", dec: 1, suffix: "Jahresbedarfe", min: 0, max: 50, help: "So viel muss im Planungsalter noch übrig sein." },
+          { id: "floorCheck", label: "Plan muss auch halten, wenn der Kurs dauerhaft am unteren Band liegt", type: "check" }
+        ] },
+        { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + " %"); }, items: [
+          { id: "tax", label: "Steuer-Land", type: "select", options: Object.keys(C.TAX).map(function (k) { return { v: k, l: C.TAX[k].label }; }) },
+          { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } },
+          { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH"; } },
+          { id: "startTaxFree", label: I.tax === "AT" ? "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)" : "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE" || I.tax === "AT"; } }
+        ] }
+      ];
+      if (!isRate(I)) g.push({ label: "Ausstiegsjahr", open: false, sub: function (I) { return I.exitMode === "fixed" ? "fest " + I.exitYear : "automatisch (frühestes)"; }, items: [
+        { id: "exitMode", label: "Ausstiegsjahr", type: "seg", options: [{ v: "auto", l: "frühestes suchen" }, { v: "fixed", l: "selbst festlegen" }] },
+        { id: "exitYear", label: "Aufhören ab", type: "year", min: y1, max: y1 + 80, show: function (I) { return I.exitMode === "fixed"; } }
+      ] });
+      return g;
+    },
+    hero: function (r, I) {
+      var retireTxt = function () {
+        return (r.btcAtRetire != null ? "Bei Renteneintritt " + r.exitYear + " (mit " + r.exitAge + ") hast du " + F.btc(r.btcAtRetire) + " im Wert von " + F.money(r.valueAtRetire) + ". " : "") +
+          "Dein Einkommen im ersten Rentenjahr: " + F.money(r.firstNeed) + " (" + perMonth(r.firstNeed / 12) + ")" + (I.inflation > 0 ? ", danach +" + F.num(I.inflation, 1) + " % pro Jahr" : "") + ". ";
+      };
+      if (r.mode === "rate") {
+        if (!r.rateFound) {
+          var t0 = r.exitYear <= cy() + 1 ? "Du willst sofort aufhören – dann bleibt keine Zeit zum Sparen. " : "Selbst mit sehr hoher Sparrate reicht es nicht. ";
+          return { value: "Nicht erreichbar", label: "mit Rente mit " + r.exitAge, tone: "bad", text: t0 + "Ohne weiteres Sparen: " + endTxt(r, I) + " Später in Rente, weniger Bedarf oder ein früheres Planungsende helfen." };
+        }
+        if (r.needRate === 0) return { value: perMonth(0), label: "Du musst nichts mehr sparen", tone: "good", text: retireTxt() + endTxt(r, I) };
+        return { value: perMonth(r.needRate), label: "benötigte Sparrate bis zur Rente mit " + r.exitAge + " (" + r.exitYear + ")", tone: r.bufferOk ? "good" : "warn",
+          text: "So viel musst du ab " + (cy() + 1) + " jeden Monat in Bitcoin sparen" + (I.saveIncrease > 0 ? " (jährlich +" + F.num(I.saveIncrease, 1) + " %)" : "") + ". " + retireTxt() + endTxt(r, I) };
+      }
+      if (r.auto && !r.found) {
+        var t = "Mit diesen Angaben reicht kein Ausstiegsjahr bis zum Planungsalter. ";
+        t += r.brokeYear ? "Hörst du mit " + r.exitAge + " (" + r.exitYear + ") auf, " + lasts(r).replace("reicht", "reicht das Geld") + "." :
+          "Hörst du mit " + r.exitAge + " (" + r.exitYear + ") auf, reicht das Geld zwar, aber der Puffer von " + F.money(r.bufferNeed) + " am Ende fehlt.";
+        t += " Mehr sparen, weniger Bedarf oder ein späteres Planungsziel helfen.";
+        return { value: "Noch nicht", label: "kein tragfähiges Ausstiegsjahr", tone: "bad", text: t };
+      }
+      var now = r.exitYear <= cy() + 1;
+      var head = now ? "Du kannst schon " + r.exitYear + " (mit " + r.exitAge + ") aufhören" : "Du kannst ab " + r.exitYear + " (mit " + r.exitAge + ") aufhören";
+      var txt = (r.auto ? "Frühestes tragfähiges Jahr. " : "Von dir festgelegtes Ausstiegsjahr. ") + retireTxt();
+      if (!r.ok) return { value: r.exitYear + " · " + r.exitAge, label: head.replace("Du kannst", "Geplant:"), tone: "bad", text: txt + "Aber: " + endTxt(r, I) };
+      return { value: r.exitYear + " · " + r.exitAge, label: head, tone: r.bufferOk ? "good" : "warn", text: txt + endTxt(r, I) };
+    },
+    kpis: function (r, I) {
+      var ys = r.exitYear - cy() - 1;
+      var end = { label: "Am Ende (" + I.endAge + ")", value: r.ok ? F.money(r.endValue) : (r.brokeYear <= r.exitYear ? "reicht nicht" : "reicht bis " + (r.brokeYear - 1)), sub: r.ok ? "≈ " + F.short(r.endValueReal) + " in heutiger Kaufkraft · Puffer " + (r.bufferOk ? "erfüllt" : "verfehlt") : "Lücke " + F.money(r.short), tone: r.ok ? (r.bufferOk ? "good" : "warn") : "bad" };
+      var atRet = { label: "Portfoliowert bei Rentenbeginn", value: r.valueAtRetire != null ? F.money(r.valueAtRetire) : "–", sub: r.btcAtRetire != null ? F.btc(r.btcAtRetire) + " (Kurs " + (r.exitYear - 1) + ")" : "" };
+      var income = { label: "Jahreseinkommen", value: F.money(r.firstNeed), sub: "im ersten Rentenjahr" + (I.inflation > 0 ? ", danach +" + F.num(I.inflation, 1) + " %/Jahr" : "") };
+      if (r.mode === "rate") return [
+        { label: "Benötigte Sparrate", value: r.rateFound ? perMonth(r.needRate) : "nicht erreichbar", sub: ys <= 0 ? "keine Sparjahre" : ys + (ys === 1 ? " Jahr" : " Jahre") + " bis " + (r.exitYear - 1) + ", gesamt " + F.money(r.totals.saved), tone: r.rateFound ? null : "bad" },
+        atRet, income, end
+      ];
+      return [
+        { label: "Ausstieg", value: r.exitYear + " (mit " + r.exitAge + ")", sub: ys <= 0 ? "sofort" : "noch " + ys + (ys === 1 ? " Jahr" : " Jahre") + " sparen, gesamt " + F.money(r.totals.saved), tone: r.auto && !r.found ? "bad" : null },
+        atRet, income, end
+      ];
+    },
+    compareKpis: function (r, I) {
+      return [
+        { label: "Sparrate", value: r.mode === "rate" ? (r.rateFound ? perMonth(r.needRate) + " (benötigt)" : "nicht erreichbar") : perMonth(r.saveRate) },
+        { label: "Ausstieg", value: (r.auto && !r.found ? "keins tragfähig (" : "") + r.exitYear + " mit " + r.exitAge + (r.auto && !r.found ? ")" : "") },
+        { label: "Portfoliowert bei Rentenbeginn", value: r.valueAtRetire != null ? F.money(r.valueAtRetire) : "–" },
+        { label: "Entnommen netto", value: F.money(r.totals.net) },
+        { label: "Steuern", value: F.money(r.totals.tax) },
+        { label: "Am Ende", value: r.ok ? F.money(r.endValue) : lasts(r) }
+      ];
+    },
+    charts: function (r, I) {
+      var ui = BN.ui, years = r.rows.map(function (x) { return x.year; }), X = r.exitYear;
+      var acc = r.rows.map(function (x) { return x.year <= X ? x.value : null; });
+      var ret = r.rows.map(function (x) { return x.year >= X ? x.value : null; });
+      var mark = r.rows.map(function (x) { return x.year === X ? x.value : null; });
+      var buf = r.rows.map(function (x, i) { return i === r.rows.length - 1 && r.bufferNeed > 0 ? r.bufferNeed : null; });
+      var money = function (c) { return c.dataset.label + ": " + F.money(c.parsed.y); };
+      var vals = r.rows.map(function (x) { return x.value; }).filter(function (v) { return v > 0; });
+      var log = vals.length > 1 && Math.max.apply(null, vals) / Math.min.apply(null, vals) > 100;
+      var yAx = log ? { type: "logarithmic", ticks: { callback: function (v) { var e = Math.log10(v); return Math.abs(e - Math.round(e)) < 1e-9 ? F.short(v) : ""; } } } : { ticks: { callback: function (v) { return F.short(v); } } };
+      return [
+        { label: "Bitcoin-Wert", note: (log ? "Logarithmische Skala (jede Linie = Faktor 10), damit frühe und späte Jahre lesbar bleiben. " : "") + "Orange: Ansparphase, grün: Entnahmephase. Das Dreieck markiert den Ausstieg " + X + "." + (r.bufferNeed > 0 ? " Der graue Punkt am Ende ist der gewünschte Puffer." : ""), config: {
+          type: "line", data: { labels: years, datasets: [
+            { label: "Ansparen", data: acc, borderColor: ui.col("btc"), backgroundColor: "rgba(242,169,0,.15)", fill: !log, pointRadius: 0, borderWidth: 2.5, tension: 0.2, spanGaps: false },
+            { label: "Entnahmephase", data: ret, borderColor: ui.col("good"), backgroundColor: "rgba(47,158,68,.12)", fill: !log, pointRadius: 0, borderWidth: 2.5, tension: 0.2, spanGaps: false },
+            { label: "Ausstieg " + X, data: mark, borderColor: ui.col("debt"), backgroundColor: ui.col("debt"), pointStyle: "triangle", pointRadius: 9, pointHoverRadius: 11, showLine: false }
+          ].concat(r.bufferNeed > 0 ? [{ label: "Puffer-Ziel", data: buf, borderColor: ui.col("grey"), backgroundColor: ui.col("grey"), pointRadius: 6, showLine: false }] : []) }, options: { scales: { x: {}, y: yAx }, plugins: { tooltip: { filter: function (c) { return c.parsed.y != null; }, callbacks: { label: money } } } }
+        } },
+        { label: "Entnahmen", note: "Je Jahr: Sparbetrag (blau) vor dem Ausstieg, danach Netto-Entnahme (grün) und Steuer (rot). Rot schraffiert: Lücke, die nicht mehr gedeckt ist.", config: {
+          type: "bar", data: { labels: years, datasets: [
+            { label: "Gespart", data: r.rows.map(function (x) { return x.saved; }), backgroundColor: ui.col("blue"), stack: "s" },
+            { label: "Netto entnommen", data: r.rows.map(function (x) { return x.net; }), backgroundColor: ui.col("good"), stack: "w" },
+            { label: "Steuer", data: r.rows.map(function (x) { return x.tax; }), backgroundColor: ui.col("bad"), stack: "w" },
+            { label: "Lücke", data: r.rows.map(function (x) { return x.short; }), backgroundColor: "rgba(214,51,108,.25)", borderColor: ui.col("bad"), borderWidth: 1, stack: "w" }
+          ] }, options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: function (v) { return F.short(v); } } } }, plugins: { tooltip: { callbacks: { label: money } } } }
+        } }
+      ];
+    },
+    rowClass: function (x) { return x.short > 0 ? "c-bad" : ""; },
+    columns: function (r, I) {
+      return [
+        { id: "year", label: "Jahr", fmt: function (x) { return x.year + (x.year === r.exitYear ? " · Ausstieg" : I.model === "cycle" ? " · " + x.phase : ""); } },
+        { id: "age", label: "Alter", fmt: function (x) { return String(x.age); } },
+        { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); } },
+        { id: "saved", label: "Gespart", fmt: function (x) { return x.saved ? F.money(x.saved) : "–"; } },
+        { id: "need", label: "Bedarf", fmt: function (x) { return x.need ? F.money(x.need) : "–"; }, def: false },
+        { id: "target", label: "Entnahme netto (Soll)", fmt: function (x) { return x.target ? F.money(x.target) : "–"; }, def: false },
+        { id: "gross", label: "Verkauf brutto", fmt: function (x) { return x.gross ? F.money(x.gross) : "–"; } },
+        { id: "tax", label: "Steuer", fmt: function (x) { return x.tax ? F.money(x.tax) : "–"; } },
+        { id: "net", label: "Netto", fmt: function (x) { return x.net ? F.money(x.net) : "–"; } },
+        { id: "short", label: "Lücke", fmt: function (x) { return x.short ? F.money(x.short) : "–"; }, cls: function (x) { return x.short ? "c-bad" : ""; } },
+        { id: "sold", label: "Verkauft BTC", fmt: function (x) { return x.sold ? F.num(x.sold, 4) : "–"; }, def: false },
+        { id: "btc", label: "BTC", fmt: function (x) { return F.num(x.btc, 4); } },
+        { id: "value", label: "Wert", fmt: function (x) { return F.money(x.value); } }
+      ];
+    },
+    whatif: [
+      { id: "floor", label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
+      { id: "life5", label: function (I) { return "5 Jahre länger leben (bis " + (I.endAge + 5) + ")"; }, apply: function (I) { return Object.assign({}, I, { endAge: I.endAge + 5 }); } }
+    ],
+    events: [
+      { type: "expense", label: "Einmalausgabe", range: false, amountLabel: "Betrag", defAmount: 20000, hint: "z. B. Auto, Umbau – wird aus Bitcoin bezahlt" },
+      { type: "income", label: "Einmaleinnahme", range: false, amountLabel: "Betrag", defAmount: 20000, hint: "z. B. Erbe, Abfindung – wird in Bitcoin angelegt" },
+      { type: "parttime", label: "Teilzeit", range: true, amountLabel: "pro Monat", defAmount: 200, hint: "vor dem Ausstieg: geringere Sparrate; danach: Zuverdienst, der die Entnahme senkt" }
+    ],
+    stress: {
+      logScale: true,
+      rule: "Grün heißt: Mit der gefundenen Sparrate und dem Ausstiegsjahr reicht das Geld bis zum Planungsalter.",
+      success: function (r) { return r.ok; },
+      score: function (r) { return r.brokeYear != null ? 1 + (r.endYear - r.brokeYear + 1) : -r.endValue / Math.max(1, r.lastNeed) / 1000; },
+      metric: function (r) { var I = r.input; return r.ok ? "reicht bis " + I.endAge + ", Rest " + F.short(r.endValue) : lasts(r); },
+      value: function (r) { return r.rows.map(function (x) { return x.value; }); },
+      mcLabel: "der Verläufe reicht das Geld bis zum Planungsalter",
+      levers: [
+        { label: "Bedarf −10 %", apply: function (I) { return Object.assign({}, I, fixAt(I), { needMonthly: Math.round(I.needMonthly * 0.9) }); } },
+        { label: "2 Jahre länger arbeiten", apply: function (I) { return Object.assign({}, I, fixAt(I, 2)); } },
+        { label: "Sparrate +20 %", apply: function (I) { var f = fixAt(I); return Object.assign({}, I, f, { saveRate: Math.round(f.saveRate * 1.2) }); } }
+      ]
+    }
+  });
+})();

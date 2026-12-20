@@ -1,0 +1,10 @@
+configuration:
+  anthropic_api_key:
+    name: Anthropic-API-Schlüssel (optional)
+    description: Für die KI-Einordnung unter Live-News. Es werden nur Marktzahlen gesendet, keine persönlichen Daten.
+  anthropic_model:
+    name: Claude-Modell
+    description: Modell für Live-News.
+  check_minutes:
+    name: Kurs-Aktualisierung (Minuten)
+    description: Wie oft der Live-Kurs geholt wird.

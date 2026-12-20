@@ -1,0 +1,110 @@
+/* Rechenkern: Power Law, Kursmodelle, Währung, Historie. Ohne DOM, in Node testbar. */
+(function (root) {
+  var BN = root.BN = root.BN || {};
+  var DAY = 864e5, GENESIS = Date.UTC(2009, 0, 1);
+  var PL = { a: -16.180, b: 5.592, floor: 0.35, cap: 4 };
+
+  function daysSince(ms) { return (ms - GENESIS) / DAY; }
+  function jan1(year) { return daysSince(Date.UTC(year, 0, 1)); }
+  function fairUSD(d, b) { return Math.pow(10, PL.a + (b || PL.b) * Math.log10(d)); }
+
+  // Daten-Zustand (Snapshot, ggf. live ersetzt)
+  var D = {
+    spot: { USD: 0, EUR: 0, CHF: 0 },
+    history: [],            // [[tag, usd], …] aufsteigend
+    today: null,            // Date (UTC Mitternacht)
+    live: false
+  };
+  function setData(snap, todayMs) {
+    D.spot = Object.assign({}, snap.spot);
+    D.history = snap.history.slice();
+    var t = todayMs != null ? todayMs : Date.parse(snap.asOf + "T00:00:00Z");
+    D.today = new Date(t);
+  }
+  function fx(cur) { cur = cur || "EUR"; return D.spot.USD ? D.spot[cur] / D.spot.USD : 1; }
+  function currentYear() { return D.today.getUTCFullYear(); }
+  function todayDay() { return daysSince(D.today.getTime()); }
+
+  // Historischer USD-Kurs an Tag d (log-lineare Interpolation)
+  function histUSD(d) {
+    var h = D.history; if (!h.length) return NaN;
+    if (d <= h[0][0]) return h[0][1];
+    if (d >= h[h.length - 1][0]) return h[h.length - 1][1];
+    var lo = 0, hi = h.length - 1;
+    while (hi - lo > 1) { var m = (lo + hi) >> 1; if (h[m][0] <= d) lo = m; else hi = m; }
+    var f = (d - h[lo][0]) / (h[hi][0] - h[lo][0]);
+    return Math.exp(Math.log(h[lo][1]) * (1 - f) + Math.log(h[hi][1]) * f);
+  }
+
+  // Zyklus-Phasen (Halving-Rhythmus, 2028 = Bull)
+  var PHASES = ["Bull", "Peak", "Korrektur", "Erholung"];
+  var CYCLE_M = { Bull: -0.0888, Peak: 0.187, Korrektur: -0.4196, Erholung: -0.5254 };
+  var CYCLE_DECAY = 0.957;
+  function phase(year) { return PHASES[(((year - 2028) % 4) + 4) % 4]; }
+
+  /* Kursmodell-Optionen:
+     model: 'cycle' | 'median' | 'floor'
+     custom (optional, Pro): { factor:1, peakAdj:0 (z.B. 0.3), correction:'cycle'|'floor'|'drop', dropPct:70, damping:0 (Exponent-Abzug, z.B. 0.3) }
+     crashes (optional): [{year, depth:0.75, recovery:4}] – Abschlag gegenüber Modell, Erholung log-linear
+     override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien) */
+  function priceUSD(year, opt) {
+    opt = opt || {};
+    var cy = currentYear();
+    if (year < cy) return histUSD(jan1(year));
+    var c = opt.custom || null;
+    var b = PL.b - (c && c.damping ? c.damping : 0);
+    var fair = fairUSD(jan1(year), b);
+    var p;
+    if (opt.override && opt.override[year] != null) return opt.override[year];
+    if (year === cy) p = D.spot.USD;                         // aktuelles Jahr = heutiger Kurs
+    else if (opt.model === "median") p = fair;
+    else if (opt.model === "floor") p = fair * PL.floor;
+    else if (year === cy + 1) p = D.spot.USD;                // Zyklus: erstes Projektionsjahr = Kurs zum Start
+    else {
+      var ph = phase(year), m = CYCLE_M[ph] * Math.pow(CYCLE_DECAY, year - 2028);
+      if (c && c.peakAdj && ph === "Peak") m += Math.log(1 + c.peakAdj);
+      p = fair * Math.exp(m);
+      if (c && ph === "Korrektur") {
+        if (c.correction === "floor") p = fair * PL.floor;
+        else if (c.correction === "drop") p = priceUSD(year - 1, opt) / (c.factor || 1) * (1 - (c.dropPct || 70) / 100);
+      }
+    }
+    if (c && c.factor && c.factor !== 1 && year > cy) p *= c.factor;
+    if (opt.crashes && opt.crashes.length) p *= crashFactor(year, opt.crashes);
+    return p;
+  }
+  // Multiplikativer Crash-Abschlag mit log-linearer Erholung
+  function crashFactor(year, crashes) {
+    var f = 1;
+    crashes.forEach(function (c) {
+      if (year < c.year) return;
+      var k = year - c.year, R = Math.max(1, c.recovery || 4);
+      if (k >= R) return;
+      f *= Math.exp(Math.log(1 - c.depth) * (1 - k / R));
+    });
+    return f;
+  }
+
+  function price(year, opt, cur) { return priceUSD(year, opt) * fx(cur || (opt && opt.cur) || "EUR"); }
+  function fair(year, cur) { return fairUSD(jan1(year)) * fx(cur); }
+  function floorPrice(year, cur) { return fair(year, cur) * PL.floor; }
+  function series(y0, y1, opt, cur) { var o = []; for (var y = y0; y <= y1; y++) o.push(price(y, opt, cur)); return o; }
+  function nextCorrectionYear(fromYear) { for (var y = fromYear; y < fromYear + 4; y++) if (phase(y) === "Korrektur") return y; return fromYear; }
+  function spot(cur) { return D.spot[cur || "EUR"]; }
+  function fairToday(cur) { return fairUSD(todayDay()) * fx(cur); }
+
+  BN.model = {
+    PL: PL, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
+    daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
+    priceUSD: priceUSD, price: price, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    crashFactor: crashFactor, nextCorrectionYear: nextCorrectionYear,
+    MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }],
+    TEMPLATES: {
+      zyklus: { label: "Wie Zyklusmodell", custom: { factor: 1 } },
+      vorsichtig: { label: "Vorsichtig", custom: { factor: 0.8, correction: "floor" } },
+      tief: { label: "Tiefe Bärenmärkte", custom: { factor: 1, peakAdj: 0.3, correction: "drop", dropPct: 70 } },
+      flach: { label: "Wachstum flacht ab", custom: { factor: 1, damping: 0.3 } }
+    }
+  };
+  if (root.BN_SNAPSHOT) setData(root.BN_SNAPSHOT);
+})(typeof window !== "undefined" ? window : globalThis);

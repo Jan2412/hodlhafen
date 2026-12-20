@@ -1,0 +1,146 @@
+/* App-Gerüst: Seitenregister, Navigation, Routing, Startseite, Meine Daten */
+(function (root) {
+  var BN = root.BN = root.BN || {};
+  var pages = {}, order = [];
+  BN.page = function (id, def) { pages[id] = def; order.push(id); };
+  BN.pages = pages;
+
+  var GROUPS = ["Strategien", "Mein Bitcoin", "Analyse", "Tools"];
+  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "assistent", "kaeufe", "steuer", "plancheck", "chart", "powerlaw", "indikatoren", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
+  var HIDE = { tools: 1 };   // „Alle Tools“ steht unten als Link, nicht in der Gruppe
+  var ICONS = {   // schlichte Linien-Symbole je Gruppe
+    "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
+    "Mein Bitcoin": "M3 7h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0 2-3h11v3M16 13h1",
+    "Analyse": "M3 17l5-6 4 3 7-9M15 5h4v4",
+    "Tools": "M5 4h14v16H5zM8 8h8M8 12h3m2 0h3M8 16h3m2 0h3"
+  };
+  function icon(g) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 22 22"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ngi"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICONS[g] || ""); s.appendChild(p); return s; }
+
+  function h() { return BN.ui.h.apply(null, arguments); }
+
+  function nav() {
+    var cur = (location.hash || "#start").slice(1), curGroup = pages[cur] && pages[cur].group;
+    if (cur === "profis") curGroup = "Analyse";
+    var openState = BN.store.get("nav:open", {});
+    var n = document.getElementById("nav"); n.innerHTML = "";
+    n.appendChild(h("a", { href: "#start", class: "brand" }, [h("span", { class: "logo", "aria-hidden": "true" }, ["₿"]), h("span", {}, ["Hodlhafen"])]));
+    GROUPS.forEach(function (g) {
+      var items = order.filter(function (id) { return pages[id].group === g && pages[id].nav !== false && !HIDE[id]; })
+        .sort(function (a, b) { var x = PREF.indexOf(a), y = PREF.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+      if (!items.length) return;
+      var open = g === curGroup || (openState[g] != null ? openState[g] : g === "Strategien");
+      var list = h("div", { class: "ngitems", id: "ng-" + g.replace(/\W/g, "") }, items.map(function (id) {
+        return h("a", { href: "#" + id, class: id === cur || (id === "indikatoren" && cur === "profis") ? "on" : "" }, [pages[id].title]);
+      }));
+      var head = h("button", { type: "button", class: "nghead", "aria-expanded": open ? "true" : "false", "aria-controls": list.id, onclick: function () {
+        var st = BN.store.get("nav:open", {}); st[g] = !(head.getAttribute("aria-expanded") === "true"); BN.store.set("nav:open", st);
+        head.setAttribute("aria-expanded", st[g] ? "true" : "false"); grp.classList.toggle("open", st[g]);
+      } }, [icon(g), h("span", {}, [g]), h("span", { class: "chev", "aria-hidden": "true" }, ["›"])]);
+      var grp = h("div", { class: "ng" + (open ? " open" : "") }, [head, list]);
+      n.appendChild(grp);
+    });
+    n.appendChild(h("div", { class: "navfoot" }, [
+      h("a", { href: "#tools", class: cur === "tools" ? "on" : "" }, ["Alle Seiten"]),
+      h("a", { href: "#daten", class: cur === "daten" ? "on" : "" }, ["Meine Daten"])
+    ]));
+  }
+  function topbar() {
+    var t = document.getElementById("top"); t.innerHTML = "";
+    var D = BN.model.D, c = BN.state.cur;
+    t.appendChild(h("div", { class: "spot" }, [h("span", { class: "dot " + (D.live ? "live" : "") }), "BTC ", h("b", {}, [BN.fmt.money(BN.model.spot(c))]),
+      h("small", { class: "mut" }, [D.live ? (BN.server.on ? " live · Add-on" : " live") : " Stand " + D.today.toLocaleDateString("de-DE")])]));
+    t.appendChild(h("div", { class: "seg small", role: "group", "aria-label": "Währung" }, ["EUR", "USD", "CHF"].map(function (k) {
+      return h("button", { type: "button", class: k === c ? "on" : "", onclick: function () { BN.setCur(k); topbar(); } }, [k]);
+    })));
+    t.appendChild(h("button", { class: "btn ghost menu", "aria-label": "Menü", onclick: function () { document.body.classList.toggle("navopen"); } }, ["Menü"]));
+  }
+
+  var lastRoute = null;
+  BN.route = function (force) {
+    var id = (location.hash || "#start").slice(1);
+    if (!pages[id]) id = "start";
+    if (!force && id === lastRoute) return;
+    lastRoute = id;
+    document.body.classList.remove("navopen");
+    BN.ui.clearCharts();
+    var main = document.getElementById("main"); main.innerHTML = "";
+    BN.state.listeners = [];
+    nav(); topbar();
+    var el = h("div", { class: "page p-" + id }); main.appendChild(el);
+    try { pages[id].render(el); } catch (e) { el.appendChild(h("pre", { class: "err" }, ["Fehler: " + e.message])); console.error(e); }
+    document.title = pages[id].title + " · Hodlhafen";
+    main.focus({ preventScroll: true }); window.scrollTo(0, 0);
+  };
+
+  // Startseite
+  BN.page("start", {
+    title: "Übersicht", group: "", nav: false,
+    render: function (el) {
+      var m = BN.model, c = BN.state.cur, fair = m.fairToday(c), spot = m.spot(c), pos = spot / fair;
+      var zone = pos < 0.5 ? "Kaufzone" : pos < 0.8 ? "Günstig" : pos < 1.5 ? "Fair" : pos < 2.5 ? "Teuer" : "Überhitzt";
+      el.appendChild(h("header", { class: "phead hero-home" }, [
+        h("h1", {}, ["Wie lange trägt dich dein Bitcoin?"]),
+        h("p", { class: "lead" }, ["Plane Sparen, Entnehmen und Beleihen mit dem Power Law, prüfe deinen Plan gegen Crashs und 10.000 simulierte Kursverläufe."])
+      ]));
+      el.appendChild(BN.ui.kpis([
+        { label: "Kurs heute", value: BN.fmt.money(spot), sub: m.D.live ? "live" : "Snapshot " + m.D.today.toLocaleDateString("de-DE") },
+        { label: "Fair Value (Power Law)", value: BN.fmt.money(fair), sub: "Kurs = " + BN.fmt.num(pos, 2) + "× Fair Value" },
+        { label: "Unteres Band", value: BN.fmt.money(fair * m.PL.floor), sub: "0,35 × Fair Value" },
+        { label: "Zone", value: zone, tone: pos < 0.8 ? "good" : pos < 1.5 ? "neutral" : "bad" }
+      ]));
+      var cards = [
+        ["assistent", "Plan-Assistent", "Ein paar Fragen, dann der passende Rechner."],
+        ["dca", "DCA-Plan", "Regelmäßig kaufen: Was wird aus deiner Sparrate?"],
+        ["fire", "FIRE-Rechner", "Ab wann kannst du aufhören zu arbeiten?"],
+        ["bbd", "Buy. Borrow. Die.", "Beleihen statt verkaufen – mit LTV-Risiko im Crash."],
+        ["entnahme", "Entnahmeplan", "Wie lange reicht dein Bitcoin bei Entnahmen?"],
+        ["haushalt", "Haushaltsplan", "Bitcoin, Rente, ETF und Partner zusammen."]
+      ];
+      el.appendChild(h("div", { class: "cards" }, cards.map(function (x) {
+        var ok = !!pages[x[0]];
+        return h(ok ? "a" : "div", { href: ok ? "#" + x[0] : null, class: "tile" + (ok ? "" : " off") }, [h("b", {}, [x[1]]), h("span", {}, [x[2]]), ok ? null : h("small", { class: "mut" }, ["in Arbeit"])]);
+      })));
+      var halv = [2028, 2032, 2036].map(function (y) { return y; });
+      el.appendChild(h("p", { class: "mut sm" }, ["Nächstes Halving voraussichtlich im Frühjahr " + halv[0] + ". Fair Value: log10(P) = −16,180 + 5,592 · log10(Tage seit 1.1.2009)."]));
+    }
+  });
+
+  // Meine Daten: Sicherung, Import
+  BN.page("daten", {
+    title: "Meine Daten", group: "", nav: false,
+    render: function (el) {
+      var plans = BN.plans.all();
+      el.appendChild(h("header", { class: "phead" }, [h("h1", {}, ["Meine Daten"]), h("p", { class: "lead" }, [BN.server.on ? "Deine Daten liegen im Home-Assistant-Add-on. Eine zusätzliche Sicherung als Datei schadet nie." : "Alles liegt nur in diesem Browser. Sichere es ab und zu als Datei."])]));
+      el.appendChild(h("section", { class: "card" }, [h("h2", {}, [plans.length + " gespeicherte Pläne (max. " + BN.plans.MAX + ")"]),
+        plans.length ? h("ul", { class: "plist" }, plans.map(function (p) {
+          return h("li", {}, [h("a", { href: "#" + p.type, onclick: function () { BN.store.set("in:" + p.type, p.inputs); BN.store.set("plan:" + p.type, p.id); } }, [p.name]),
+            h("small", { class: "mut" }, [" " + ((pages[p.type] || {}).title || p.type) + " · " + new Date(p.updated).toLocaleDateString("de-DE")]),
+            h("button", { class: "lnk", onclick: function () { BN.plans.remove(p.id); BN.route(true); } }, ["Löschen"])]);
+        })) : h("p", { class: "mut" }, ["Noch keine Pläne gespeichert."])]));
+      var S = BN.server;
+      if (S.on) el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Home-Assistant-Add-on"]),
+        h("p", {}, ["Deine Daten liegen im Add-on (Version " + S.info.version + ") und sind Teil der Home-Assistant-Backups. Kurse kommen live. KI-Einordnung in Live-News: " + (S.info.news ? "an" : "aus (kein API-Schlüssel)") + "."])]));
+      var ta = h("textarea", { rows: 6, placeholder: "Sicherung hier einfügen …", style: "width:100%" });
+      var file = h("input", { type: "file", accept: ".json,application/json", onchange: function () { var fr = new FileReader(); fr.onload = function () { ta.value = fr.result; }; if (file.files[0]) fr.readAsText(file.files[0]); } });
+      el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Sichern und wiederherstellen"]),
+        h("div", { class: "row" }, [
+          h("button", { class: "btn pri", onclick: function () { BN.ui.download("hodlhafen-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", BN.plans.exportAll()); } }, ["Als Datei sichern"]),
+          h("button", { class: "btn", onclick: function () { BN.ui.copyText(BN.plans.exportAll()); } }, ["Sicherung kopieren"])]),
+        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ überschreibt Käufe und Wallets mit der Sicherung."]), file, ta,
+        h("div", { class: "row" }, [
+          h("button", { class: "btn", onclick: function () { try { var n = BN.plans.importAll(ta.value, "merge"); BN.ui.toast("Ergänzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ergänzen"]),
+          h("button", { class: "btn ghost", onclick: function (ev) {
+            var b = ev.currentTarget; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Wirklich ersetzen? Nochmal klicken"; return; }
+            try { var n = BN.plans.importAll(ta.value, "replace"); BN.ui.toast("Ersetzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ersetzen …"])])]));
+    }
+  });
+
+  BN.start = function () {
+    window.addEventListener("hashchange", function () { BN.route(); });
+    BN.server.init(function () {
+      BN.route(true);
+      if (!BN.server.on) BN.live(function () { BN.route(true); });
+      else setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); }).catch(function () { }); }, 5 * 60000);
+    });
+  };
+})(typeof window !== "undefined" ? window : globalThis);
