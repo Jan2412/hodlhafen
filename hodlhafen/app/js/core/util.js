@@ -71,11 +71,7 @@
       }).catch(function () { S.on = false; }).then(function () { clearTimeout(t); end(); });
     }
   };
-  BN.pushNote = function (what) {
-    var S = BN.server;
-    if (S.on) return what + " wird im Add-on gespeichert. Home Assistant meldet sich per " + (S.info.push && S.info.push.indexOf("mobile_app") === 0 ? "Push auf „" + S.info.push.replace("mobile_app_", "").replace(/_/g, " ") + "“" : S.info.push || "Benachrichtigung") + ", sobald er anschlägt (Prüfung alle paar Minuten).";
-    return what + " wird nur in diesem Browser gespeichert und beim Öffnen angezeigt. Benachrichtigungen aufs Handy gibt es mit dem Home-Assistant-Add-on.";
-  };
+  BN.pushNote = function (what) { return what + " wird gespeichert."; };
   // Live-Marktdaten aus dem Add-on übernehmen
   BN.applyMarket = function (m) {
     var D = BN.model.D;

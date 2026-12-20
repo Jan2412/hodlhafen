@@ -2,7 +2,7 @@
 """Hodlhafen – Home-Assistant-Add-on-Dienst.
 
 Liefert die App aus, speichert die Daten im Add-on-Ordner /data und holt Live-Marktdaten.
-(Alarm-Funktionen sind vorhanden, aber abgeschaltet.) Nur Python-Standardbibliothek.
+Nur Python-Standardbibliothek.
 """
 import datetime as dt
 import http.server
@@ -22,7 +22,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 APP_DIR = os.environ.get("STAPEL_APP", "/app")
 DATA_DIR = os.environ.get("STAPEL_DATA", "/data")
 PORT = int(os.environ.get("STAPEL_PORT", "8099"))
@@ -68,12 +68,9 @@ def save_json(name, obj):
 def options():
     o = load_json("options.json", {})
     return {
-        "notify_service": (o.get("notify_service") or "").strip().replace("notify.", "", 1),
         "anthropic_api_key": (o.get("anthropic_api_key") or "").strip(),
         "anthropic_model": (o.get("anthropic_model") or "claude-sonnet-5-5").strip(),
         "check_minutes": max(1, int(o.get("check_minutes") or 5)),
-        "tax_reminders": bool(o.get("tax_reminders", True)),
-        "monthly_reminder": bool(o.get("monthly_reminder", True)),
         "allow_direct": bool(o.get("allow_direct", False)),
     }
 
@@ -310,148 +307,6 @@ def store_put(key, value):
         if len(json.dumps(s)) > MAX_STORE:
             raise ValueError("Speicher voll (max. 8 MB)")
         save_json("store.json", s)
-
-
-# ---------------------------------------------------------------- Benachrichtigungen
-def ha_call(domain, service, data):
-    if not SUP_TOKEN:
-        log("[ohne Home Assistant] würde senden:", domain, service, data)
-        return False
-    post_json("%s/core/api/services/%s/%s" % (SUP_URL, domain, service), data, {"Authorization": "Bearer " + SUP_TOKEN}, timeout=20)
-    return True
-
-
-def notify(title, message, tag=None):
-    o = options()
-    ok = False
-    try:
-        if o["notify_service"]:
-            data = {"title": title, "message": message}
-            if tag:
-                data["data"] = {"tag": tag, "group": "hodlhafen"}
-            ok = ha_call("notify", o["notify_service"], data)
-        else:
-            ok = ha_call("persistent_notification", "create", {"title": title, "message": message, "notification_id": tag or "hodlhafen"})
-    except Exception as e:
-        log("Benachrichtigung fehlgeschlagen:", e)
-    ev = load_json("events.json", [])
-    ev.insert(0, {"at": dt.datetime.now().isoformat(timespec="seconds"), "title": title, "message": message, "sent": ok})
-    save_json("events.json", ev[:50])
-    log("Meldung:", title, "–", message, "(gesendet)" if ok else "(nicht gesendet)")
-    return ok
-
-
-def fmt_money(v, cur):
-    s = "{:,.0f}".format(v).replace(",", ".")
-    return ("CHF " + s) if cur == "CHF" else (("€ " if cur == "EUR" else "$ ") + s)
-
-
-def local_now():
-    tz = None
-    try:
-        tz = ZoneInfo(os.environ.get("TZ") or "Europe/Berlin") if ZoneInfo else None
-    except Exception:
-        tz = None
-    return dt.datetime.now(tz) if tz else dt.datetime.now()
-
-
-def add_years(d, n):
-    y = d.year + n
-    try:
-        return d.replace(year=y)
-    except ValueError:
-        return d.replace(year=y, day=28)
-
-
-def check_alarms():
-    o = options()
-    s = store_all()
-    st = load_json("alarmstate.json", {"fired": {}})
-    fired = st.setdefault("fired", {})
-    m = market_payload()
-    spot = m.get("spot")
-    changed = False
-    if spot:
-        # Kursalarme
-        for a in s.get("alarms", []) or []:
-            if a.get("kind") != "price":
-                continue
-            cur = a.get("cur", "EUR")
-            v, lim, aid = spot.get(cur), float(a.get("value", 0)), a.get("id")
-            if not v or not lim:
-                continue
-            hit = v <= lim if a.get("dir") == "below" else v >= lim
-            rearm = v > lim * 1.02 if a.get("dir") == "below" else v < lim * 0.98
-            if hit and aid not in fired:
-                word = "unter" if a.get("dir") == "below" else "über"
-                notify("Kursalarm", "Bitcoin ist %s %s gefallen – aktuell %s." % (word, fmt_money(lim, cur), fmt_money(v, cur)) if word == "unter"
-                       else "Bitcoin ist über %s gestiegen – aktuell %s." % (fmt_money(lim, cur), fmt_money(v, cur)), "hodlhafen_" + aid)
-                fired[aid] = time.time()
-                changed = True
-            elif rearm and aid in fired:
-                fired.pop(aid)
-                changed = True
-        # LTV-Wächter
-        for wt in s.get("watchers", []) or []:
-            cur, wid = wt.get("cur", "EUR"), wt.get("id")
-            v, warn = spot.get(cur), float(wt.get("warnPrice", 0))
-            if not v or not warn:
-                continue
-            if v <= warn and wid not in fired:
-                notify("LTV-Wächter", "Bitcoin steht bei %s und damit unter deinem Warnkurs %s. Margin Call laut Plan bei %s."
-                       % (fmt_money(v, cur), fmt_money(warn, cur), fmt_money(float(wt.get("mcPrice", 0)), cur)), "hodlhafen_" + wid)
-                fired[wid] = time.time()
-                changed = True
-            elif v > warn * 1.03 and wid in fired:
-                fired.pop(wid)
-                changed = True
-    # Stufenwechsel Gesamtsignal
-    stage_alarm = [a for a in (s.get("alarms", []) or []) if a.get("kind") == "stage"]
-    if stage_alarm:
-        lv = indicator_level()
-        if lv:
-            last = st.get("lastStage")
-            if last and last != lv["label"]:
-                notify("Indikatoren", "Das Gesamtsignal wechselt von „%s“ zu „%s“ (%s von 5 Punkten)." % (last, lv["label"], ("%.2f" % lv["total"]).replace(".", ",")), "hodlhafen_stage")
-            if last != lv["label"]:
-                st["lastStage"] = lv["label"]
-                changed = True
-    now = local_now()
-    today = now.date().isoformat()
-    # Steuer-Erinnerung (vereinfacht nach Kaufdatum)
-    if o["tax_reminders"] and now.hour >= 9 and st.get("taxDay") != today:
-        rules = s.get("taxRules") or {"country": "DE"}
-        country = rules.get("country", "DE")
-        total = 0.0
-        for t in s.get("purchases", []) or []:
-            if t.get("type") not in ("buy", "receive", "start") or str(t.get("id", "")).startswith("demo-"):
-                continue
-            try:
-                bought = dt.date.fromisoformat(t["date"])
-            except Exception:
-                continue
-            if country == "DE" or (country == "AT" and bought < dt.date(2021, 3, 1)):
-                free = add_years(bought, 1) + dt.timedelta(days=1)
-            elif country == "XX" and rules.get("holdYears"):
-                free = add_years(bought, int(rules["holdYears"])) + dt.timedelta(days=1)
-            else:
-                continue
-            if free.isoformat() == today:
-                total += float(t.get("btc") or 0)
-        if total > 0:
-            notify("Steuerfrei ab heute", ("%.8f" % total).rstrip("0").rstrip(".").replace(".", ",")
-                   + " BTC aus Käufen von vor einem Jahr sind ab heute steuerfrei (Haltefrist). Verkäufe und Umbuchungen sind dabei nicht berücksichtigt – Details im Steuerplaner.", "hodlhafen_tax")
-        st["taxDay"] = today
-        changed = True
-    # Monatserinnerung Plan-Check
-    if o["monthly_reminder"] and now.day == 1 and now.hour >= 9 and st.get("monthDay") != today:
-        plans = s.get("plans") or []
-        if plans:
-            notify("Plan-Check", "Neuer Monat – schau kurz, ob dein Bestand zu deinem Plan passt.", "hodlhafen_month")
-        st["monthDay"] = today
-        changed = True
-    if changed:
-        save_json("alarmstate.json", st)
 
 
 def worker():

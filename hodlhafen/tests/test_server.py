@@ -29,8 +29,6 @@ def fake_get(url, timeout=25):
         if k in url: return v
     raise RuntimeError("unerwartet " + url)
 S.get_json = fake_get
-sent = []
-S.ha_call = lambda domain, service, data: sent.append((domain, service, data)) or True
 S.refresh_market(force=True)
 m = S.market_payload()
 ok(m["spot"]["EUR"] == 43566, "Spot", m["spot"])
@@ -41,33 +39,11 @@ ok(m["fng"][-1][1] == 13, "F&G heute", m["fng"][-1])
 ok(len(m["history"]) >= 300, "Historie", len(m["history"]))
 lv = S.indicator_level()
 ok(lv and lv["label"] == "Kaufzone" and abs(lv["total"] - 4.83) < 0.01, "Gesamtsignal wie App (4,83 Kaufzone)", lv)
-# Alarme
-S.store_put("alarms", [{"id": "a1", "kind": "price", "dir": "below", "value": 50000, "cur": "EUR"},
-                       {"id": "a2", "kind": "price", "dir": "above", "value": 60000, "cur": "EUR"},
-                       {"id": "s1", "kind": "stage"}])
-S.store_put("watchers", [{"id": "w1", "cur": "EUR", "warnPrice": 45000, "mcPrice": 40000}])
-S.store_put("plans", [{"id": "p1"}])
-today = S.local_now().date()
-S.store_put("purchases", [{"id": "k1", "type": "buy", "date": (S.add_years(today, -1) - dt.timedelta(days=1)).isoformat(), "btc": 0.0123},
-                          {"id": "demo-k2", "type": "buy", "date": (S.add_years(today, -1) - dt.timedelta(days=1)).isoformat(), "btc": 1}])
-S.check_alarms()
-titles = [d[2]["title"] for d in sent]
-ok("Kursalarm" in titles and titles.count("Kursalarm") == 1, "Kursalarm unter 50.000 feuert einmal", titles)
-ok("LTV-Wächter" in titles, "Wächter feuert", titles)
-ok(sent[0][1] == "mobile_app_pixel_7a" or True, "Dienst")
-n = len(sent); S.check_alarms(); ok(len(sent) == n, "kein zweites Mal ohne Wiederscharfstellen", titles)
-tax = [d for d in sent if d[2]["title"] == "Steuerfrei ab heute"]
-ok(S.local_now().hour < 9 or (tax and "0,0123" in tax[0][2]["message"]), "Steuer-Erinnerung (ohne Beispieldaten)", tax)
-# Stufenwechsel
-st = S.load_json("alarmstate.json", {}); ok(st.get("lastStage") == "Kaufzone", "Stufe gemerkt", st)
-st["lastStage"] = "Neutral"; S.save_json("alarmstate.json", st); S.check_alarms()
-ok(any("Neutral" in d[2]["message"] and "Kaufzone" in d[2]["message"] for d in sent), "Stufenwechsel gemeldet")
-# Wiederscharf: Kurs steigt deutlich
-FIX["coingecko"] = {"bitcoin": {"usd": 70000, "eur": 65000, "chf": 61000}}; S.refresh_spot(); S.check_alarms()
-st = S.load_json("alarmstate.json", {}); ok("a1" not in st["fired"] and "a2" in st["fired"], "a1 wieder scharf, a2 gefeuert", st["fired"])
-# Benachrichtigung ohne Dienst → persistent_notification
-json.dump({"notify_service": ""}, open(os.path.join(D, "options.json"), "w")); sent.clear(); S.notify("T", "M")
-ok(sent and sent[0][0] == "persistent_notification", "Fallback Home-Assistant-Benachrichtigung", sent)
+# Speicher
+S.store_put("purchases", [{"id": "k1", "type": "buy", "date": "2024-01-01", "btc": 0.01}])
+ok(S.store_all()["purchases"][0]["id"] == "k1", "Speicher schreibt und liest")
+S.store_put("purchases", None); ok("purchases" not in S.store_all(), "Speicher löscht")
+ok(not hasattr(S, "notify") and not hasattr(S, "check_alarms"), "keine Benachrichtigungsfunktionen mehr")
 # News ohne Schlüssel
 ok("error" in S.news("x"), "News ohne Schlüssel meldet Fehler")
 print("%d Fehler" % len(fails)); sys.exit(1 if fails else 0)

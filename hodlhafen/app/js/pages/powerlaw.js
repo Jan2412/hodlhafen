@@ -183,16 +183,16 @@
       var names = { _5: "5 %", "5–95 %": "95 %", _25: "25 %", "25–75 %": "75 %" };
       var last = f.years.length - 1;
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["10.000 simulierte Kursverläufe bis 2035"]),
-        h("p", { class: "mut sm" }, ["Jeder Pfad schwankt zufällig um den Fair Value. Erster Punkt = heutiger Kurs, danach Werte am 1. Januar ab " + (m.currentYear() + 1) + " (der erste Schritt umfasst nur die Tage bis dahin). Die Flächen zeigen, wo 90 % bzw. 50 % der Pfade liegen."]),
+        h("p", { class: "mut sm" }, ["Jeder Pfad schwankt zufällig um den Fair Value. Erster Punkt = heutiger Kurs, danach ein Wert je Jahr (jeweils zum Jahresende). Die Flächen zeigen, wo 90 % bzw. 50 % der Pfade liegen."]),
         BN.ui.chart({ type: "line", data: { labels: f.years.map(function (y, i) { return i === 0 ? "heute" : String(y); }), datasets: ds }, options: {
           plugins: { legend: { labels: { filter: function (it) { return it.text.charAt(0) !== "_"; } } },
             tooltip: { callbacks: { label: function (it) { return (names[it.dataset.label] || it.dataset.label) + ": " + F().money(it.parsed.y); } } } },
           scales: { y: { type: "logarithmic", ticks: { callback: function (x) { return lead1(x) || /^[25]/.test(String(x)) ? axisMoney(x) : ""; } } } }
         } }, window.innerWidth < 600 ? 300 : 360),
         BN.ui.kpis([
-          { label: "1.1.2035 – schlechteste 5 %", value: F().money(v[0][last]) },
-          { label: "1.1.2035 – Median", value: F().money(v[2][last]), sub: "Fair Value " + F().money(fair[last]) },
-          { label: "1.1.2035 – beste 5 %", value: F().money(v[4][last]) }
+          { label: "Ende 2035 – schlechteste 5 %", value: F().money(v[0][last]) },
+          { label: "Ende 2035 – Median", value: F().money(v[2][last]), sub: "Fair Value " + F().money(fair[last]) },
+          { label: "Ende 2035 – beste 5 %", value: F().money(v[4][last]) }
         ])]));
     }
 
@@ -221,11 +221,11 @@
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Zielkurs-Wahrscheinlichkeit ", null]),
         h("div", { class: "pl-inp" }, [h("label", { for: "f-pl-target" }, ["Wie wahrscheinlich erreicht Bitcoin"]), inp, h("span", {}, ["?"])]),
         h("div", { class: "pl-probs" }, res.map(function (r) {
-          return h("div", { class: "pl-prob" }, [h("span", {}, ["bis 1.1." + r.year + " (≈ " + F().num(r.span, Math.round(r.span * 10) % 10 ? 1 : 0) + (Math.abs(r.span - 1) < 0.05 ? " Jahr" : " Jahre") + " ab heute)"]), h("b", {}, [F().pct(r.prob, 0)]),
+          return h("div", { class: "pl-prob" }, [h("span", {}, ["in " + Math.round(r.span) + (Math.round(r.span) === 1 ? " Jahr" : " Jahren") + " (bis Ende " + r.year + ")"]), h("b", {}, [F().pct(r.prob, 0)]),
             h("div", { class: "pl-bar" }, [h("i", { style: "width:" + Math.round(r.prob * 100) + "%" })])]);
         })),
         h("p", { class: "sm" }, [when.fair ? "Der Fair Value erreicht diesen Kurs am " + fmtDate(when.fair) + (when.early ? ", das obere Band (4×) frühestens am " + fmtDate(when.early) : " (das obere Band 4× liegt schon heute darüber)") + (when.late ? ", der Boden spätestens am " + fmtDate(when.late) : "") + "." : "Dieser Kurs liegt schon heute unter dem Fair Value."]),
-        h("p", { class: "mut sm" }, ["Gezählt wird der Anteil der 10.000 Pfade, die den Zielkurs an mindestens einem 1. Januar bis zum genannten Stichtag erreicht haben. Als Stichtag gilt der erste 1. Januar, der mindestens 1, 2, 5 bzw. 10 Jahre ab heute liegt. Weil die Simulation nur einen Wert pro Jahr kennt, fehlen Spitzen zwischen zwei Stichtagen – die echte Chance, den Kurs irgendwann kurz zu sehen, ist deshalb eher höher. Zufallszahlen fest, jeder Aufruf zeigt dieselben Pfade."])]));
+        h("p", { class: "mut sm" }, ["Gezählt wird der Anteil der 10.000 Pfade, die den Zielkurs bis zum genannten Jahr mindestens einmal erreichen. Die Simulation rechnet in Jahresschritten; Spitzen zwischen zwei Schritten fehlen, die echte Chance liegt also eher etwas höher."])]));
     }
 
     /* ---------- Pro: Zyklen übereinander ---------- */

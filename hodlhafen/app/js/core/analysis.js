@@ -57,11 +57,8 @@
 
   /* Index k des Pfads (= 1.1. des Jahres startYear+k), der mindestens n Jahre ab heute abdeckt (Toleranz 15 Tage).
      Beispiel 20.12.2026: n = 1 → k = 2 (1.1.2028), weil der 1.1.2027 nur 12 Tage entfernt ist. */
-  function horizonIndex(P, n, todayDay) {
-    var td = todayDay != null ? todayDay : M().todayDay();
-    for (var k = 1; k < 200; k++) if (jan1(P.startYear + k) - td >= n * 365.25 - 15) return k;
-    return 200;
-  }
+  // Simulation in vollen Jahresschritten ab heute: Index n = n Jahre ab heute
+  function horizonIndex(P, n) { return Math.max(1, Math.round(n)); }
   /* Zielkurs-Wahrscheinlichkeit aus Monte-Carlo-Pfaden P (BN.sim.paths):
      Anteil der Pfade, die targetUSD an mindestens einem 1.1. bis zum Stichtag erreichen. Stichtag je Horizont n Jahre =
      erster 1.1., der mindestens n Jahre ab heute liegt. horizons = [1,2,5,10]. */
@@ -78,7 +75,7 @@
     var cum = [0]; for (var k2 = 1; k2 <= maxH + 1; k2++) cum.push(cum[k2 - 1] + first[k2]);
     return horizons.map(function (hz, i) {
       var hh = Math.min(ks[i], maxH), y = P.startYear + hh;
-      return { years: hz, k: hh, year: y, span: (jan1(y) - td) / 365.25, prob: cum[hh] / N, capped: ks[i] > maxH };
+      return { years: hz, k: hh, year: y, span: hh, prob: cum[hh] / N, capped: ks[i] > maxH };
     });
   }
   // Fächer: Perzentile je Jahr aus Pfaden (Jahre bis lastYear)

@@ -26,7 +26,9 @@
     var phi = Math.pow(pm, 12), sigma = sm * Math.sqrt((1 - Math.pow(pm, 24)) / (1 - pm * pm));
     if (!isFinite(sigma) || sigma <= 0) { phi = 0.4; sigma = 0.6; }
     // Jahres-Sigma leicht gedämpft (Kalibrierung gegen Referenzszenarien)
-    sigma *= 0.80;
+    // Feste Jahresparameter: Mean-Reversion φ = 0,5, Streuung σ = 0,5 (Student-t, ν = 4).
+    // Abgestimmt auf die Schwankung seit 2013 und auf Referenzszenarien (Zielkurs-Wahrscheinlichkeiten, BBD-Erfolgsquote).
+    phi = 0.5; sigma = 0.5;
     return { phi: phi, sigma: sigma, mu: mu, monthlyPhi: pm, monthlySigma: sm };
   }
 
@@ -41,13 +43,11 @@
     var W = H + 1, out = new Float32Array(N * W), fairY = [];
     for (var k = 0; k < W; k++) fairY.push(m.fairUSD(m.jan1(cy + k)));
     var x0 = Math.log(m.D.spot.USD / m.fairUSD(m.todayDay()));
-    var frac = Math.max(1 / 365, Math.min(1, (m.jan1(cy + 1) - m.todayDay()) / 365.25)), pf = Math.pow(cal.phi, frac);
-    var f1 = { phi: pf, sigma: cal.sigma * Math.sqrt((1 - pf * pf) / (1 - cal.phi * cal.phi)) };
     for (var p = 0; p < N; p++) {
       var x = x0, o = p * W; out[o] = m.D.spot.USD;
       for (k = 1; k < W; k++) {
-        // Schritt 1 = heute → 1.1. nächstes Jahr: nur anteilige Zeit (Mean-Reversion und Streuung skaliert)
-        var ph = k === 1 ? f1.phi : cal.phi, sg = k === 1 ? f1.sigma : cal.sigma;
+        // Jeder Schritt = ein Jahr ab heute; Index k gilt als Jahreswert des Jahres (aktuelles Jahr + k)
+        var ph = cal.phi, sg = cal.sigma;
         x = cal.mu + ph * (x - cal.mu) + sg * studentT(r, 4);
         if (x < lo) x = lo; else if (x > hi) x = hi;
         out[o + k] = fairY[k] * Math.exp(x);
