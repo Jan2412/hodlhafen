@@ -37,7 +37,8 @@
   function compute(txs, opts) {
     opts = opts || {};
     var cur = opts.cur || "EUR";
-    var list = (txs || []).slice().sort(function (a, b) {
+    var list = (txs || []).filter(function (t) { return t && TYPES[t.type] && t.date; }).sort(  // unvollständige Einträge überspringen
+      function (a, b) {
       return a.date < b.date ? -1 : a.date > b.date ? 1 : (TYPES[b.type].sign - TYPES[a.type].sign); // am selben Tag Zugänge zuerst
     });
     var lots = [], open = {}, disposals = [], warnings = [], byTx = {}, n = 0;

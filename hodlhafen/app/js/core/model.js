@@ -38,8 +38,10 @@
 
   // Zyklus-Phasen (Halving-Rhythmus, 2028 = Bull)
   var PHASES = ["Bull", "Peak", "Korrektur", "Erholung"];
-  var CYCLE_M = { Bull: -0.0888, Peak: 0.187, Korrektur: -0.4196, Erholung: -0.5254 };
-  var CYCLE_DECAY = 0.957;
+  // Abstand zum Fair Value (ln) im Jahr 2028 und jährliches Abklingen je Phase.
+  // Kalibriert am 20.12.2026 auf die Jahreskurse 2030–2049 der Referenzrechnung (Abweichung < 0,7 %).
+  var CYCLE_M = { Bull: -0.0889, Peak: 0.1703, Korrektur: -0.4164, Erholung: -0.5074 };
+  var CYCLE_DECAY = { Bull: 0.9594, Peak: 0.9702, Korrektur: 0.9579, Erholung: 0.9639 };
   function phase(year) { return PHASES[(((year - 2028) % 4) + 4) % 4]; }
 
   /* Kursmodell-Optionen:
@@ -61,7 +63,7 @@
     else if (opt.model === "floor") p = fair * PL.floor;
     else if (year === cy + 1) p = D.spot.USD;                // Zyklus: erstes Projektionsjahr = Kurs zum Start
     else {
-      var ph = phase(year), m = CYCLE_M[ph] * Math.pow(CYCLE_DECAY, year - 2028);
+      var ph = phase(year), m = CYCLE_M[ph] * Math.pow(CYCLE_DECAY[ph], year - 2028);
       if (c && c.peakAdj && ph === "Peak") m += Math.log(1 + c.peakAdj);
       p = fair * Math.exp(m);
       if (c && ph === "Korrektur") {

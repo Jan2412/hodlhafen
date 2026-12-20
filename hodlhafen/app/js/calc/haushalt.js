@@ -36,15 +36,14 @@
     var endYear = cy + Math.max(I.planAge - I.age, partner ? I.planAge - I.partnerAge : 0);
     if (endYear < y0) endYear = y0;
     var retireYear = Math.max(y0, cy + (I.retireAge - I.age));
-    var rm = Math.pow(1 + rE, 1 / 12) - 1;   // Monatsrendite ETF (Zinseszins monatlich)
     var btc = I.btc, btcBas = I.btcBasis || 0, etf = I.etf, etfBas = I.etf, oth = I.other, othBas = I.other;
     var rows = [], tot = { need: 0, income: 0, gap: 0, etf: 0, btc: 0 }, firstGap = null, wealthRetire = null, wealthRetireReal = null;
     // Das laufende Jahr zählt als erstes Sparjahr (Jahre bis Ruhestand = Ruhestandsalter − Alter).
-    // Es erzeugt keine Zeile; Bitcoin wird zum echten Kurs vom 1.1. des laufenden Jahres gekauft.
+    // Es erzeugt keine Zeile; Bitcoin wird zum heutigen Kurs gekauft.
     for (var y = cy; y <= endYear; y++) {
       var i = y - cy, defl = Math.pow(inf, i), retired = y >= retireYear;
       if (y === cy && I.retireAge <= I.age) continue;   // schon im Ruhestand: kein Sparjahr mehr
-      var P = y === cy ? m.histUSD(m.jan1(cy)) * fx : m.priceUSD(y, opt) * fx;
+      var P = m.priceUSD(y, opt) * fx;   // laufendes Jahr: heutiger Kurs
       var a1 = I.age + i, a2 = I.partnerAge + i;
       var pause = false, oneOff = 0, inflow = 0, needBase = I.need;
       for (k = 0; k < EL; k++) {
@@ -60,9 +59,9 @@
       var spend = oneOff;   // einmalige Ausgaben auch in der Ansparphase aus den Töpfen
       if (!retired) {
         var f = Math.pow(sInc, i), sb = pause ? 0 : 12 * I.btcSave * f, se = pause ? 0 : 12 * I.etfSave * f;
-        // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: monatlich verzinst, Rate am Monatsende
+        // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: Jahressparbetrag zum Jahresbeginn, dann ein Jahr Rendite
         if (P > 0 && sb > 0) { btc += sb / P; btcBas += sb; }
-        for (k = 0; k < 12; k++) etf = etf * (1 + rm) + se / 12;
+        etf = (etf + se) * (1 + rE);
         etfBas += se; oth *= 1 + rO;
         row.saveBtc = sb; row.saveEtf = se;
       } else {

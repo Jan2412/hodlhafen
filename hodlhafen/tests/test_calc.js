@@ -45,10 +45,14 @@ const fire = BN.calc.fire.run({});
 ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
 
 const ent = BN.calc.entnahme.run({});
-near(ent.rows[ent.rows.length - 1].btc, 0.2427, 0.03, "Entnahmeplan: Rest am Ende");
+near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am Ende");
 
 const hh = BN.calc.haushalt.run({});
-ok(Math.abs(hh.reachYear - 2050) <= 1, "Haushaltsplan: Geld reicht bis ≈ 2050", hh.reachYear);
+ok(hh.reachYear === 2051, "Haushaltsplan: Geld reicht bis 2051 (wie Referenz)", hh.reachYear);
+near(hh.rows[0].etfValue, 140049, 0.0005, "Haushaltsplan: ETF 2027 (Jahressparbetrag zum Jahresbeginn)");
+// Zyklusmodell: Jahreskurse der Referenzrechnung (EUR, Entnahmeplan 2030–2049), Abweichung inkl. Wechselkurs < 1,2 %
+const REF = { 2030: 222494, 2033: 800829, 2035: 731397, 2039: 1720296, 2042: 3260589, 2045: 7368395, 2047: 6976068, 2049: 13157808 };
+for (const y in REF) near(m.price(+y, { model: "cycle" }, "EUR"), REF[y], 0.012, "Zykluskurs " + y);
 
 // ---------------------------------------------------------------- Indikatoren
 const ind = BN.indicators.today();

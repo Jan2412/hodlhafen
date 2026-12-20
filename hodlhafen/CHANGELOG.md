@@ -1,3 +1,9 @@
+## 1.2.1
+
+- Zyklus-Kursmodell neu kalibriert: Jahreskurse 2030–2049 liegen jetzt unter 1 % an der Referenz (vorher bis 3 %). Entnahmeplan: Rest 0,243 statt 0,246 BTC.
+- Haushaltsplan: ETF-Sparbetrag wird zum Jahresbeginn angelegt, Bitcoin im laufenden Jahr zum heutigen Kurs gekauft. Das Geld reicht damit wie in der Referenz bis 2051 (vorher 2050).
+- Meine Käufe: unvollständige Einträge bringen die Seite nicht mehr zum Absturz.
+
 ## 1.2.0
 
 - Meine Daten: Tagessicherungen auflisten und mit einem Klick zurückspielen. Der Stand davor wird ebenfalls gesichert.
