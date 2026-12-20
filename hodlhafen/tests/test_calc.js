@@ -1,0 +1,90 @@
+/* Regressionstests für die Rechenkerne der App (ohne Browser, ohne Netz).
+   Aufruf: node hodlhafen/tests/test_calc.js
+   Grundlage ist der eingebaute Kurs-Snapshot (app/data/prices.js, market.js). Wird der Snapshot erneuert,
+   verschieben sich die Referenzwerte; dann die Werte unten mit dem Abgleich gegen die eigene Rechnung anpassen. */
+"use strict";
+const vm = require("vm"), fs = require("fs"), path = require("path");
+
+const APP = path.join(__dirname, "..", "app");
+const FILES = ["data/prices.js", "data/market.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
+  "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js"];
+
+const ctx = { console, Math, Date };
+ctx.window = ctx; ctx.self = ctx;
+vm.createContext(ctx);
+for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(APP, f), "utf8"), ctx, { filename: f });
+const BN = ctx.BN;
+
+let fails = 0, count = 0;
+function ok(cond, msg, val) {
+  count++;
+  if (!cond) { fails++; console.log("✗", msg, val === undefined ? "" : "→ " + JSON.stringify(val)); }
+}
+function near(v, ref, tolRel, msg) { ok(Math.abs(v - ref) <= Math.abs(ref) * tolRel, msg + " (≈ " + ref + ")", v); }
+
+// ---------------------------------------------------------------- Power Law
+const m = BN.model;
+ok(m.currentYear() >= 2026, "Snapshot-Datum gesetzt", m.currentYear());
+ok(m.spot("EUR") > 0 && m.spot("USD") > 0, "Spot-Kurs im Snapshot");
+// log10(P) = −16,180 + 5,592 · log10(d), d = Tage seit 1.1.2009
+const d2030 = m.jan1 ? m.jan1(2030) : (Date.UTC(2030, 0, 1) - Date.UTC(2009, 0, 1)) / 864e5;
+near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.PL.b * Math.log10(d2030)), 1e-9, "Power-Law-Formel");
+
+// ---------------------------------------------------------------- Rechner (Referenzwerte aus dem Abgleich mit dem Original)
+const bbd = BN.calc.bbd.run({});
+near(bbd.maxLtv.v, 0.573, 0.01, "BBD: höchster LTV");
+ok(bbd.maxLtv.year === 2027, "BBD: höchster LTV im Jahr 2027", bbd.maxLtv.year);
+near(bbd.rows[bbd.rows.length - 1].debt, 3150125, 0.001, "BBD: Schulden am Ende");
+
+const dca = BN.calc.dca.run({});
+near(dca.btc, 0.2839, 0.01, "DCA 500 €/Monat, 10 Jahre: BTC");
+near(dca.valueEnd, 356355, 0.02, "DCA: Endwert");
+
+const fire = BN.calc.fire.run({});
+ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
+
+const ent = BN.calc.entnahme.run({});
+near(ent.rows[ent.rows.length - 1].btc, 0.2427, 0.03, "Entnahmeplan: Rest am Ende");
+
+const hh = BN.calc.haushalt.run({});
+ok(Math.abs(hh.reachYear - 2050) <= 1, "Haushaltsplan: Geld reicht bis ≈ 2050", hh.reachYear);
+
+// ---------------------------------------------------------------- Indikatoren
+const ind = BN.indicators.today();
+near(ind.total, 4.83, 0.01, "Gesamtsignal");
+ok(/Kaufzone/.test(JSON.stringify(ind.level)), "Gesamtsignal = Kaufzone", ind.level);
+
+// ---------------------------------------------------------------- Buchungsliste, FIFO und Steuer (DE)
+const L = BN.ledger;
+const txs = [
+  { id: "a", type: "buy", date: "2024-01-15", wallet: "boerse", btc: 1, fiat: 40000, cur: "EUR" },
+  { id: "b", type: "buy", date: "2025-03-01", wallet: "boerse", btc: 1, fiat: 80000, cur: "EUR" },
+  { id: "c", type: "transfer", date: "2025-04-01", wallet: "boerse", toWallet: "hw", btc: 0.5, feeBtc: 0 },
+  { id: "d", type: "sell", date: "2025-06-01", wallet: "boerse", btc: 1, fiat: 90000, cur: "EUR" }
+];
+const res = L.compute(txs, { cur: "EUR" });
+near(res.total, 1, 1e-9, "Bestand nach Verkauf");
+near(res.balances.hw, 0.5, 1e-9, "Umbuchung auf Hardware-Wallet");
+ok(res.lots.some(l => l.wallet === "hw" && l.acquired === "2024-01-15"), "Umbuchung behält Kaufdatum (FIFO-Kette)");
+// Verkauf 1 BTC aus der Börse: 0,5 aus Kauf a (steuerfrei, > 1 Jahr) + 0,5 aus Kauf b (steuerpflichtig)
+const ty = L.taxYear(res, 2025, { country: "DE" });
+near(ty.freeGain, 45000 - 20000, 1e-9, "DE: steuerfreier Gewinn aus Altposten");
+near(ty.taxableGain, 45000 - 40000, 1e-9, "DE: steuerpflichtiger Gewinn aus Neuposten");
+// Haltefrist: genau ein Jahr ist noch steuerpflichtig, einen Tag später steuerfrei
+ok(!L.isFree("2024-01-15", "2025-01-15", { country: "DE" }), "DE: Verkauf nach genau 1 Jahr steuerpflichtig");
+ok(L.isFree("2024-01-15", "2025-01-16", { country: "DE" }), "DE: Verkauf nach 1 Jahr + 1 Tag steuerfrei");
+ok(L.freeFrom("2024-02-29", { country: "DE" }) === "2025-02-28", "DE: Schalttag-Regel (§ 188 Abs. 3 BGB)");
+// Freigrenze: Gewinn unter 1.000 € steuerfrei, ab 1.000 € voll steuerpflichtig
+const small = L.compute([{ id: "x", type: "buy", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1000, cur: "EUR" },
+  { id: "y", type: "sell", date: "2025-02-01", wallet: "w", btc: 1, fiat: 1999, cur: "EUR" }], { cur: "EUR" });
+ok(L.taxYear(small, 2025, { country: "DE" }).tax === 0, "DE: Freigrenze 999 € Gewinn");
+const big = L.compute([{ id: "x", type: "buy", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1000, cur: "EUR" },
+  { id: "y", type: "sell", date: "2025-02-01", wallet: "w", btc: 1, fiat: 2000, cur: "EUR" }], { cur: "EUR" });
+ok(L.taxYear(big, 2025, { country: "DE" }).tax > 0, "DE: 1.000 € Gewinn voll steuerpflichtig");
+// Überverkauf erzeugt eine Warnung
+const over = L.compute([{ id: "s", type: "sell", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1, cur: "EUR" }], { cur: "EUR" });
+ok(over.warnings.length === 1, "Warnung bei Verkauf ohne Bestand");
+
+console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
+process.exit(fails ? 1 : 0);

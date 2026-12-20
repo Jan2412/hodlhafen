@@ -1,6 +1,6 @@
 """Tests für den Add-on-Dienst ohne Netz: Datenquellen werden mit Beispielantworten nachgebildet."""
 import datetime as dt, json, os, re, subprocess, sys, tempfile, importlib
-D = tempfile.mkdtemp(); os.environ["STAPEL_DATA"] = D
+D = tempfile.mkdtemp(); os.environ["HODLHAFEN_DATA"] = D
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "server"))
 S = importlib.import_module("hodlhafen")
 here = os.path.dirname(os.path.abspath(__file__))
@@ -100,4 +100,14 @@ calls.clear(); setopt({"anthropic_api_key": "alt"})
 o = S.options(); n = S.news("Hallo")
 ok(o["ai_provider"] == "anthropic" and n.get("text") == "Claude-Text" and calls[-1][2]["x-api-key"] == "alt", "alte Anthropic-Einstellung wird übernommen", (o, n))
 setopt({"ai_provider": "gemini", "ai_api_key": ""}); ok(not S.ai_ready() and "error" in S.news("x"), "Anbieter ohne Schlüssel = aus")
+# Tägliche Sicherung von store.json
+S.store_put("plan:a", {"x": 1})
+S.store_put("plan:a", {"x": 2})
+bdir = os.path.join(D, "backups"); names = sorted(os.listdir(bdir)) if os.path.isdir(bdir) else []
+ok(len(names) == 1 and json.load(open(os.path.join(bdir, names[0]))).get("plan:a") != {"x": 2} and S.store_all()["plan:a"] == {"x": 2},
+   "eine Sicherung pro Tag, vom Stand vor dem ersten Speichern", names)
+for i in range(20):
+    open(os.path.join(bdir, "store-2000-01-%02d.json" % (i + 1)), "w").write("{}")
+os.remove(os.path.join(bdir, names[0])); S.store_put("plan:a", {"x": 3})
+ok(len(os.listdir(bdir)) == S.BACKUP_DAYS, "alte Sicherungen werden gelöscht", len(os.listdir(bdir)))
 print("%d Fehler" % len(fails)); sys.exit(1 if fails else 0)

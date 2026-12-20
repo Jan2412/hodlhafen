@@ -25,17 +25,24 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.1.0"
-APP_DIR = os.environ.get("STAPEL_APP", "/app")
-DATA_DIR = os.environ.get("STAPEL_DATA", "/data")
-PORT = int(os.environ.get("STAPEL_PORT", "8099"))
+VERSION = "1.1.1"
+
+
+def env(name, default=""):
+    """HODLHAFEN_* (neu) mit Rückfall auf STAPEL_* (bis 1.1.0)."""
+    return os.environ.get("HODLHAFEN_" + name) or os.environ.get("STAPEL_" + name) or default
+
+
+APP_DIR = env("APP", "/app")
+DATA_DIR = env("DATA", "/data")
+PORT = int(env("PORT", "8099"))
 SUP_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
-SUP_URL = os.environ.get("STAPEL_SUPERVISOR_URL", "http://supervisor")
 INGRESS_IP = "172.30.32.2"
 GENESIS = dt.date(2009, 1, 1)
 UA = {"User-Agent": "Hodlhafen-HA-Addon/" + VERSION, "Accept": "application/json"}
 KEY_RE = re.compile(r"^[A-Za-z0-9:_\-.]{1,80}$")
 MAX_STORE = 8 * 1024 * 1024
+BACKUP_DAYS = 14  # tägliche Sicherungen von store.json in /data/backups
 
 LOCK = threading.RLock()
 
@@ -202,11 +209,12 @@ def refresh_fng():
 
 
 def refresh_funding():
+    # Netzabfragen außerhalb der Sperre, damit die App währenddessen nicht wartet
     j = get_json("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT")
+    hist = get_json("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=21")
+    rates = [float(x["fundingRate"]) * 100 for x in hist]
     with LOCK:
         MARKET.setdefault("now", {})["fundingLast"] = round(float(j["lastFundingRate"]) * 100, 5)
-        hist = get_json("https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=21")
-        rates = [float(x["fundingRate"]) * 100 for x in hist]
         if rates:
             MARKET["now"]["funding"] = round(sum(rates) / len(rates), 5)
         mark("funding")
@@ -323,8 +331,30 @@ def store_all():
     return load_json("store.json", {})
 
 
+def backup_store():
+    """Einmal pro Tag den bisherigen Stand sichern, bevor er überschrieben wird; ältere als BACKUP_DAYS löschen."""
+    src = path("store.json")
+    if not os.path.exists(src):
+        return
+    bdir = path("backups")
+    dst = os.path.join(bdir, "store-%s.json" % dt.date.today().isoformat())
+    if os.path.exists(dst):
+        return
+    try:
+        os.makedirs(bdir, exist_ok=True)
+        with open(src, "rb") as f, open(dst + ".tmp", "wb") as g:
+            g.write(f.read())
+        os.replace(dst + ".tmp", dst)
+        old = sorted(n for n in os.listdir(bdir) if n.startswith("store-") and n.endswith(".json"))
+        for n in old[:-BACKUP_DAYS]:
+            os.remove(os.path.join(bdir, n))
+    except Exception as e:
+        log("Sicherung von store.json fehlgeschlagen:", e)
+
+
 def store_put(key, value):
     with LOCK:
+        backup_store()
         s = store_all()
         if value is None:
             s.pop(key, None)
@@ -506,7 +536,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*a, directory=APP_DIR, **kw)
 
     def log_message(self, fmt, *args):
-        if os.environ.get("STAPEL_DEBUG"):
+        if env("DEBUG"):
             log(self.address_string(), fmt % args)
 
     def allowed(self):

@@ -43,8 +43,9 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 ## Daten und Datenschutz
 
 - Käufe, Wallets und Pläne liegen im Datenordner des Add-ons und sind Teil jeder Home-Assistant-Sicherung.
+- Zusätzlich legt das Add-on einmal am Tag eine Sicherung des Datenstands an (`backups/` im Datenordner, die letzten 14 Tage).
 - Zugriff nur über die Home-Assistant-Anmeldung (Ingress), keine offenen Ports.
-- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me) der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
+- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me), der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
 - Dieses Repository enthält nur Programmcode, keine Nutzerdaten.
 
 ## Technik
@@ -52,6 +53,7 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Oberfläche: statische Web-App ohne Build-Schritt (klassisches JavaScript, Chart.js)
 - Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
 - Architekturen: amd64, aarch64
+- Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik) und `python3 hodlhafen/tests/test_server.py` (Dienst), beide ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
 
 ## Hinweis
 

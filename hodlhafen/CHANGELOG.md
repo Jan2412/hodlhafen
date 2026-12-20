@@ -1,3 +1,10 @@
+## 1.1.1
+
+- Tägliche Sicherung des Datenstands im Add-on (letzte 14 Tage), zusätzlich zu den Home-Assistant-Backups.
+- Abruf der Funding Rate blockiert die App nicht mehr, während die Antwort von Binance aussteht.
+- Automatische Tests für Rechenkerne und Steuerlogik; Tests und Add-on-Prüfung laufen bei jedem Push auf GitHub.
+- Aufgeräumt: interne Namen vereinheitlicht, unnötige Dateien entfernt.
+
 ## 1.1.0
 
 - Live-News: Bitcoin-Schlagzeilen aus offenen RSS-Feeds, ganz ohne Schlüssel (Standard).
