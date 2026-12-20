@@ -58,6 +58,19 @@ near(hp.wealthRetire, 754497, 0.01, "Partner: Vermögen zum Ruhestand");
 near(hp.rows.find(r => r.year === 2041).etfValue, 351370, 0.0005, "Partner: ETF-Sparrate läuft bis zum gemeinsamen Ruhestand");
 near(hp.rows.find(r => r.year === 2027).btc, 0.0810, 0.01, "Partner: Bitcoin beider Personen");
 ok(Math.abs(hp.incomeShare - 0.52) < 0.01, "Partner: Renten und Miete decken 52 %", hp.incomeShare);
+// Crash-Modell (Referenz: BBD-Standardplan, −75 % im Jahr 2027 → höchster LTV 241,4 % im Jahr 2028; Vorlage 2022: 248,3 % im Jahr 2027)
+const cr = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] });
+ok(cr.maxLtv.year === 2028, "Crash 2027: höchster LTV im Jahr 2028", cr.maxLtv.year);
+near(cr.maxLtv.v, 2.414, 0.015, "Crash 2027: höchster LTV");
+const c22 = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.77, recovery: 2 }] });
+near(c22.maxLtv.v, 2.483, 0.015, "Crash wie 2022: höchster LTV im Crashjahr");
+ok(m.price(2031, { model: "cycle", crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] }, "EUR") === m.price(2031, { model: "cycle" }, "EUR"), "Nach der Erholung wieder Modellkurs");
+// Entnahmeplan mit Lebensereignis (Referenz: Wohnung 60.000 € im Jahr 2038 → Rest 0,2002 BTC)
+const ew = BN.calc.entnahme.run({ events: [{ type: "ausgabe", year: 2038, amount: 60000 }] });
+near(ew.rows.find(r => r.year === 2038).gross, 100000, 1e-9, "Ereignis: Entnahme 2038 = 40.000 + 60.000");
+near(ew.rows[ew.rows.length - 1].btc, 0.2002, 0.02, "Ereignis: Rest am Ende");
+const ee = BN.calc.entnahme.run({ events: [{ type: "einnahme", year: 2038, amount: 100000 }] });
+ok(ee.rows.find(r => r.year === 2038).sold === 0 && ee.rows[ee.rows.length - 1].btc > ent.rows[ent.rows.length - 1].btc, "Einmalige Einnahme deckt den Bedarf, Rest wird angelegt");
 // Zyklusmodell: Jahreskurse der Referenzrechnung (EUR, Entnahmeplan 2030–2049), Abweichung inkl. Wechselkurs < 1,2 %
 const REF = { 2030: 222494, 2033: 800829, 2035: 731397, 2039: 1720296, 2042: 3260589, 2045: 7368395, 2047: 6976068, 2049: 13157808 };
 for (const y in REF) near(m.price(+y, { model: "cycle" }, "EUR"), REF[y], 0.012, "Zykluskurs " + y);

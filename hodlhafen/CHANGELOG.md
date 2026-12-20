@@ -1,3 +1,9 @@
+## 1.4.0
+
+- Stress-Test wie in der Referenz: Ein Crash „im Jahr X“ senkt den Kurs dieses Jahres; danach erholt sich der Kurs log-linear vom Tief zum Modellkurs. „Crash nächstes Jahr“ im BBD-Beispiel jetzt 242 % statt 123 % höchster LTV (Referenz 241 %). Gespeicherte eigene Crashs wirken damit ein Jahr früher als bisher.
+- Belastungsgrenze und „ungünstigster Zeitpunkt“ prüfen jetzt auch das erste und letzte Planjahr.
+- Entnahmeplan: neues Lebensereignis „Einmalige Einnahme“ (z. B. Erbschaft).
+
 ## 1.3.0
 
 - Haushaltsplan mit Partner wie in der Referenz: Der gemeinsame Ruhestand beginnt, wenn beide aufgehört haben zu arbeiten. Bis dahin läuft die ETF-Sparrate weiter.

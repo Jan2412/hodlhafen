@@ -123,21 +123,27 @@
     var reachYear = null, failed = false, firstShort = null, years = Math.max(1, I.years | 0);
     for (var i = 0; i < years; i++) {
       var y = y0 + i, P = m.priceUSD(y, opt) * fx, defl = Math.pow(inf, i);
-      var base = I.need, extra = 0, partTime = null;
+      var base = I.need, extra = 0, inflow = 0, partTime = null;
       for (k = 0; k < EL; k++) {
         var e = ev[k];
         if (e.type === "bedarf" && y >= e.year) base = +e.amount;                       // geänderter Bedarf ab Jahr (Startkaufkraft)
         else if (e.type === "teilzeit" && y >= e.year && y <= (e.to || e.year)) partTime = +e.amount;
         else if (e.type === "ausgabe" && y === +e.year) extra += +e.amount;             // einmalig, nominal
+        else if (e.type === "einnahme" && y === +e.year) inflow += +e.amount;           // einmalig, nominal (z. B. Erbschaft)
       }
       var need = Math.max(0, (partTime != null ? partTime : base) * defl + extra);
+      // Einmalige Einnahme deckt zuerst den Bedarf des Jahres; was übrig bleibt, wird zum Jahreskurs in Bitcoin angelegt
+      var fromInflow = Math.min(need, inflow), surplus = inflow - fromInflow;
+      need -= fromInflow;
+      if (surplus > 0 && P > 0) lots.push({ btc: surplus / P, k: y, c: P, alt: false });
       var btc = 0; for (k = 0; k < lots.length; k++) btc += lots[k].btc;
       var value = btc * P;
       var wt = I.wealthTax ? Math.max(0, value - (I.wealthTaxFree || 0)) * (I.wealthTaxRate || 0) / 100 : 0;
       var s = sellFor(need + wt, lots, P, y, I.country, t, thr);
       var sold = consume(lots, s.gross, P);
       // Was übrig bleibt, geht zuerst an die Vermögenssteuer, der Rest an den Lebensbedarf
-      var wtPaid = Math.min(wt, s.net), net = s.full ? need : Math.max(0, s.net - wtPaid);
+      var wtPaid = Math.min(wt, s.net), net = (s.full ? need : Math.max(0, s.net - wtPaid)) + fromInflow;
+      need += fromInflow;
       var left = Math.max(0, btc - sold);
       var covered = s.full;
       if (!covered && !failed) { failed = true; firstShort = { year: y, share: need > 0 ? net / need : 0 }; }

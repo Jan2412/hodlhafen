@@ -133,6 +133,7 @@
     events: [
       { type: "teilzeit", label: "Teilzeit-Phase (geringerer Bedarf)", range: true, amountLabel: "Bedarf pro Jahr", hint: "Betrag in Kaufkraft des Startjahrs – z. B. weil du nebenbei noch verdienst.", defAmount: 20000 },
       { type: "ausgabe", label: "Einmalige Ausgabe", range: false, amountLabel: "Betrag", hint: "z. B. Auto, Renovierung – wird zusätzlich netto entnommen." },
+      { type: "einnahme", label: "Einmalige Einnahme", range: false, amountLabel: "Betrag", hint: "z. B. Erbschaft – deckt zuerst den Bedarf dieses Jahres, der Rest wird in Bitcoin angelegt." },
       { type: "bedarf", label: "Anderer Bedarf ab Jahr", range: false, amountLabel: "neuer Bedarf pro Jahr", hint: "Gilt ab diesem Jahr dauerhaft (Kaufkraft des Startjahrs)." }
     ],
     stress: {
