@@ -1,10 +1,13 @@
 configuration:
-  anthropic_api_key:
-    name: Anthropic-API-Schlüssel (optional)
-    description: Für die KI-Einordnung unter Live-News. Es werden nur Marktzahlen gesendet, keine persönlichen Daten.
-  anthropic_model:
-    name: Claude-Modell
-    description: Modell für Live-News.
+  ai_provider:
+    name: KI-Anbieter für Live-News (optional)
+    description: "keiner = nur Schlagzeilen und Zahlen, ganz ohne Schlüssel. gemini und groq haben ein kostenloses Kontingent, anthropic ist kostenpflichtig."
+  ai_api_key:
+    name: API-Schlüssel des KI-Anbieters
+    description: Nur nötig, wenn oben ein Anbieter gewählt ist. Gesendet werden nur Marktzahlen und Schlagzeilen, keine persönlichen Daten.
+  ai_model:
+    name: Modell (optional)
+    description: "Leer lassen für den Standard: gemini-flash-latest, openai/gpt-oss-120b (Groq) oder claude-sonnet-5-5."
   check_minutes:
     name: Kurs-Aktualisierung (Minuten)
     description: Wie oft der Live-Kurs geholt wird.

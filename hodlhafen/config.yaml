@@ -1,5 +1,5 @@
 name: Hodlhafen
-version: "1.0.4"
+version: "1.1.0"
 slug: hodlhafen
 description: Bitcoin-Ruhestandsplaner mit Live-Kursen, Steuerplaner und Indikatoren
 url: https://github.com/Jan2412/hodlhafen
@@ -15,10 +15,12 @@ panel_icon: mdi:bitcoin
 panel_title: Hodlhafen
 backup: hot
 options:
-  anthropic_api_key: ""
-  anthropic_model: claude-sonnet-5-5
+  ai_provider: keiner
+  ai_api_key: ""
+  ai_model: ""
   check_minutes: 5
 schema:
-  anthropic_api_key: password?
-  anthropic_model: str
+  ai_provider: list(keiner|gemini|groq|anthropic)
+  ai_api_key: password?
+  ai_model: str?
   check_minutes: int(1,60)

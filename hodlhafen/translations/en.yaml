@@ -1,10 +1,13 @@
 configuration:
-  anthropic_api_key:
-    name: Anthropic API key (optional)
-    description: For the AI summary in Live-News. Only market figures are sent.
-  anthropic_model:
-    name: Claude model
-    description: Model used for Live-News.
+  ai_provider:
+    name: AI provider for Live-News (optional)
+    description: "keiner = headlines and figures only, no key needed. gemini and groq have a free quota, anthropic is paid."
+  ai_api_key:
+    name: API key of the AI provider
+    description: Only needed if a provider is selected. Only market figures and headlines are sent.
+  ai_model:
+    name: Model (optional)
+    description: "Leave empty for the default: gemini-flash-latest, openai/gpt-oss-120b (Groq) or claude-sonnet-5-5."
   check_minutes:
     name: Price refresh (minutes)
     description: How often the live price is fetched.

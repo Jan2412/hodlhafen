@@ -28,14 +28,14 @@ Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), e
 - Altersvorsorge-Vergleich (ETF, Gold, Immobilie, bAV, Rürup, Altersvorsorgedepot, Säule 3a, 401(k) u. a.)
 - Bitcoin im Vergleich zum Weltvermögen
 - Kursrechner, Break-even, Sats-Rechner
-- Live-News mit optionaler KI-Einordnung (eigener Anthropic-API-Schlüssel)
+- Live-News mit Bitcoin-Schlagzeilen aus offenen Feeds (ohne Schlüssel) und optionaler KI-Einordnung über Gemini, Groq (beide mit Gratis-Kontingent) oder Claude
 
 ## Installation
 
 1. Home Assistant → **Einstellungen → Add-ons → Add-on-Store** → ⋮ oben rechts → **Repositories**
 2. `https://github.com/Jan2412/hodlhafen` eintragen → **Hinzufügen**
 3. Im Store **Hodlhafen** öffnen → **Installieren** (der erste Bau dauert einige Minuten)
-4. Optional im Reiter **Konfiguration**: Anthropic-API-Schlüssel für Live-News
+4. Optional im Reiter **Konfiguration**: KI-Anbieter und Schlüssel für die Einordnung unter Live-News
 5. **Starten** und **In Seitenleiste anzeigen** einschalten
 
 Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
@@ -44,7 +44,7 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 
 - Käufe, Wallets und Pläne liegen im Datenordner des Add-ons und sind Teil jeder Home-Assistant-Sicherung.
 - Zugriff nur über die Home-Assistant-Anmeldung (Ingress), keine offenen Ports.
-- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me) und, falls ein Schlüssel hinterlegt ist, Marktzahlen für Live-News an Anthropic.
+- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me) der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
 - Dieses Repository enthält nur Programmcode, keine Nutzerdaten.
 
 ## Technik

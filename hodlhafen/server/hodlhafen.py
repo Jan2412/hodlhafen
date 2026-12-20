@@ -5,6 +5,8 @@ Liefert die App aus, speichert die Daten im Add-on-Ordner /data und holt Live-Ma
 Nur Python-Standardbibliothek.
 """
 import datetime as dt
+import email.utils
+import html
 import http.server
 import json
 import math
@@ -16,13 +18,14 @@ import time
 import traceback
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 
 try:
     from zoneinfo import ZoneInfo
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.0.4"
+VERSION = "1.1.0"
 APP_DIR = os.environ.get("STAPEL_APP", "/app")
 DATA_DIR = os.environ.get("STAPEL_DATA", "/data")
 PORT = int(os.environ.get("STAPEL_PORT", "8099"))
@@ -65,14 +68,37 @@ def save_json(name, obj):
     os.replace(tmp, path(name))
 
 
+# KI-Anbieter für die Einordnung unter Live-News. Gemini und Groq über ihre OpenAI-kompatible Schnittstelle.
+PROVIDERS = {
+    "anthropic": {"name": "Claude (Anthropic)", "model": "claude-sonnet-5-5"},
+    "gemini": {"name": "Gemini (Google)", "model": "gemini-flash-latest",
+               "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"},
+    "groq": {"name": "Groq", "model": "openai/gpt-oss-120b",
+             "url": "https://api.groq.com/openai/v1/chat/completions"},
+}
+
+
 def options():
     o = load_json("options.json", {})
+    prov = (o.get("ai_provider") or "").strip().lower()
+    key = (o.get("ai_api_key") or "").strip()
+    if not prov and (o.get("anthropic_api_key") or "").strip():  # Einstellungen bis 1.0.4
+        prov, key = "anthropic", o["anthropic_api_key"].strip()
+    if prov not in PROVIDERS:
+        prov = "keiner"
+    model = (o.get("ai_model") or "").strip() or (PROVIDERS[prov]["model"] if prov in PROVIDERS else "")
     return {
-        "anthropic_api_key": (o.get("anthropic_api_key") or "").strip(),
-        "anthropic_model": (o.get("anthropic_model") or "claude-sonnet-5-5").strip(),
+        "ai_provider": prov,
+        "ai_api_key": key,
+        "ai_model": model,
         "check_minutes": max(1, int(o.get("check_minutes") or 5)),
         "allow_direct": bool(o.get("allow_direct", False)),
     }
+
+
+def ai_ready(o=None):
+    o = o or options()
+    return o["ai_provider"] in PROVIDERS and bool(o["ai_api_key"])
 
 
 # ---------------------------------------------------------------- HTTP-Helfer
@@ -318,25 +344,158 @@ def worker():
         time.sleep(options()["check_minutes"] * 60)
 
 
+# ---------------------------------------------------------------- Schlagzeilen (RSS, ohne Schlüssel)
+# (Quelle, Feed-Adresse, nur Bitcoin-Meldungen herausfiltern?)
+FEEDS = [
+    ("Bitcoin Magazine", "https://bitcoinmagazine.com/feed", False),
+    ("Cointelegraph", "https://cointelegraph.com/rss/tag/bitcoin", False),
+    ("BTC-ECHO", "https://www.btc-echo.de/feed/", True),
+    ("Decrypt", "https://decrypt.co/feed", True),
+]
+BTC_RE = re.compile(r"\b(bitcoin|btc|sats?|satoshi|lightning|halving)\b", re.I)
+TAG_RE = re.compile(r"<[^>]+>")
+HEAD = {"t": 0, "items": [], "errors": []}
+HEAD_LOCK = threading.Lock()
+HEAD_TTL = 15 * 60
+MAX_FEED = 3 * 1024 * 1024
+
+
+def clean(t):
+    return re.sub(r"\s+", " ", html.unescape(TAG_RE.sub("", t or ""))).strip()
+
+
+def parse_date(t):
+    t = (t or "").strip()
+    if not t:
+        return None
+    try:
+        d = email.utils.parsedate_to_datetime(t)
+    except Exception:
+        try:
+            d = dt.datetime.fromisoformat(t.replace("Z", "+00:00"))
+        except Exception:
+            return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=dt.timezone.utc)
+    return d.astimezone(dt.timezone.utc)
+
+
+def local(el):
+    return el.tag.rsplit("}", 1)[-1].lower()
+
+
+def parse_feed(raw, source, only_btc):
+    """RSS 2.0 und Atom. Gibt [{title, link, source, date}] zurück."""
+    root = ET.fromstring(raw)
+    out = []
+    for it in root.iter():
+        if local(it) not in ("item", "entry"):
+            continue
+        f = {}
+        for c in it:
+            n = local(c)
+            if n == "title":
+                f["title"] = clean("".join(c.itertext()))
+            elif n == "link":
+                href = c.get("href")
+                if href and c.get("rel", "alternate") == "alternate":
+                    f.setdefault("link", href.strip())
+                elif c.text and c.text.strip():
+                    f.setdefault("link", c.text.strip())
+            elif n in ("pubdate", "published", "updated", "date"):
+                f.setdefault("date", c.text)
+        title, link = f.get("title"), f.get("link", "")
+        if not title or not link.startswith(("https://", "http://")):
+            continue
+        if only_btc and not BTC_RE.search(title):
+            continue
+        d = parse_date(f.get("date"))
+        out.append({"title": title[:300], "link": link[:600], "source": source,
+                    "date": d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else None})
+    return out
+
+
+def fetch_feed(feed, sink, errors):
+    source, url, only_btc = feed
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"],
+                                                   "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            raw = r.read(MAX_FEED + 1)
+        if len(raw) > MAX_FEED:
+            raise ValueError("Feed zu groß")
+        sink.extend(parse_feed(raw, source, only_btc))
+    except Exception as e:
+        errors.append(source)
+        log("Feed", source, "nicht lesbar:", e)
+
+
+def headlines(force=False):
+    with HEAD_LOCK:
+        if not force and HEAD["items"] and time.time() - HEAD["t"] < HEAD_TTL:
+            return HEAD
+        items, errors = [], []
+        ts = [threading.Thread(target=fetch_feed, args=(f, items, errors), daemon=True) for f in FEEDS]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(20)
+        seen, uniq = set(), []
+        for x in sorted(items, key=lambda x: x["date"] or "", reverse=True):
+            k = re.sub(r"\W+", "", x["title"].lower())
+            if k in seen:
+                continue
+            seen.add(k)
+            uniq.append(x)
+        HEAD.update({"t": time.time(), "items": uniq[:40], "errors": sorted(errors),
+                     "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        return HEAD
+
+
 # ---------------------------------------------------------------- KI-Einordnung
+def openai_compat(url, key, model, prompt):
+    body = {"model": model, "max_tokens": 2000, "reasoning_effort": "low",
+            "messages": [{"role": "user", "content": prompt}]}
+    hdr = {"Authorization": "Bearer " + key}
+    try:
+        r = post_json(url, body, hdr, timeout=90)
+    except urllib.error.HTTPError as e:
+        if e.code != 400:
+            raise
+        body.pop("reasoning_effort")  # Modell kennt den Parameter nicht
+        r = post_json(url, body, hdr, timeout=90)
+    ch = (r.get("choices") or [{}])[0]
+    msg = ch.get("message") or {}
+    text = msg.get("content") or ""
+    if isinstance(text, list):
+        text = "".join(p.get("text", "") for p in text if isinstance(p, dict))
+    return {"text": text.strip(), "truncated": ch.get("finish_reason") == "length"}
+
+
 def news(prompt):
     o = options()
-    if not o["anthropic_api_key"]:
-        return {"error": "Kein Anthropic-Schlüssel in den Add-on-Einstellungen hinterlegt."}
-    if not prompt or len(prompt) > 20000:
+    if not ai_ready(o):
+        return {"error": "Kein KI-Anbieter mit Schlüssel in den Add-on-Einstellungen hinterlegt."}
+    if not prompt or len(prompt) > 30000:
         return {"error": "Ungültige Anfrage."}
+    prov = o["ai_provider"]
+    name = PROVIDERS[prov]["name"]
     try:
-        r = post_json("https://api.anthropic.com/v1/messages",
-                      {"model": o["anthropic_model"], "max_tokens": 900, "messages": [{"role": "user", "content": prompt}]},
-                      {"x-api-key": o["anthropic_api_key"], "anthropic-version": "2023-06-01"}, timeout=90)
-        text = "".join(c.get("text", "") for c in r.get("content", []) if c.get("type") == "text")
-        return {"text": text.strip(), "truncated": r.get("stop_reason") == "max_tokens"}
+        if prov == "anthropic":
+            r = post_json("https://api.anthropic.com/v1/messages",
+                          {"model": o["ai_model"], "max_tokens": 900, "messages": [{"role": "user", "content": prompt}]},
+                          {"x-api-key": o["ai_api_key"], "anthropic-version": "2023-06-01"}, timeout=90)
+            text = "".join(c.get("text", "") for c in r.get("content", []) if c.get("type") == "text")
+            return {"text": text.strip(), "truncated": r.get("stop_reason") == "max_tokens"}
+        return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt)
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300]
-        log("Anthropic-Fehler", e.code, body)
-        return {"error": "Anthropic meldet Fehler %s" % e.code}
+        log(name, "meldet Fehler", e.code, body)
+        hint = {401: " – Schlüssel ungültig?", 403: " – kein Zugriff mit diesem Schlüssel", 404: " – Modellname prüfen",
+                429: " – Gratis-Kontingent erschöpft, später noch einmal"}.get(e.code, "")
+        return {"error": "%s meldet Fehler %s%s" % (name, e.code, hint), "code": "rate_limited" if e.code == 429 else None}
     except Exception as e:
-        return {"error": "Anthropic nicht erreichbar (%s)" % e}
+        return {"error": "%s nicht erreichbar (%s)" % (name, e)}
 
 
 # ---------------------------------------------------------------- Webserver
@@ -386,8 +545,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             if p == "/api/info" and method == "GET":
                 o = options()
-                return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN),
-                                       "news": bool(o["anthropic_api_key"]), "updated": MARKET.get("updated", {})})
+                ready = ai_ready(o)
+                return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True,
+                                       "news": ready, "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
+                                       "ai_model": o["ai_model"] if ready else None, "updated": MARKET.get("updated", {})})
             if p == "/api/market" and method == "GET":
                 return self.send_json(market_payload())
             if p == "/api/store" and method == "GET":
@@ -405,6 +566,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if p == "/api/news" and method == "POST":
                 b = self.body() or {}
                 return self.send_json(news(str(b.get("prompt", ""))))
+            if p == "/api/headlines" and method == "GET":
+                return self.send_json(headlines("force=1" in self.path))
             if p == "/api/indicators" and method == "GET":
                 return self.send_json(indicator_level() or {})
             return self.send_json({"error": "unbekannt"}, 404)

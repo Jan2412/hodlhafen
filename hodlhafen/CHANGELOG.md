@@ -1,3 +1,9 @@
+## 1.1.0
+
+- Live-News: Bitcoin-Schlagzeilen aus offenen RSS-Feeds, ganz ohne Schlüssel (Standard).
+- KI-Einordnung wahlweise über Gemini oder Groq (kostenloses Kontingent) oder Claude. Neue Einstellungen: KI-Anbieter, API-Schlüssel, Modell.
+- Die KI bezieht die Schlagzeilen in ihre Einordnung ein.
+
 ## 1.0.4
 
 - Altersvorsorge-Vergleich: Sparplan startet im laufenden Jahr (erste Raten zum heutigen Kurs), Endwert zum 1.1. des letzten Sparjahres.

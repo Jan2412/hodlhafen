@@ -46,4 +46,58 @@ S.store_put("purchases", None); ok("purchases" not in S.store_all(), "Speicher l
 ok(not hasattr(S, "notify") and not hasattr(S, "check_alarms"), "keine Benachrichtigungsfunktionen mehr")
 # News ohne Schlüssel
 ok("error" in S.news("x"), "News ohne Schlüssel meldet Fehler")
+ok(S.options()["ai_provider"] == "keiner" and not S.ai_ready(), "Standard: kein KI-Anbieter")
+# Schlagzeilen: RSS 2.0 und Atom
+RSS = """<?xml version="1.0"?><rss version="2.0"><channel><title>X</title>
+<item><title>Bitcoin &amp;amp; Lightning: <b>neues</b> Hoch</title><link>https://ex.com/a</link><pubDate>Sun, 20 Dec 2026 10:00:00 +0000</pubDate></item>
+<item><title>Ethereum upgrade lands</title><link>https://ex.com/b</link><pubDate>Sun, 20 Dec 2026 09:00:00 +0000</pubDate></item>
+<item><title>Ohne Link</title></item>
+<item><title>BTC fällt</title><link>javascript:alert(1)</link></item>
+</channel></rss>""".encode("utf-8")
+ATOM = """<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Miner verkaufen BTC</title>
+<link rel="alternate" href="https://ex.org/c"/><updated>2026-12-20T11:30:00Z</updated></entry></feed>""".encode("utf-8")
+r = S.parse_feed(RSS, "Q", False)
+ok(len(r) == 2 and r[0]["title"] == "Bitcoin & Lightning: neues Hoch" and r[0]["date"] == "2026-12-20T10:00:00Z", "RSS gelesen, HTML entfernt", r)
+ok(len(S.parse_feed(RSS, "Q", True)) == 1, "Bitcoin-Filter für allgemeine Seiten")
+a = S.parse_feed(ATOM, "A", True)
+ok(len(a) == 1 and a[0]["link"] == "https://ex.org/c" and a[0]["date"] == "2026-12-20T11:30:00Z", "Atom gelesen", a)
+class FakeResp:
+    def __init__(self, b): self.b = b
+    def read(self, n=-1): return self.b
+    def __enter__(self): return self
+    def __exit__(self, *x): return False
+def fake_open(req, timeout=15):
+    u = req.full_url
+    if "bitcoinmagazine" in u: return FakeResp(RSS)
+    if "cointelegraph" in u: return FakeResp(ATOM)
+    if "btc-echo" in u: return FakeResp(RSS)  # Dublette zu Bitcoin Magazine
+    raise OSError("offline")
+orig_open = S.urllib.request.urlopen
+S.urllib.request.urlopen = fake_open
+hd = S.headlines(force=True)
+S.urllib.request.urlopen = orig_open
+ok([x["title"] for x in hd["items"]] == ["Miner verkaufen BTC", "Bitcoin & Lightning: neues Hoch", "Ethereum upgrade lands"], "Schlagzeilen sortiert, Dubletten entfernt", hd["items"])
+ok(hd["errors"] == ["Decrypt"], "nicht erreichbare Feeds gemeldet", hd["errors"])
+# KI-Anbieter
+calls = []
+def fake_post(url, body, headers=None, timeout=60):
+    calls.append((url, body, headers))
+    if "anthropic" in url: return {"content": [{"type": "text", "text": " Claude-Text "}], "stop_reason": "end_turn"}
+    if len(calls) == 1 and "reasoning_effort" in body:
+        raise S.urllib.error.HTTPError(url, 400, "bad", {}, None)
+    return {"choices": [{"message": {"content": "Gratis-Text"}, "finish_reason": "stop"}]}
+S.post_json = fake_post
+def setopt(o):
+    with open(os.path.join(D, "options.json"), "w") as f: json.dump(o, f)
+setopt({"ai_provider": "groq", "ai_api_key": "k1", "ai_model": "", "check_minutes": 5})
+o = S.options(); ok(S.ai_ready() and o["ai_model"] == "openai/gpt-oss-120b", "Groq-Standardmodell", o)
+n = S.news("Hallo")
+ok(n.get("text") == "Gratis-Text" and calls[0][0].startswith("https://api.groq.com/") and calls[0][2]["Authorization"] == "Bearer k1", "Groq über OpenAI-Schnittstelle", (n, calls[0][0]))
+ok(len(calls) == 2 and "reasoning_effort" not in calls[1][1], "Wiederholung ohne reasoning_effort bei Fehler 400")
+calls.clear(); setopt({"ai_provider": "gemini", "ai_api_key": "k2", "ai_model": "mein-modell"})
+n = S.news("Hallo"); ok(calls[-1][0].startswith("https://generativelanguage.googleapis.com/") and calls[-1][1]["model"] == "mein-modell", "Gemini mit eigenem Modell", calls[-1][:2])
+calls.clear(); setopt({"anthropic_api_key": "alt"})
+o = S.options(); n = S.news("Hallo")
+ok(o["ai_provider"] == "anthropic" and n.get("text") == "Claude-Text" and calls[-1][2]["x-api-key"] == "alt", "alte Anthropic-Einstellung wird übernommen", (o, n))
+setopt({"ai_provider": "gemini", "ai_api_key": ""}); ok(not S.ai_ready() and "error" in S.news("x"), "Anbieter ohne Schlüssel = aus")
 print("%d Fehler" % len(fails)); sys.exit(1 if fails else 0)

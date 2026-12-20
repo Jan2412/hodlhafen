@@ -6,14 +6,15 @@ Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on: Rechner (DCA, 
 
 Alles, was du in Hodlhafen einträgst (Käufe, Wallets, Pläne), speichert das Add-on in seinem Datenordner auf deinem Home-Assistant-Rechner. Der Ordner ist Teil jeder Home-Assistant-Sicherung. Die App öffnest du über die Seitenleiste – nur mit deinem Home-Assistant-Login.
 
-Nach außen gehen nur Abfragen von Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me) und – nur mit API-Schlüssel – die Marktzahlen für Live-News an Anthropic.
+Nach außen gehen nur Abfragen von Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me), der Abruf öffentlicher Nachrichten-Feeds (Bitcoin Magazine, Cointelegraph, BTC-ECHO, Decrypt) und – nur wenn du einen KI-Anbieter einstellst – Marktzahlen und Schlagzeilen an diesen Anbieter.
 
 ## Einstellungen
 
 | Option | Bedeutung |
 |---|---|
-| Anthropic-API-Schlüssel | optional, für die KI-Einordnung unter Live-News |
-| Claude-Modell | Modell für Live-News |
+| KI-Anbieter | `keiner` (Standard): Live-News zeigt Schlagzeilen und Zahlen ohne KI. `gemini` oder `groq`: kostenloses Kontingent mit eigenem Schlüssel. `anthropic`: Claude, kostenpflichtig. |
+| API-Schlüssel | Schlüssel des gewählten Anbieters (Gemini: aistudio.google.com, Groq: console.groq.com, Anthropic: console.anthropic.com) |
+| Modell | leer = Standardmodell des Anbieters |
 | Kurs-Aktualisierung | Minuten zwischen zwei Abfragen des Live-Kurses |
 
 ## Daten aus dem Browser übernehmen
