@@ -25,7 +25,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 
 
 def env(name, default=""):
@@ -567,7 +567,7 @@ def news(prompt):
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300]
         log(name, "meldet Fehler", e.code, body)
-        hint = {401: " – Schlüssel ungültig?", 403: " – kein Zugriff mit diesem Schlüssel", 404: " – Modellname prüfen",
+        hint = {400: " – Schlüssel ungültig oder Anfrage abgelehnt", 401: " – Schlüssel ungültig?", 403: " – kein Zugriff mit diesem Schlüssel", 404: " – Modellname prüfen",
                 429: " – Gratis-Kontingent erschöpft, später noch einmal"}.get(e.code, "")
         return {"error": "%s meldet Fehler %s%s" % (name, e.code, hint), "code": "rate_limited" if e.code == 429 else None}
     except Exception as e:

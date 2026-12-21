@@ -1,3 +1,7 @@
+## 1.7.2
+
+- Live-News: Lehnt Gemini den Schlüssel ab (Fehler 400), steht jetzt dabei, dass der Schlüssel ungültig sein kann.
+
 ## 1.7.1
 
 - Farben wie Home Assistant: Der Dunkelmodus nutzt die neutralen Grautöne von HA statt Blau, Akzentfarbe ist Orange. Im Add-on übernimmt die App automatisch Hell/Dunkel und die Grundfarben deines aktiven HA-Themes und wechselt mit, wenn du das Theme in HA umstellst.
