@@ -84,12 +84,32 @@
     },
     compareKpis: function (r, I) {
       return [
-        { label: "Reicht bis", value: r.ok ? "Planungsalter (" + r.endYear + ")" : String(r.reachYear) },
-        { label: "Vermögen zum Ruhestand", value: F.money(r.wealthRetire) },
-        { label: "Renten + Miete decken", value: F.pct(r.incomeShare, 0) },
-        { label: "Vermögen am Ende", value: F.money(r.totals.wealthEnd) },
-        { label: "Lücke gesamt", value: F.money(r.totals.gap) }
+        { label: "Reicht bis", value: r.ok ? "Planungsalter (" + r.endYear + ")" : String(r.reachYear), n: r.ok ? r.endYear : r.reachYear, better: 1 },
+        { label: "Vermögen zum Ruhestand", value: F.money(r.wealthRetire), n: r.wealthRetire, better: 1 },
+        { label: "Renten + Miete decken", value: F.pct(r.incomeShare, 0), n: r.incomeShare, better: 1 },
+        { label: "Vermögen am Ende", value: F.money(r.totals.wealthEnd), n: r.totals.wealthEnd, better: 1 },
+        { label: "Lücke gesamt", value: F.money(r.totals.gap), n: r.totals.gap, better: -1 }
       ];
+    },
+    scenario: {
+      headline: "Am meisten Vermögen", headlineIdx: 3,
+      goals: [
+        { id: "limit", label: "Mehr Puffer im Crash", heavy: true, name: function () { return "Belastungsgrenze"; }, get: function (r, I, X) { return Math.round(X.limit(I) * 100); }, fmt: function (v) { return v > 0 ? "bis −" + v + " %" : "kein Puffer"; }, diff: function (v) { return v + " Punkte"; }, better: 1 },
+        { id: "reach", label: "Geld reicht länger", name: function () { return "Geld reicht bis"; }, get: function (r) { return r.ok ? r.endYear : r.reachYear; }, fmt: function (v) { return String(v); }, diff: function (v) { return v + (v === 1 ? " Jahr" : " Jahre"); }, better: 1 },
+        { id: "end", label: "Mehr am Ende", name: function (r) { return "Vermögen am Ende (" + r.endYear + ")"; }, get: function (r) { return r.totals.wealthEnd; }, fmt: F.money, diff: F.money, better: 1 }
+      ],
+      changes: function (I) {
+        var n = function (v) { return F.num(v, 4).replace(/,?0+$/, "").replace(/^$/, "0"); }, b2 = Math.round(((+I.btc || 0) + 0.05) * 1e4) / 1e4;
+        return [
+          { group: "Bitcoin-Bestand", label: n(b2) + " statt " + n(+I.btc || 0) + " BTC" + (I.partner ? " (Person 1)" : ""), I: { btc: b2 } },
+          { group: "Monatlicher Bedarf", label: "Bedarf " + F.money(Math.round(I.need * 0.9)) + " statt " + F.money(I.need) + " im Monat", I: { need: Math.round(I.need * 0.9) } },
+          { group: "Monatlicher Bedarf", label: "Bedarf " + F.money(Math.round(I.need * 1.1)) + " statt " + F.money(I.need) + " im Monat", I: { need: Math.round(I.need * 1.1) } },
+          { group: "Arbeiten bis", label: "Arbeiten bis " + (+I.retireAge + 2) + " statt " + I.retireAge, I: { retireAge: +I.retireAge + 2 } },
+          { group: "Arbeiten bis", label: "Arbeiten bis " + (I.retireAge - 2) + " statt " + I.retireAge, I: { retireAge: Math.max(+I.age, I.retireAge - 2) } },
+          { group: "ETF-Sparrate", label: "ETF-Sparrate " + F.money(Math.round(I.etfSave * 1.5)) + " statt " + F.money(I.etfSave), I: { etfSave: Math.round(I.etfSave * 1.5) } },
+          { group: "ETF-Sparrate", label: "ETF-Sparrate " + F.money(Math.round(I.etfSave * 0.5)) + " statt " + F.money(I.etfSave), I: { etfSave: Math.round(I.etfSave * 0.5) } }
+        ];
+      }
     },
     charts: function (r, I) {
       var ui = BN.ui, rr = r.rows.filter(function (x) { return x.retired; });

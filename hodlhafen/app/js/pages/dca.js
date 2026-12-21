@@ -57,14 +57,31 @@
     },
     compareKpis: function (r) {
       return [
-        { label: "BTC am Ende", value: F.btc(r.btc) },
-        { label: "Investiert gesamt", value: F.money(r.invested) },
-        { label: "Wert am Ende", value: F.money(r.valueEnd) },
-        { label: "Durchschnittskaufkurs", value: F.money(r.avgPrice) },
-        { label: "Vervielfachung", value: F.num(r.multiple, 2) + "×" },
+        { label: "Wert am Ende (" + r.endYear + ")", value: F.money(r.valueEnd), n: r.valueEnd, better: 1 },
+        { label: "Bitcoin am Ende", value: F.btc(r.btc), n: r.btc, better: 1 },
+        { label: "Eingezahlt", value: F.money(r.invested), n: r.invested, better: 0 },
+        { label: "Durchschnittskaufkurs", value: F.money(r.avgPrice), n: r.avgPrice, better: -1 },
+        { label: "Vervielfachung", value: F.num(r.multiple, 2) + "×", n: r.multiple, better: 1 },
         { label: "Bitcoin vs. S&P 500", value: r.sp.on ? (r.sp.diff >= 0 ? "+" : "−") + F.money(Math.abs(r.sp.diff)) : "–" },
         { label: "Sparziel erreicht", value: r.goal > 0 ? (r.goalYear || "nein") + "" : "–" }
       ];
+    },
+    scenario: {
+      headline: "Am meisten Vermögen", headlineIdx: 0,
+      goals: [
+        { id: "value", label: "Mehr Wert am Ende", name: function (r) { return "Wert am Ende (" + r.endYear + ")"; }, get: function (r) { return r.valueEnd; }, fmt: F.money, diff: F.money, better: 1 },
+        { id: "btc", label: "Mehr Bitcoin", name: function () { return "Bitcoin am Ende"; }, get: function (r) { return r.btc; }, fmt: function (v) { return F.btc(v); }, diff: function (v) { return F.btc(v); }, better: 1 }
+      ],
+      changes: function (I) {
+        var r10 = function (v) { return Math.max(10, Math.round(v / 10) * 10); }, sb = +I.startBtc || 0, sb2 = sb > 0 ? Math.round(sb * 1.25 * 1e4) / 1e4 : 0.1;
+        return [
+          { group: "Dauer", label: (+I.years + 5) + " statt " + I.years + " Jahre", I: { years: +I.years + 5 } },
+          { group: "Dauer", label: Math.max(1, +I.years - 5) + " statt " + I.years + " Jahre", I: { years: Math.max(1, +I.years - 5) } },
+          { group: "Startbestand", label: F.num(sb2, 4).replace(/,?0+$/, "") + " statt " + F.num(sb, 4).replace(/,?0+$/, "").replace(/^$/, "0") + " BTC zu Beginn", I: { startBtc: sb2 } },
+          { group: "Sparrate", label: "Sparrate " + F.money(r10(I.rate * 1.25)) + " statt " + F.money(I.rate), I: { rate: r10(I.rate * 1.25) } },
+          { group: "Sparrate", label: "Sparrate " + F.money(r10(I.rate * 0.75)) + " statt " + F.money(I.rate), I: { rate: r10(I.rate * 0.75) } }
+        ];
+      }
     },
     charts: function (r) {
       var years = r.rows.map(function (x) { return x.year; }), ui = BN.ui;

@@ -222,9 +222,10 @@
   /* ---------- Stress-Test ---------- */
   BN.stress = {
     scenarios: function (cfg, I) {
-      var m = BN.model, cy = m.currentYear(), res0 = cfg.calc.run(I), y1 = Math.max(cy + 1, res0.rows.length ? res0.rows[0].year : cy + 1), end = res0.endYear;
+      // wie die Referenz: „Crash nächstes Jahr“ heißt wirklich nächstes Jahr, auch wenn der Plan erst später beginnt
+      var m = BN.model, cy = m.currentYear(), res0 = cfg.calc.run(I), y1 = cy + 1, yP = Math.max(cy + 1, res0.rows.length ? res0.rows[0].year : cy + 1), end = res0.endYear;
       var list = [{ id: "plan", label: "Plan wie gerechnet", desc: "Dein Kursmodell ohne Crash", I: I }];
-      list.push({ id: "next", label: y1 === cy + 1 ? "Crash nächstes Jahr" : "Crash im ersten Planjahr", desc: "−75 % im Jahr " + y1 + ", Erholung in 4 Jahren", I: Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y1, depth: 0.75, recovery: 4 }]) }) });
+      list.push({ id: "next", label: "Crash nächstes Jahr", desc: "−75 % im Jahr " + y1 + ", Erholung in 4 Jahren", I: Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y1, depth: 0.75, recovery: 4 }]) }) });
       // ungünstigster Zeitpunkt
       var worst = null;
       for (var y = y1; y <= end; y++) {
@@ -233,8 +234,8 @@
         if (!worst || sc > worst.sc) worst = { y: y, I: J, sc: sc };
       }
       if (worst) list.push({ id: "worst", label: "Crash zum ungünstigsten Zeitpunkt", desc: "−75 % im Jahr " + worst.y + ", Erholung in 4 Jahren", I: worst.I, year: worst.y });
-      var ovB = {}; for (y = y1; y < y1 + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
-      list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + y1, I: Object.assign({}, I), override: ovB });
+      var ovB = {}; for (y = yP; y < yP + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
+      list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yP, I: Object.assign({}, I), override: ovB });
       var ovD = {}; for (y = y1; y < y1 + 10; y++) ovD[y] = m.D.spot.USD;
       list.push({ id: "decade", label: "Verlorenes Jahrzehnt", desc: "10 Jahre seitwärts auf heutigem Kurs", I: Object.assign({}, I), override: ovD });
       list.forEach(function (s) { s.res = cfg.calc.run(s.I, s.override); s.ok = cfg.stress.success(s.res); s.metric = cfg.stress.metric(s.res); });
@@ -259,8 +260,8 @@
     }
   };
 
-  function openStress(cfg, S) {
-    var tab = "overview", I = Object.assign({}, S.I, { cur: BN.state.cur }), mc = null, pick = "worst", myCrashes = (S.I.userCrashes || []).slice();
+  function openStress(cfg, S, startTab) {
+    var tab = startTab || "overview", I = Object.assign({}, S.I, { cur: BN.state.cur }), mc = null, pick = "worst", myCrashes = (S.I.userCrashes || []).slice();
     var body = h("div");
     var plan = cfg.calc.run(I), years = plan.rows.map(function (r) { return r.year; });
     function lineCfg(series) {
@@ -347,36 +348,290 @@
     where.appendChild(box); return false;
   }
 
-  /* ---------- Szenarien vergleichen ---------- */
-  function openCompare(cfg, S) {
-    var saved = BN.store.get("cmp:" + cfg.id, null), V = [{ name: "Mein Plan", I: Object.assign({}, S.I) }].concat(saved && saved.length ? saved : [{ name: "Variante B", I: Object.assign({}, S.I) }]);
-    var body = h("div"), active = 1, colors = ["btc", "blue", "teal", "violet"];
-    function save() { BN.store.set("cmp:" + cfg.id, V.slice(1)); }
+  /* ---------- Szenarien vergleichen ----------
+     Dein Plan + bis zu 3 Szenarien. Ansichten: Duell (zwei nebeneinander, Punkt für Punkt), Tafel (alle in einer Tabelle),
+     „Was bringt am meisten?“ (jede Angabe einzeln geändert, nach Wirkung sortiert) und beim Entnahmeplan „Verkaufen oder beleihen?“.
+     Kennzahlen aus cfg.compareKpis ({label, value, n, better: 1 mehr ist besser | −1 weniger ist besser | 0 neutral}),
+     Ziele und Änderungen aus cfg.scenario. */
+  var CMP_CSS = [
+    ".sc-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 12px}",
+    ".sc-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px;background:var(--bg2)}",
+    ".sc-chip i{width:10px;height:10px;border-radius:50%;display:inline-block}.sc-chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:16px;padding:0 4px}",
+    ".sc-duel-pick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;margin:8px 0}",
+    ".sc-verdict{background:var(--bg2);border-radius:var(--r);padding:12px 14px;margin:10px 0;font-size:16px}.sc-verdict small{display:block;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-size:12px}",
+    ".sc-duel{display:grid;gap:0}.sc-row{display:grid;grid-template-columns:minmax(0,1fr) 7em minmax(0,1fr);gap:10px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}",
+    ".sc-row .r{text-align:right}.sc-row small{display:block;color:var(--mut);font-size:12px}.sc-row b{font-variant-numeric:tabular-nums}.sc-row .mid{text-align:center;font-size:13px;color:var(--mut)}",
+    ".sc-row .win{color:var(--good)}.sc-row .lose{color:var(--bad)}",
+    ".sc-best{display:grid;gap:10px;margin:8px 0}.sc-card{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:grid;gap:6px}",
+    ".sc-card .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}.sc-card .hd b{font-size:15px}",
+    ".sc-bar{display:grid;grid-template-columns:4.5em minmax(0,1fr) 9em;gap:8px;align-items:center;font-size:13px;color:var(--mut)}.sc-bar span.t{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}",
+    ".sc-bar .b{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.sc-bar .b i{display:block;height:100%;border-radius:5px}",
+    ".sc-h{font-size:13px;letter-spacing:.05em;text-transform:uppercase;margin:14px 0 2px}",
+    ".sc-new{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px;margin:6px 0 12px}",
+    ".sc-new button{text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--bg2);padding:8px 10px;cursor:pointer;color:var(--ink);font:inherit}",
+    ".sc-new button small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.sc-new button:hover{border-color:var(--acc)}",
+    ".sc-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin:8px 0}",
+    "table.data.cmp td.best{font-weight:700}table.data.cmp td small{display:block;font-size:12px;color:var(--mut)}"
+  ].join("\n");
+  function cmpCss() { if (document.getElementById("sc-css")) return; var st = document.createElement("style"); st.id = "sc-css"; st.textContent = CMP_CSS; document.head.appendChild(st); }
+
+  // Feldnamen aus dem Formular (für „Was ist anders“)
+  function fieldLabels(cfg, I) {
+    var out = {};
+    (function walk(list) { (list || []).forEach(function (f) { if (!f) return; if (f.items) walk(f.items); if (f.id && f.label) out[f.id] = f.label; }); })(cfg.fields ? cfg.fields(I) : []);
+    out.model = "Kursmodell"; out.custom = "Eigene Kursannahmen"; out.events = "Lebensereignisse"; out.crashes = "Crash";
+    return out;
+  }
+  function fmtVal(v) {
+    if (typeof v === "number") return BN.fmt.num(v, Math.abs(v) < 10 && v % 1 ? 4 : v % 1 ? 1 : 0).replace(/(,\d*?)0+$/, "$1").replace(/,$/, "");
+    if (typeof v === "boolean") return v ? "an" : "aus";
+    if (v == null) return "–";
+    if (typeof v === "object") return "geändert";
+    var md = BN.model.MODELS.find(function (m) { return m.id === v; }); return md ? md.label : String(v);
+  }
+  function diffText(cfg, A, B) {
+    var lab = fieldLabels(cfg, B), out = [];
+    Object.keys(Object.assign({}, A, B)).forEach(function (k) {
+      if (k === "cur" || k === "userCrashes") return;
+      if (JSON.stringify(A[k]) === JSON.stringify(B[k])) return;
+      if (!lab[k]) return;
+      out.push(lab[k] + " " + fmtVal(B[k]) + (typeof B[k] === "object" && B[k] ? "" : " statt " + fmtVal(A[k])));
+    });
+    return out.length ? out.join(", ") : "keine Änderung";
+  }
+
+  function openCompare(cfg, S, startTab) {
+    cmpCss();
+    var SC = cfg.scenario || null, F = BN.fmt, colors = ["btc", "blue", "teal", "violet"];
+    var saved = BN.store.get("cmp:" + cfg.id, null) || [];
+    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3));
+    var tab = startTab || (V.length > 1 ? "duel" : SC ? "best" : "duel"), L = 0, R = Math.min(1, V.length - 1), editing = null, goalId = null, mixShare = 0.5;
+    var body = h("div");
+    var cur = function (I) { return Object.assign({}, I, { cur: BN.state.cur }); };
+    var run = function (I) { return cfg.calc.run(cur(I)); };
+    var kpOf = function (r, I) { return (cfg.compareKpis || cfg.kpis)(r, I); };
+    var X = { limit: function (I) { return cfg.stress ? BN.stress.limit(cfg, cur(I)).v : 0; } };
+    var goalsOf = function (I) { var g = SC && SC.goals; return typeof g === "function" ? g(I) : (g || []); };
+    function save() { BN.store.set("cmp:" + cfg.id, V.slice(1).map(function (v) { return { name: v.name, I: v.I, desc: v.desc || null }; })); }
+    function descOf(v) { return v.desc || diffText(cfg, V[0].I, v.I); }
+    function addVariant(name, I, desc) {
+      if (V.length >= 4) { BN.ui.toast("Höchstens 3 Szenarien. Entferne zuerst eines."); return; }
+      V.push({ name: name, I: I, desc: desc || null }); save(); L = 0; R = V.length - 1; editing = null; tab = "duel"; draw();
+    }
+    function same(a, b) { return a === b || (a != null && b != null && Math.abs(a - b) <= Math.max(1e-9, Math.abs(a) * 0.005)); }
+
     function draw() {
       BN.ui.clearCharts(); body.innerHTML = "";
-      var res = V.map(function (v) { return cfg.calc.run(Object.assign({}, v.I, { cur: BN.state.cur })); });
-      var kp = res.map(function (r, i) { return cfg.compareKpis ? cfg.compareKpis(r, V[i].I) : cfg.kpis(r, V[i].I); });
-      var t = h("table", { class: "data cmp" }, [
-        h("thead", {}, [h("tr", {}, [h("th", {}, [""])].concat(V.map(function (v, i) { return h("th", { class: "c" + i }, [v.name]); })))]),
-        h("tbody", {}, kp[0].map(function (k, j) { return h("tr", {}, [h("td", {}, [k.label])].concat(kp.map(function (kk) { return h("td", {}, [kk[j].value]); }))); }))
-      ]);
-      body.appendChild(h("div", { class: "scroll" }, [t]));
-      var years = []; res.forEach(function (r) { r.rows.forEach(function (x) { if (years.indexOf(x.year) < 0) years.push(x.year); }); }); years.sort();
-      body.appendChild(BN.ui.chart({ type: "line", data: { labels: years, datasets: res.map(function (r, i) {
-        var map = {}; var vals = cfg.stress ? cfg.stress.value(r) : r.rows.map(function (x) { return x.value; });
-        r.rows.forEach(function (x, k) { map[x.year] = vals[k]; });
-        return { label: V[i].name, data: years.map(function (y) { return map[y] == null ? null : map[y]; }), borderColor: BN.ui.col(colors[i]), pointRadius: 0, borderWidth: 2, tension: 0.25 };
-      }) }, options: { scales: { x: {}, y: { ticks: { callback: function (v) { return BN.fmt.short(v); } } } } } }, 260));
-      body.appendChild(BN.ui.tabs(V.map(function (v, i) { return { id: i, label: v.name }; }), function (i) { active = i; draw(); }, active));
-      var v = V[active];
-      var nm = h("input", { value: v.name, onchange: function () { v.name = nm.value || v.name; save(); draw(); } });
-      var setV = function (id, val) { v.I[id] = val; if (cfg.onInput) v.I = cfg.onInput(v.I, id) || v.I; if (active === 0) { S.I = v.I; BN.store.set("in:" + cfg.id, S.I); } save(); draw(); };
-      body.appendChild(h("div", { class: "row" }, [h("label", {}, ["Name "]), nm,
-        V.length < 4 ? h("button", { class: "btn", onclick: function () { V.push({ name: "Variante " + "ABCD"[V.length], I: Object.assign({}, v.I) }); active = V.length - 1; save(); draw(); } }, ["+ Variante (bis 4)"]) : null,
-        active > 0 && V.length > 2 ? h("button", { class: "lnk", onclick: function () { V.splice(active, 1); active = 1; save(); draw(); } }, ["Variante entfernen"]) : null,
-        active > 0 ? h("button", { class: "lnk", onclick: function () { S.I = Object.assign({}, v.I); BN.store.set("in:" + cfg.id, S.I); BN.ui.toast("Als Plan übernommen – schließe den Vergleich"); } }, ["Als meinen Plan übernehmen"]) : null]));
+      V[0].I = Object.assign({}, S.I);
+      var tl = [{ id: "duel", label: "Duell" }, { id: "table", label: "Tafel" }];
+      if (SC) tl.push({ id: "best", label: "Was bringt am meisten?" });
+      if (SC && SC.sellOrBorrow) tl.push({ id: "sob", label: "Verkaufen oder beleihen?" });
+      body.appendChild(BN.ui.tabs(tl, function (t) { tab = t; editing = null; draw(); }, tab));
+      body.appendChild(h("div", { class: "sc-chips" }, V.map(function (v, i) {
+        return h("span", { class: "sc-chip" }, [h("i", { style: "background:" + BN.ui.col(colors[i]) }), i ? h("button", { style: "color:var(--ink);font-size:14px;padding:0", title: "Szenario bearbeiten", onclick: function () { editing = i; draw(); } }, [v.name]) : v.name,
+          i ? h("button", { "aria-label": "Szenario " + v.name + " entfernen", onclick: function () { V.splice(i, 1); save(); L = 0; R = Math.min(1, V.length - 1); editing = null; draw(); } }, ["×"]) : null]);
+      }).concat([V.length < 4 ? h("button", { class: "btn", onclick: function () { editing = "new"; draw(); } }, ["+ Szenario"]) : null])));
+      if (editing === "new") return creator();
+      if (typeof editing === "number" && V[editing]) return editor(editing);
+      if (tab === "best" && SC) best();
+      else if (tab === "sob" && SC) sellOrBorrow();
+      else if (V.length < 2) body.appendChild(h("div", { class: "card" }, [h("h3", {}, ["Noch kein Szenario"]),
+        h("p", {}, ["Lege eine Variante deines Plans an, zum Beispiel " + (SC && SC.sellOrBorrow ? "weniger Entnahme" : "eine andere Sparrate") + " oder ein anderes Kursmodell. Dann siehst du Punkt für Punkt, was besser ist."]),
+        h("button", { class: "btn pri", onclick: function () { editing = "new"; draw(); } }, ["+ Szenario"]),
+        SC ? h("p", { class: "mut sm" }, ["Tipp: Unter „Was bringt am meisten?“ siehst du, welche Änderung am stärksten wirkt."]) : null]));
+      else if (tab === "table") table();
+      else duel();
+      body.appendChild(h("p", { class: "mut sm" }, ["Gerechnet mit denselben Formeln wie die Rechner. Annahmen, keine Prognosen. Keine Anlage- oder Steuerberatung."]));
+    }
+
+    // ---- Neues Szenario
+    function creator() {
+      var I0 = V[0].I, g = goalsOf(I0).filter(function (x) { return !x.heavy; })[0], r0 = run(I0), box = h("section", { class: "card" }, [h("h3", {}, ["Was willst du ausprobieren?"])]);
+      var nameIn = h("input", { placeholder: "Name (frei lassen: automatisch)", style: "max-width:320px" });
+      box.appendChild(h("div", { class: "sc-new" }, [h("button", { onclick: function () {
+        V.push({ name: nameIn.value || "Eigenes Szenario", I: Object.assign({}, I0) }); save(); editing = V.length - 1; L = 0; R = V.length - 1; draw();
+      } }, [h("b", {}, ["Eigenes Szenario: alles frei ändern"]), h("small", {}, ["Startet als Kopie deines Plans. Danach änderst du jede Angabe."])])]));
+      if (SC && SC.changes) {
+        box.appendChild(h("p", { class: "sc-h" }, ["Oder schnell eine Angabe ändern" + (g ? " (Vorschau: " + g.name(r0, I0) + ", heute " + g.fmt(g.get(r0, I0, X)) + ")" : "")]));
+        box.appendChild(h("div", { class: "sc-new" }, SC.changes(I0).map(function (c) {
+          var J = Object.assign({}, I0, c.I), rv = g ? g.get(run(J), J, X) : null, rb = g ? g.get(r0, I0, X) : null;
+          var tone = g && rv != null && rb != null && !same(rv, rb) ? ((rv - rb) * g.better > 0 ? "c-good" : "c-bad") : "mut";
+          return h("button", { onclick: function () { addVariant(nameIn.value || c.label, J, c.label); } }, [h("b", {}, [c.label]), g ? h("small", { class: tone }, ["→ " + (rv == null ? "–" : g.fmt(rv))]) : null]);
+        })));
+      }
+      box.appendChild(h("p", { class: "sc-h" }, ["Den Kurs anders annehmen"]));
+      var models = BN.model.MODELS.filter(function (m) { return m.id !== I0.model || I0.custom; }).map(function (m) { return { label: "Kursmodell: " + m.label, I: { model: m.id, custom: null } }; });
+      Object.keys(BN.model.TEMPLATES).forEach(function (k) { var t = BN.model.TEMPLATES[k]; if (k !== "zyklus") models.push({ label: "Eigene Annahmen: " + t.label, I: { model: "cycle", custom: Object.assign({ factor: 1, peakAdj: 0, correction: "cycle", dropPct: 70, damping: 0 }, t.custom) } }); });
+      box.appendChild(h("div", { class: "sc-new" }, models.map(function (m) { return h("button", { onclick: function () { addVariant(nameIn.value || m.label, Object.assign({}, I0, m.I), m.label); } }, [h("b", {}, [m.label])]); })));
+      box.appendChild(h("div", { class: "row" }, [h("label", {}, ["Name "]), nameIn, h("span", { class: "mut sm" }, ["Noch " + (4 - V.length) + " Szenario(s) frei. Gespeichert in diesem Rechner."]),
+        h("button", { class: "btn ghost", onclick: function () { editing = null; draw(); } }, ["Abbrechen"])]));
+      body.appendChild(box);
+    }
+    function editor(i) {
+      var v = V[i], nm = h("input", { value: v.name, onchange: function () { v.name = nm.value || v.name; save(); } });
+      var setV = function (id, val) { v.I[id] = val; if (cfg.onInput) v.I = cfg.onInput(v.I, id) || v.I; v.desc = null; save(); draw(); };
+      body.appendChild(h("section", { class: "card" }, [h("h3", {}, ["Szenario bearbeiten"]),
+        h("div", { class: "row" }, [h("label", {}, ["Name "]), nm, h("button", { class: "btn pri", onclick: function () { editing = null; L = 0; R = i; tab = "duel"; draw(); } }, ["Fertig, vergleichen"])]),
+        h("p", { class: "mut sm" }, ["Anders als dein Plan: " + descOf(v)])]));
       body.appendChild(BN.ui.form(cfg.fields(v.I), v.I, setV));
     }
+
+    // ---- Duell
+    function duel() {
+      if (R >= V.length) R = V.length - 1; if (L >= V.length) L = 0;
+      var sel = function (val, on) { var s = h("select", { onchange: function () { on(+s.value); draw(); } }, V.map(function (v, i) { return h("option", { value: i, selected: i === val }, [v.name]); })); return s; };
+      body.appendChild(h("div", { class: "sc-duel-pick" }, [h("div", { class: "fld" }, [h("label", {}, ["Links"]), sel(L, function (x) { L = x; })]), h("b", { style: "padding-bottom:8px" }, ["gegen"]),
+        h("div", { class: "fld" }, [h("label", {}, ["Rechts"]), sel(R, function (x) { R = x; }), h("small", { class: "mut" }, [R ? "anders: " + descOf(V[R]) : ""])])]));
+      var a = V[L], b = V[R], ra = run(a.I), rb = run(b.I), ka = kpOf(ra, a.I), kb = kpOf(rb, b.I), wa = 0, wb = 0, pts = 0, winsB = [], winsA = [];
+      var rows = ka.map(function (k, j) {
+        var kk = kb[j] || {}, mid = "anders", ca = "", cb = "";
+        if (k.n != null && kk.n != null && k.better) {
+          pts++;
+          if (same(k.n, kk.n)) mid = "gleich";
+          else if ((kk.n - k.n) * k.better > 0) { wb++; mid = (kk.n > k.n ? "mehr" : "weniger") + " →"; cb = "win"; ca = "lose"; winsB.push(k.label + " " + kk.value + " statt " + k.value); }
+          else { wa++; mid = "← " + (k.n > kk.n ? "mehr" : "weniger"); ca = "win"; cb = "lose"; winsA.push(k.label + " " + k.value + " statt " + kk.value); }
+        } else if (k.value === kk.value) mid = "gleich";
+        return h("div", { class: "sc-row" }, [h("div", {}, [h("small", {}, [k.label]), h("b", { class: ca }, [k.value])]), h("div", { class: "mid" }, [mid]), h("div", { class: "r" }, [h("small", {}, [kk.label || k.label]), h("b", { class: cb }, [kk.value])])]);
+      });
+      var verdict = L === R ? "Links und rechts ist dasselbe Szenario." : wb > wa ? b.name + " gewinnt " + wb + " von " + pts + " Punkten: " + winsB.slice(0, 2).join(", ") + "." : wa > wb ? a.name + " gewinnt " + wa + " von " + pts + " Punkten: " + winsA.slice(0, 2).join(", ") + "." : "Unentschieden: " + wa + " zu " + wb + " Punkten.";
+      body.appendChild(h("div", { class: "sc-verdict" }, [h("small", {}, ["Kurz gesagt"]), verdict]));
+      body.appendChild(h("div", { class: "sc-duel" }, rows));
+      body.appendChild(h("div", { class: "row" }, [R > 0 ? h("button", { class: "btn pri", onclick: function () { adopt(R); } }, ["Rechts als meinen Plan übernehmen"]) : null,
+        R > 0 ? h("button", { class: "btn", onclick: function () { editing = R; draw(); } }, ["Rechts bearbeiten"]) : null]));
+    }
+    function adopt(i) {
+      S.I = Object.assign({}, V[i].I); BN.store.set("in:" + cfg.id, S.I); BN.ui.toast("„" + V[i].name + "“ ist jetzt dein Plan"); draw();
+    }
+
+    // ---- Tafel
+    function table() {
+      var res = V.map(function (v) { return run(v.I); }), kp = res.map(function (r, i) { return kpOf(r, V[i].I); });
+      var head = h("tr", {}, [h("th", {}, ["Kennzahl"])].concat(V.map(function (v, i) { return h("th", { style: "color:" + BN.ui.col(colors[i]) }, [v.name]); })));
+      var rows = [h("tr", {}, [h("td", {}, ["Was ist anders"])].concat(V.map(function (v, i) { return h("td", { class: "mut" }, [i ? descOf(v) : "Ausgangsplan"]); })))];
+      kp[0].forEach(function (k, j) {
+        var vals = kp.map(function (x) { return x[j] || {}; }), bestI = -1;
+        if (k.better && vals.every(function (x) { return x.n != null; }) && !vals.every(function (x) { return same(x.n, vals[0].n); })) {
+          bestI = 0; vals.forEach(function (x, i) { if ((x.n - vals[bestI].n) * k.better > 0) bestI = i; });
+        }
+        rows.push(h("tr", {}, [h("td", {}, [k.label])].concat(vals.map(function (x, i) {
+          var d = i && x.n != null && vals[0].n != null && !same(x.n, vals[0].n) ? x.n - vals[0].n : null;
+          var tone = d == null || !k.better ? "" : d * k.better > 0 ? "c-good" : "c-bad";
+          return h("td", { class: (i === bestI ? "best " : "") + tone }, [x.value + (i === bestI ? " ★" : ""), d != null && k.better ? h("small", {}, [(d > 0 ? "+" : "−") + fmtDelta(Math.abs(d), x.value)]) : null]);
+        }))));
+      });
+      var hk = SC && SC.headlineIdx != null ? SC.headlineIdx : kp[0].findIndex(function (k) { return k.better === 1 && k.n != null; }), lead = 0;
+      if (hk >= 0 && (!kp[0][hk] || !kp[0][hk].better)) hk = -1;
+      if (hk >= 0) kp.forEach(function (x, i) { if (x[hk] && x[hk].n != null && (kp[lead][hk].n == null || (x[hk].n - kp[lead][hk].n) * kp[0][hk].better > 0)) lead = i; });
+      if (hk >= 0) body.appendChild(h("div", { class: "sc-verdict" }, [h("small", {}, [SC && SC.headline ? SC.headline : "Vorne"]), h("b", { style: "color:" + BN.ui.col(colors[lead]) }, [V[lead].name]), " · " + kp[lead][hk].label + " " + kp[lead][hk].value + (lead ? " statt " + kp[0][hk].value : "")]));
+      body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp" }, [h("thead", {}, [head]), h("tbody", {}, rows)])]));
+      body.appendChild(h("p", { class: "mut sm" }, ["★ bester Wert der Zeile. Grün besser, rot schlechter als dein Plan (erste Spalte)."]));
+      var mode = BN.store.get("cmp:chart", "gap"), years = [];
+      res.forEach(function (r) { r.rows.forEach(function (x) { if (years.indexOf(x.year) < 0) years.push(x.year); }); }); years.sort();
+      var series = res.map(function (r) { var map = {}, vals = cfg.stress ? cfg.stress.value(r) : r.rows.map(function (x) { return x.value; }); r.rows.forEach(function (x, k) { map[x.year] = vals[k]; }); return map; });
+      var sets = res.map(function (r, i) {
+        if (mode === "gap" && i === 0) return null;
+        return { label: V[i].name, data: years.map(function (y) { var v = series[i][y]; if (v == null) return null; if (mode === "gap") { var b = series[0][y]; return b == null ? null : v - b; } return v; }), borderColor: BN.ui.col(colors[i]), pointRadius: 0, borderWidth: 2, tension: 0.25 };
+      }).filter(Boolean);
+      body.appendChild(h("div", { class: "vg-h2 row" }, [h("h3", { style: "margin:0" }, ["Verlauf im Vergleich"]), BN.ui.tabs([{ id: "gap", label: "Abstand" }, { id: "abs", label: "Verlauf" }], function (t) { BN.store.set("cmp:chart", t); draw(); }, mode)]));
+      if (V.length > 1 || mode === "abs") body.appendChild(BN.ui.chart({ type: "line", data: { labels: years, datasets: sets }, options: { scales: { y: { ticks: { callback: function (v) { return BN.fmt.short(v); } } } } } }, 260));
+      body.appendChild(h("p", { class: "mut sm" }, [mode === "gap" ? "Vermögen je Jahr gegenüber „Dein Plan“ (Nulllinie)." : "Vermögen je Jahr."]));
+    }
+    function fmtDelta(d, sample) {
+      if (/BTC/.test(sample)) return F.btc(d);
+      if (/%/.test(sample)) return F.num(d * 100, 1) + " Punkte";
+      if (/×/.test(sample)) return F.num(d, 2) + "×";
+      if (/[€$]|CHF/.test(sample)) return F.money(d);
+      return F.num(d, 0);
+    }
+
+    // ---- Was bringt am meisten?
+    function best() {
+      var I0 = V[0].I, goals = goalsOf(I0); if (!goals.length) return;
+      var g = goals.find(function (x) { return x.id === goalId; }) || goals[0]; goalId = g.id;
+      var box = h("section", { class: "card" }, [h("h3", {}, ["Welche Änderung hilft deinem Plan am meisten?"]), h("p", { class: "mut" }, ["Wir ändern jede Angabe einzeln und rechnen deinen Plan neu. Worauf soll es ankommen?"]),
+        BN.ui.tabs(goals.map(function (x) { return { id: x.id, label: x.label }; }), function (id) { goalId = id; draw(); }, g.id)]);
+      var r0 = run(I0), base = g.get(r0, cur(I0), X);
+      box.appendChild(h("p", {}, ["Gemessen an: " + g.name(r0, I0) + ". Heute: " + g.fmt(base) + ". " + (g.better > 0 ? "Je höher, desto besser." : "Je niedriger, desto besser.")]));
+      var list = SC.changes(I0).map(function (c) {
+        var J = Object.assign({}, I0, c.I), v = g.get(run(J), cur(J), X);
+        var eff = v == null && base == null ? 0 : v == null ? -Infinity : base == null ? Infinity : (v - base) * g.better;
+        return { c: c, J: J, v: v, eff: eff };
+      });
+      var good = list.filter(function (x) { return x.eff > 0 && !same(x.v, base); }).sort(function (a, b) { return b.eff - a.eff; });
+      var bad = list.filter(function (x) { return x.eff < 0 && !same(x.v, base); }).sort(function (a, b) { return a.eff - b.eff; });
+      var groups = {}; list.forEach(function (x) { groups[x.c.group] = groups[x.c.group] || 0; if (good.indexOf(x) >= 0 || bad.indexOf(x) >= 0) groups[x.c.group]++; });
+      var none = Object.keys(groups).filter(function (k) { return !groups[k]; });
+      var maxAbs = Math.max.apply(null, [Math.abs(base || 0)].concat(list.map(function (x) { return Math.abs(x.v || 0); })).concat([1e-9]));
+      var card = function (x, goodOne) {
+        var d = x.v == null || base == null ? null : Math.abs(x.v - base);
+        var bar = function (lab, val, col) { return h("div", { class: "sc-bar" }, [h("span", {}, [lab]), h("div", { class: "b" }, [h("i", { style: "width:" + Math.max(2, Math.round(Math.abs(val || 0) / maxAbs * 100)) + "%;background:" + col })]), h("span", { class: "t" }, [val == null ? "–" : g.fmt(val)])]); };
+        return h("div", { class: "sc-card" }, [h("div", { class: "hd" }, [h("b", {}, [x.c.label]), h("span", { class: goodOne ? "c-good" : "c-bad" }, [d == null ? (goodOne ? "jetzt erreichbar" : "nicht mehr erreichbar") : g.diff(d) + (goodOne ? " besser" : " schlechter")]),
+          goodOne && V.length < 4 ? h("button", { class: "lnk", onclick: function () { addVariant(x.c.label, x.J, x.c.label); } }, ["+ als Szenario"]) : null]),
+          bar("heute", base, BN.ui.col("grey")), bar("damit", x.v, BN.ui.col(goodOne ? "good" : "bad"))]);
+      };
+      if (good.length) { box.appendChild(h("p", { class: "sc-h c-good" }, ["Das hilft am meisten"])); box.appendChild(h("div", { class: "sc-best" }, good.map(function (x) { return card(x, true); }))); }
+      if (bad.length) { box.appendChild(h("p", { class: "sc-h c-bad" }, ["Das schwächt deinen Plan"])); box.appendChild(h("div", { class: "sc-best" }, bad.map(function (x) { return card(x, false); }))); }
+      if (!good.length && !bad.length) box.appendChild(h("p", {}, ["Keine der Änderungen bewegt dieses Ziel."]));
+      if (none.length && (good.length || bad.length)) box.appendChild(h("p", { class: "mut" }, ["Kaum Wirkung: " + none.join(", ")]));
+      box.appendChild(h("p", { class: "mut sm" }, ["Jede Karte ist eine einzelne Änderung an deinem Plan. Grau ist dein Plan heute, farbig das Ergebnis mit der Änderung. „+ als Szenario“ legt die Änderung als Variante an; im Duell siehst du dann alle Folgen auf einen Blick."]));
+      body.appendChild(box);
+    }
+
+    // ---- Verkaufen oder beleihen? (Entnahmeplan gegen BBD und eine Mischung)
+    function sellOrBorrow() {
+      var I0 = cur(V[0].I), B = BN.calc.bbd, E = BN.calc.entnahme, bbdIn = Object.assign({}, B.DEFAULTS, BN.store.get("in:bbd", {}));
+      var y0 = I0.startYear || BN.model.currentYear() + 1;
+      var common = { startYear: y0, years: I0.years, model: I0.model, custom: I0.custom, cur: I0.cur };
+      var loan = function (btc, inc, extra) { return B.run(Object.assign({}, bbdIn, common, { btc: btc, income: inc, inflation: I0.inflationOn ? I0.inflation : 0, events: [], overrides: {}, reinvestMode: "off", wealthTax: false }, extra || {})); };
+      var sell = function (btc, need, extra) { return E.run(Object.assign({}, I0, { btc: btc, need: need, tranchesOn: false }, extra || {})); };
+      // Mischung: so viel Bitcoin zum Verkaufen, dass der Verkaufsteil genau bis zum Ende reicht
+      var s = mixShare, needS = I0.need * s, lo = 0, hi = I0.btc;
+      if (!sell(hi, needS).ok) lo = hi; else for (var k = 0; k < 30; k++) { var mid = (lo + hi) / 2; if (sell(mid, needS).ok) hi = mid; else lo = mid; }
+      var mixSellBtc = Math.min(I0.btc, hi), mixLoanBtc = Math.max(0, I0.btc - mixSellBtc);
+      var rS = sell(I0.btc, I0.need), rB = loan(I0.btc, I0.need), rMS = sell(mixSellBtc, needS), rML = loan(mixLoanBtc, I0.need - needS);
+      var endP = rS.rows[rS.rows.length - 1].price, endY = rS.endYear;
+      var lastB = rB.rows[rB.rows.length - 1], lastML = rML.rows[rML.rows.length - 1];
+      var col = [
+        { name: "Verkaufen", live: rS.totals.net, btc: rS.totals.btcLeft, net: rS.totals.valueLeft, cost: rS.totals.tax + rS.totals.wealthTax, costTxt: "Steuern" },
+        { name: "Beleihen", live: rB.totals.income, btc: lastB.btc, net: rB.totals.net, cost: rB.totals.interest, costTxt: "Zinsen" },
+        { name: "Mischung, " + Math.round(s * 100) + " % verkaufen", live: rMS.totals.net + rML.totals.income, btc: rMS.totals.btcLeft + lastML.btc, net: rMS.totals.valueLeft + rML.totals.net, cost: rMS.totals.tax + rMS.totals.wealthTax + rML.totals.interest, costTxt: "Steuern und Zinsen" }
+      ];
+      // gleicher Crash für alle: −75 % im ersten Jahr, Erholung in 4 Jahren
+      var cr = { crashes: (I0.crashes || []).concat([{ year: y0, depth: 0.75, recovery: 4 }]) };
+      var cS = sell(I0.btc, I0.need, cr), cB = loan(I0.btc, I0.need, cr), cMS = sell(mixSellBtc, needS, cr), cML = loan(mixLoanBtc, I0.need - needS, cr);
+      var reach = function (r) { return r.ok ? "Geld reicht bis " + r.endYear : "Geld reicht nur bis " + (r.reachYear || r.startYear - 1); };
+      var ltv = function (r) { return "LTV " + F.pct(r.maxLtv.v) + " (Margin Call " + r.input.mc + " %)"; };
+      var risk = [reach(cS), ltv(cB), (mixSellBtc > 0 ? reach(cMS) + " · " : "") + (mixLoanBtc > 0 ? ltv(cML) : "")];
+      var bestOf = function (key, dir) { var b = 0; col.forEach(function (c, i) { if ((c[key] - col[b][key]) * dir > 0) b = i; }); return b; };
+      var bN = bestOf("net", 1), bC = bestOf("cost", -1), bBtc = bestOf("btc", 1);
+      var box = h("section", { class: "card" });
+      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need) + " im Jahr ab " + y0 + ", " + I0.years + " Jahre, " + BN.model.MODELS.find(function (m) { return m.id === I0.model; }).label + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (bbdIn.payMode === "pay" ? "jährlich gezahlt" : "anwachsend") + ") aus dem BBD-Rechner."]));
+      box.appendChild(h("div", { class: "sc-3" }, [
+        h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Verkaufen · Entnahmeplan"]), h("small", {}, ["Du verkaufst jedes Jahr so viel Bitcoin, wie du brauchst. Keine Schulden, kein Margin Call. Steuern je nach Land und Haltefrist."])]),
+        h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Beleihen · Buy. Borrow. Die."]), h("small", {}, ["Du behältst alle Bitcoin und lebst von einem Kredit. Zinsen wachsen mit, im Crash steigt der LTV. Dafür bleibt der ganze Bestand."])]),
+        h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Mischung · " + Math.round(s * 100) + " % aus Verkauf"]), h("small", {}, [F.btc(mixSellBtc) + " zum Verkaufen, den Rest beleihen. Der Verkaufsteil reicht genau bis zum Ende, für den Rest nimmst du weniger Kredit auf."])])]));
+      box.appendChild(h("div", { class: "row" }, [h("span", { class: "kl" }, ["Anteil aus Verkauf"]), BN.ui.tabs([{ id: 0.25, label: "25 %" }, { id: 0.5, label: "50 %" }, { id: 0.75, label: "75 %" }], function (v) { mixShare = v; draw(); }, mixShare)]));
+      var tr = function (lab, f, bi) { return h("tr", {}, [h("td", {}, [lab])].concat(col.map(function (c, i) { return h("td", { class: i === bi ? "best" : "" }, [f(c) + (i === bi ? " ★" : "")]); }))); };
+      box.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp" }, [h("thead", {}, [h("tr", {}, [h("th", {}, ["Was zählt"])].concat(col.map(function (c) { return h("th", {}, [c.name]); })))]),
+        h("tbody", {}, [tr("Zum Leben", function (c) { return F.money(c.live); }, -1), tr("Bitcoin " + endY, function (c) { return F.btc(c.btc, 2); }, bBtc), tr("Nettovermögen " + endY, function (c) { return F.money(c.net); }, bN),
+          tr("Kosten", function (c) { return F.money(c.cost) + " " + c.costTxt; }, bC),
+          h("tr", {}, [h("td", {}, ["Risiko im Crash", h("small", { class: "mut", style: "display:block" }, ["−75 % im ersten Jahr, Erholung in 4 Jahren"])])].concat(risk.map(function (t) { return h("td", {}, [t]); })))])])]));
+      var diffNet = col[1].net - col[0].net;
+      box.appendChild(h("div", { class: "sc-verdict" }, [h("small", {}, ["Der Unterschied in einem Satz"]),
+        "Beide geben dir rund " + F.money(col[0].live) + " zum Leben. Beleihen lässt dir am Ende " + F.money(Math.abs(diffNet)) + (diffNet >= 0 ? " mehr" : " weniger") + ", weil die Bitcoin bleiben, kostet aber " + F.money(col[1].cost) + " Zinsen" + (cB.ok ? "." : " und gerät im Crash über den Margin Call.") +
+        " Verkaufen kostet " + F.money(col[0].cost) + " Steuern und hat keinen Margin Call, der Bestand schrumpft aber auf " + F.btc(col[0].btc, 2) + "."]));
+      var years = rS.rows.map(function (x) { return x.year; });
+      var netS = rS.rows.map(function (x) { return x.valueLeft; }), netB = rB.rows.map(function (x) { return x.net; }), netM = rMS.rows.map(function (x, i) { return x.valueLeft + (rML.rows[i] ? rML.rows[i].net : 0); });
+      box.appendChild(h("h3", {}, ["Nettovermögen über die Jahre"]));
+      box.appendChild(BN.ui.chart({ type: "line", data: { labels: years, datasets: [
+        { label: "Verkaufen", data: netS, borderColor: BN.ui.col("btc"), pointRadius: 0, borderWidth: 2 },
+        { label: "Beleihen", data: netB, borderColor: BN.ui.col("blue"), pointRadius: 0, borderWidth: 2 },
+        { label: "Mischung", data: netM, borderColor: BN.ui.col("teal"), pointRadius: 0, borderWidth: 2, borderDash: [5, 4] }] },
+        options: { scales: { y: { ticks: { callback: function (v) { return BN.fmt.short(v); } } } } } }, 260));
+      box.appendChild(h("div", { class: "row" }, [h("a", { class: "btn", href: "#bbd" }, ["Beleihen im BBD-Rechner öffnen"]), cfg.stress ? h("button", { class: "btn", onclick: function () { openStress(cfg, S, "mc"); } }, ["Chancen berechnen (Monte Carlo)"]) : null]));
+      body.appendChild(box);
+    }
+
     draw();
     BN.ui.modal("Szenarien vergleichen", body, { wide: true, onClose: function () { location.hash = "#" + cfg.id; BN.route(true); } });
   }

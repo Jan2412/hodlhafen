@@ -5,6 +5,9 @@
   var tranchesActive = function (I) { return !!(I.tranchesOn && I.tranches && I.tranches.length); };
   var totalBtc = function (I) { return tranchesActive(I) ? I.tranches.reduce(function (s, t) { return s + (+t.btc || 0); }, 0) : I.btc; };
 
+  // „Reicht bis“ als Zahl: reicht es über die ganze Laufzeit, zählt das Laufzeitende
+  function reachN(r) { return r.reachYear == null ? r.startYear - 1 : r.reachYear; }
+
   BN.calcPage({
     id: "entnahme", title: "Entnahmeplan", group: "Strategien",
     lead: "Von Bitcoin leben: Jedes Jahr verkaufst du so viel, wie du nach Steuern brauchst. Wie lange reicht dein Bestand?",
@@ -77,12 +80,34 @@
     },
     compareKpis: function (r) {
       return [
-        { label: "Reicht bis", value: r.reachYear == null ? "–" : r.reachYear + (r.ok ? " (ganz)" : "") },
-        { label: "Netto gesamt", value: F.money(r.totals.net) },
-        { label: "Steuern gesamt", value: F.money(r.totals.tax + r.totals.wealthTax) },
-        { label: "Bitcoin " + r.endYear, value: F.btc(r.totals.btcLeft) },
-        { label: "Restwert " + r.endYear, value: F.money(r.totals.valueLeft) }
+        { label: "Reicht bis", value: r.reachYear == null ? "–" : r.reachYear + (r.ok ? " (ganz)" : ""), n: reachN(r), better: 1 },
+        { label: "Netto gesamt", value: F.money(r.totals.net), n: r.totals.net, better: 1 },
+        { label: "Steuern gesamt", value: F.money(r.totals.tax + r.totals.wealthTax), n: r.totals.tax + r.totals.wealthTax, better: -1 },
+        { label: "Bitcoin " + r.endYear, value: F.btc(r.totals.btcLeft), n: r.totals.btcLeft, better: 1 },
+        { label: "Restwert " + r.endYear, value: F.money(r.totals.valueLeft), n: r.totals.valueLeft, better: 1 }
       ];
+    },
+    scenario: {
+      headline: "Reicht am längsten",
+      sellOrBorrow: true,
+      goals: [
+        { id: "limit", label: "Mehr Puffer im Crash", heavy: true, name: function () { return "Belastungsgrenze"; }, get: function (r, I, X) { return Math.round(X.limit(I) * 100); }, fmt: function (v) { return v > 0 ? "bis −" + v + " %" : "kein Puffer"; }, diff: function (v) { return v + " Punkte"; }, better: 1 },
+        { id: "reach", label: "Geld reicht länger", name: function () { return "Geld reicht bis"; }, get: function (r) { return reachN(r); }, fmt: function (v) { return String(v); }, diff: function (v) { return v + (v === 1 ? " Jahr" : " Jahre"); }, better: 1 },
+        { id: "end", label: "Mehr am Ende", name: function (r) { return "Restwert " + r.endYear; }, get: function (r) { return r.totals.valueLeft; }, fmt: F.money, diff: F.money, better: 1 }
+      ],
+      changes: function (I) {
+        var y0 = I.startYear || BN.model.currentYear() + 1, n = function (v) { return F.num(v, 4).replace(/,?0+$/, ""); };
+        return [
+          { group: "Start", label: "2 Jahre später beginnen", I: { startYear: y0 + 2 } },
+          { group: "Start", label: "2 Jahre früher beginnen", I: { startYear: Math.max(BN.model.currentYear(), y0 - 2) } },
+          { group: "Laufzeit", label: (+I.years + 5) + " statt " + I.years + " Jahre Laufzeit", I: { years: +I.years + 5 } },
+          { group: "Laufzeit", label: Math.max(1, I.years - 5) + " statt " + I.years + " Jahre Laufzeit", I: { years: Math.max(1, I.years - 5) } },
+          { group: "Bitcoin-Bestand", label: n(I.btc * 1.25) + " statt " + n(I.btc) + " BTC", I: { btc: Math.round(I.btc * 1.25 * 1e8) / 1e8 } },
+          { group: "Bitcoin-Bestand", label: n(I.btc * 0.75) + " statt " + n(I.btc) + " BTC", I: { btc: Math.round(I.btc * 0.75 * 1e8) / 1e8 } },
+          { group: "Entnahme im Jahr", label: "Entnahme " + F.money(Math.round(I.need * 0.9)) + " statt " + F.money(I.need) + " im Jahr", I: { need: Math.round(I.need * 0.9) } },
+          { group: "Entnahme im Jahr", label: "Entnahme " + F.money(Math.round(I.need * 1.1)) + " statt " + F.money(I.need) + " im Jahr", I: { need: Math.round(I.need * 1.1) } }
+        ];
+      }
     },
     charts: function (r, I) {
       var years = r.rows.map(function (x) { return x.year; }), ui = BN.ui;

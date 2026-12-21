@@ -106,13 +106,43 @@
     },
     compareKpis: function (r, I) {
       return [
-        { label: "Sparrate", value: r.mode === "rate" ? (r.rateFound ? perMonth(r.needRate) + " (benötigt)" : "nicht erreichbar") : perMonth(r.saveRate) },
-        { label: "Ausstieg", value: (r.auto && !r.found ? "keins tragfähig (" : "") + r.exitYear + " mit " + r.exitAge + (r.auto && !r.found ? ")" : "") },
-        { label: "Portfoliowert bei Rentenbeginn", value: r.valueAtRetire != null ? F.money(r.valueAtRetire) : "–" },
-        { label: "Entnommen netto", value: F.money(r.totals.net) },
-        { label: "Steuern", value: F.money(r.totals.tax) },
-        { label: "Am Ende", value: r.ok ? F.money(r.endValue) : lasts(r) }
+        { label: "Sparrate", value: r.mode === "rate" ? (r.rateFound ? perMonth(r.needRate) + " (benötigt)" : "nicht erreichbar") : perMonth(r.saveRate), n: r.mode === "rate" ? (r.rateFound ? r.needRate : null) : r.saveRate, better: r.mode === "rate" ? -1 : 0 },
+        { label: "Ausstieg", value: (r.auto && !r.found ? "keins tragfähig (" : "") + r.exitYear + " mit " + r.exitAge + (r.auto && !r.found ? ")" : ""), n: r.exitYear, better: r.mode === "rate" ? 0 : -1 },
+        { label: "Portfoliowert bei Rentenbeginn", value: r.valueAtRetire != null ? F.money(r.valueAtRetire) : "–", n: r.valueAtRetire, better: 1 },
+        { label: "Entnommen netto", value: F.money(r.totals.net), n: r.totals.net, better: 1 },
+        { label: "Steuern", value: F.money(r.totals.tax), n: r.totals.tax, better: -1 },
+        { label: "Am Ende", value: r.ok ? F.money(r.endValue) : lasts(r), n: r.ok ? r.endValue : -1, better: 1 }
       ];
+    },
+    scenario: {
+      headline: "Am wenigsten sparen", headlineIdx: 0,
+      goals: function (I) {
+        // Ernstfall: der Plan muss auch halten, wenn der Kurs dauerhaft am unteren Band liegt
+        var crashRun = function (J) { return C.run(Object.assign({}, J, { floorCheck: true })); };
+        var money = function (v) { return v == null ? "nicht erreichbar" : perMonth(v); };
+        if (isRate(I)) return [
+          { id: "rate", label: "Weniger sparen müssen", name: function () { return "Benötigte Sparrate"; }, get: function (r) { return r.rateFound ? r.needRate : null; }, fmt: money, diff: F.money, better: -1 },
+          { id: "safe", label: "Sicher auch im Ernstfall", name: function () { return "Sparrate für den Ernstfall (Kurs am unteren Band)"; }, get: function (r, J) { var c = crashRun(J); return c.rateFound ? c.needRate : null; }, fmt: money, diff: F.money, better: -1 },
+          { id: "retire", label: "Mehr Vermögen zur Rente", name: function () { return "Vermögen zur Rente"; }, get: function (r) { return r.valueAtRetire; }, fmt: F.money, diff: F.money, better: 1 }
+        ];
+        return [
+          { id: "exit", label: "Früher aufhören", name: function () { return "Ausstieg"; }, get: function (r) { return r.exitYear; }, fmt: function (v) { return String(v); }, diff: function (v) { return v + (v === 1 ? " Jahr" : " Jahre"); }, better: -1 },
+          { id: "retire", label: "Mehr Vermögen zur Rente", name: function () { return "Vermögen zur Rente"; }, get: function (r) { return r.valueAtRetire; }, fmt: F.money, diff: F.money, better: 1 },
+          { id: "end", label: "Mehr am Ende", name: function () { return "Vermögen am Ende"; }, get: function (r) { return r.ok ? r.endValue : 0; }, fmt: F.money, diff: F.money, better: 1 }
+        ];
+      },
+      changes: function (I) {
+        var n = function (v) { return F.num(v, 4).replace(/,?0+$/, "").replace(/^$/, "0"); }, b = +I.btc || 0, b2 = b > 0 ? Math.round(b * 1.25 * 1e4) / 1e4 : 0.1, out = [
+          { group: "Bitcoin heute", label: n(b2) + " statt " + n(b) + " BTC heute", I: { btc: b2 } },
+          { group: "Bedarf", label: F.money(Math.round(I.needMonthly * 0.9)) + " statt " + F.money(I.needMonthly) + " netto im Monat", I: { needMonthly: Math.round(I.needMonthly * 0.9) } },
+          { group: "Bedarf", label: F.money(Math.round(I.needMonthly * 1.1)) + " statt " + F.money(I.needMonthly) + " netto im Monat", I: { needMonthly: Math.round(I.needMonthly * 1.1) } },
+          { group: "Lebenserwartung", label: "Lebenserwartung " + (+I.endAge + 5) + " statt " + I.endAge, I: { endAge: +I.endAge + 5 } },
+          { group: "Lebenserwartung", label: "Lebenserwartung " + (I.endAge - 5) + " statt " + I.endAge, I: { endAge: Math.max(+I.age + 1, I.endAge - 5) } }
+        ];
+        if (isRate(I)) out.splice(1, 0, { group: "Rentenalter", label: "Rente mit " + (+I.retireAge + 2) + " statt " + I.retireAge, I: { retireAge: +I.retireAge + 2 } }, { group: "Rentenalter", label: "Rente mit " + (I.retireAge - 2) + " statt " + I.retireAge, I: { retireAge: Math.max(+I.age + 1, I.retireAge - 2) } });
+        else out.splice(1, 0, { group: "Sparrate", label: "Sparrate " + F.money(Math.round(I.saveRate * 1.25)) + " statt " + F.money(I.saveRate), I: { saveRate: Math.round(I.saveRate * 1.25) } }, { group: "Sparrate", label: "Sparrate " + F.money(Math.round(I.saveRate * 0.75)) + " statt " + F.money(I.saveRate), I: { saveRate: Math.round(I.saveRate * 0.75) } });
+        return out;
+      }
     },
     charts: function (r, I) {
       var ui = BN.ui, years = r.rows.map(function (x) { return x.year; }), X = r.exitYear;

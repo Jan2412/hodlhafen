@@ -69,12 +69,33 @@
     },
     compareKpis: function (r) {
       return [
-        { label: "höchster LTV", value: F.pct(r.maxLtv.v) + " (" + r.maxLtv.year + ")" },
-        { label: "LTV am unteren Band", value: F.pct(r.maxLtvFloor.v) },
-        { label: "Einkommen gesamt", value: F.money(r.totals.income) },
-        { label: "Zinsen gesamt", value: F.money(r.totals.interest) },
-        { label: "Nettovermögen " + r.endYear, value: F.money(r.totals.net) }
+        { label: "höchster LTV", value: F.pct(r.maxLtv.v) + " (" + r.maxLtv.year + ")", n: r.maxLtv.v, better: -1 },
+        { label: "LTV am unteren Band", value: F.pct(r.maxLtvFloor.v), n: r.maxLtvFloor.v, better: -1 },
+        { label: "Einkommen gesamt", value: F.money(r.totals.income), n: r.totals.income, better: 1 },
+        { label: "Zinsen gesamt", value: F.money(r.totals.interest), n: r.totals.interest, better: -1 },
+        { label: "Nettovermögen " + r.endYear, value: F.money(r.totals.net), n: r.totals.net, better: 1 }
       ];
+    },
+    scenario: {
+      headline: "Am meisten Vermögen", headlineIdx: 4,
+      goals: [
+        { id: "crash", label: "Sicherer im Crash", name: function (r) { return "LTV im Crash, Kurs am unteren Band (Margin Call " + r.input.mc + " %)"; }, get: function (r) { return Math.round(r.maxLtvFloor.v * 1000) / 10; }, fmt: function (v) { return F.num(v, 1) + " %"; }, diff: function (v) { return F.num(v, 1) + " Punkte"; }, better: -1 },
+        { id: "net", label: "Mehr Vermögen", name: function (r) { return "Nettovermögen " + r.endYear; }, get: function (r) { return r.totals.net; }, fmt: F.money, diff: F.money, better: 1 },
+        { id: "interest", label: "Weniger Zinsen", name: function () { return "Zinsen gesamt"; }, get: function (r) { return r.totals.interest; }, fmt: F.money, diff: F.money, better: -1 }
+      ],
+      changes: function (I) {
+        var y0 = I.startYear || BN.model.currentYear() + 1, n = function (v) { return F.num(v, 4).replace(/,?0+$/, ""); }, out = [
+          { group: "Start", label: "2 Jahre später beginnen", I: { startYear: y0 + 2 } },
+          { group: "Bitcoin-Bestand", label: n(I.btc * 1.5) + " statt " + n(I.btc) + " BTC", I: { btc: Math.round(I.btc * 1.5 * 1e8) / 1e8 } },
+          { group: "Bitcoin-Bestand", label: n(I.btc * 0.75) + " statt " + n(I.btc) + " BTC", I: { btc: Math.round(I.btc * 0.75 * 1e8) / 1e8 } },
+          { group: "Entnahme im Jahr", label: "Entnahme " + F.money(Math.round(I.income * 0.8)) + " statt " + F.money(I.income) + " im Jahr", I: { income: Math.round(I.income * 0.8) } },
+          { group: "Entnahme im Jahr", label: "Entnahme " + F.money(Math.round(I.income * 1.2)) + " statt " + F.money(I.income) + " im Jahr", I: { income: Math.round(I.income * 1.2) } },
+          { group: "Zins", label: "Zins " + F.num(Math.max(0, I.rate - 2), 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + " %", I: { rate: Math.max(0, I.rate - 2) } },
+          { group: "Zins", label: "Zins " + F.num(+I.rate + 2, 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + " %", I: { rate: +I.rate + 2 } }
+        ];
+        out.splice(3, 0, I.payMode === "pay" ? { group: "Zinszahlung", label: "Zinsen anwachsen lassen statt jährlich zahlen", I: { payMode: "capitalize" } } : { group: "Zinszahlung", label: "Zinsen jährlich zahlen statt anwachsen lassen", I: { payMode: "pay" } });
+        return out;
+      }
     },
     charts: function (r, I) {
       var years = r.rows.map(function (x) { return x.year; }), ui = BN.ui;

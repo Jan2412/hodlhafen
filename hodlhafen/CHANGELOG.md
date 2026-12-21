@@ -1,3 +1,13 @@
+## 1.6.0
+
+- Szenarien-Vergleich neu, in allen fünf Rechnern:
+  - **Duell:** zwei Szenarien nebeneinander, Punkt für Punkt mit „mehr/weniger/gleich“ und einem Satz, wer wie viele Punkte gewinnt.
+  - **Tafel:** alle Szenarien in einer Tabelle mit „Was ist anders“, bestem Wert je Zeile (★), Abstand zu deinem Plan und Verlauf als „Abstand“ oder „Verlauf“.
+  - **Was bringt am meisten?** Jede Angabe wird einzeln geändert (z. B. 5 Jahre länger, Sparrate +25 %, Entnahme −10 %), sortiert nach Wirkung auf das gewählte Ziel, z. B. Wert am Ende, Belastungsgrenze, LTV im Crash oder benötigte Sparrate. Ein Klick legt die Änderung als Szenario an.
+  - **Verkaufen oder beleihen?** (Entnahmeplan): Verkaufen, Beleihen und eine Mischung (25/50/75 % aus Verkauf) mit Bitcoin am Ende, Nettovermögen, Steuern und Zinsen und Risiko im Crash.
+  - Neues Szenario per Klick: eigene Kopie zum freien Ändern, eine einzelne Änderung mit Vorschau oder ein anderes Kursmodell bzw. eigene Kursannahmen. Bis zu 3 Szenarien.
+- Stress-Test: „Crash nächstes Jahr“ heißt jetzt auch beim Entnahmeplan mit späterem Start wirklich nächstes Jahr (wie die Referenz, damit 2 von 5 Szenarien statt 1 von 5).
+
 ## 1.5.0
 
 - Plan-Check prüft jetzt auch Entnahme- und Buy-Borrow-Die-Pläne: Start mit dem Bestand aus dem Plan, deine Käufe und Verkäufe seit dem Speichern verschieben das Ist. „Entnahme im Rahmen“ zählt Monate, in denen du nicht mehr verkauft hast als geplant.
