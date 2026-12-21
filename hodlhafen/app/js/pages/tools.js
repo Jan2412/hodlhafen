@@ -80,7 +80,7 @@
       el.appendChild(head("Tools / Kursrechner", "Kursrechner", "Was wäre dein Geld heute wert, wo liegt der Fair Value an einem Datum, und wann könnte ein Bitcoin einen bestimmten Preis kosten?",
         "<p><b>Vergangenheit:</b> echte Kurse aus der Historie (Werte etwa halbmonatlich, dazwischen log-linear verbunden), in USD; andere Währungen mit dem heutigen Wechselkurs.</p>" +
         "<p><b>Zukunft:</b> 4-Jahres-Zyklusmodell (Werte am 1. Januar, dazwischen log-linear verbunden; im laufenden Jahr ab heutigem Kurs).</p>" +
-        "<p><b>Fair Value:</b> log10(P) = −16,180 + 5,592 · log10(Tage seit 1.1.2009); unteres Band 0,35×, oberes Band 4×.</p>" +
+        "<p><b>Fair Value:</b> log10(P) = −16,180 + 5,592 · log10(Tage seit 1.1.2009); unteres Band " + BN.model.floorTxt() + ", oberes Band 4×.</p>" +
         "<p><b>Halving:</b> Blockhöhe geschätzt ab Block 840.000 am 20.04.2024 mit 144 Blöcken pro Tag (10 Minuten je Block).</p>"));
       el.appendChild(secValue());
       el.appendChild(secFair());
@@ -176,7 +176,7 @@
         var f = TC().fairOn(S.fv, cur()), past = f.actual != null;
         kp.appendChild(BN.ui.kpis([
           { label: "Fair Value am " + deDate(S.fv), value: mny(f.fair) },
-          { label: "Unteres Band (0,35×)", value: mny(f.floor) },
+          { label: "Unteres Band (" + BN.model.floorTxt() + ")", value: mny(f.floor) },
           { label: "Oberes Band (4×)", value: mny(f.cap) },
           past ? { label: f.day >= td - 0.5 ? "Kurs heute" : "Kurs damals", value: mny(f.actual), sub: f.zone ? F().num(f.mult, 2) + "× Fair · " + f.zone : "kein Fair Value für dieses Datum", tone: f.mult < 0.8 ? "good" : f.mult < 1.5 ? "neutral" : "bad" }
             : { label: "Kurs damals", value: "–", sub: "liegt in der Zukunft" }

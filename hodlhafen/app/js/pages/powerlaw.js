@@ -48,14 +48,14 @@
         h("h1", {}, ["Power Law"]),
         h("p", { class: "lead" }, ["Wo steht der Kurs im langfristigen Korridor – und wie stabil ist die Kurve, wenn man nur ältere Daten kennt?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So ist das Modell aufgebaut"]), h("div", { html:
-          "<p>Das Power Law beschreibt den Bitcoin-Kurs als Potenzfunktion der Zeit: Trägt man Kurs und Tage seit dem 1.1.2009 beide logarithmisch auf, liegen die Wochenkurse grob um eine Gerade. Der <b>Fair Value</b> ist diese Gerade, das <b>untere Band</b> (Boden) liegt bei 0,35 × Fair Value, die Simulation deckelt bei 4 ×.</p>" +
+          "<p>Das Power Law beschreibt den Bitcoin-Kurs als Potenzfunktion der Zeit: Trägt man Kurs und Tage seit dem 1.1.2009 beide logarithmisch auf, liegen die Wochenkurse grob um eine Gerade. Der <b>Fair Value</b> ist diese Gerade, das <b>untere Band</b> (Boden) liegt bei " + m.floorTxt() + " Fair Value (einstellbar in jedem Rechner unter Kursmodell; das Original nutzt 0,35×), die Simulation deckelt bei 4 ×.</p>" +
           "<p>Die Zonen richten sich nach dem Vielfachen des Fair Value: Kaufzone unter 0,5 ×, Günstig 0,5–0,8 ×, Fair 0,8–1,5 ×, Teuer 1,5–2,5 ×, Überhitzt über 2,5 ×.</p>" +
           "<p>Das Modell ist eine Beschreibung der Vergangenheit (rund 15 Jahre Daten), kein Naturgesetz. Je weiter in die Zukunft, desto unsicherer.</p>" })])
       ]));
       el.appendChild(BN.ui.kpis([
         { label: "Kurs heute", value: F().money(spotU * fx), sub: m.D.live ? "live" : "Stand " + m.D.today.toLocaleDateString("de-DE") },
         { label: "Fair Value heute", value: F().money(fairT * fx), sub: "Power Law, Exponent 5,592" },
-        { label: "Boden heute", value: F().money(fairT * m.PL.floor * fx), sub: "0,35 × Fair Value" },
+        { label: "Boden heute", value: F().money(fairT * m.PL.floor * fx), sub: m.floorTxt() + " Fair Value" },
         { label: "Oberes Band heute", value: F().money(fairT * m.PL.cap * fx), sub: "4 × Fair Value (Grenze der Simulation)" },
         { label: "Position im Korridor", value: dec(mult, 2) + " × Fair", sub: zone.id + " · teurer als in " + F().pct(pct, 0) + " aller Wochen", tone: mult < 0.8 ? "good" : mult < 1.5 ? "neutral" : "bad" }
       ]));
@@ -92,7 +92,7 @@
       var days = An.curveDays(d0, d1, 180), fit = travel ? mk.fit(cut) : null;
       function curve(f, b) { return days.map(function (d) { return { x: d, y: (b ? An.fairFrom(b, d) : m.fairUSD(d)) * f * fx }; }); }
       var Z = An.ZONES, ds = [];
-      ds.push({ label: "Boden 0,35×", data: curve(0.35), borderColor: BN.ui.col("good"), borderWidth: 1.5, pointRadius: 0, fill: false });
+      ds.push({ label: "Boden " + m.floorTxt(), data: curve(m.PL.floor), borderColor: BN.ui.col("good"), borderWidth: 1.5, pointRadius: 0, fill: false });
       [[0.5, 0], [0.8, 1], [1.5, 2], [2.5, 3], [4, 4]].forEach(function (z) {
         ds.push({ label: z[0] === 4 ? "Oberes Band 4×" : "_z" + z[0], data: curve(z[0]), borderColor: z[0] === 4 ? BN.ui.col("bad") : alpha(Z[z[1]].color, "55"), borderWidth: z[0] === 4 ? 1.5 : 0.8,
           borderDash: z[0] === 4 ? [] : [3, 3], pointRadius: 0, fill: "-1", backgroundColor: alpha(Z[z[1]].color, "2a") });

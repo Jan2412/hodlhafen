@@ -1,3 +1,9 @@
+## 1.12.0
+
+- **Unteres Power-Law-Band** jetzt standardmäßig beim 0,25-Fachen des Fair Value statt beim 0,35-Fachen wie in der Referenz.
+  - Grund: Seit Anfang Dezember 2026 liegt der Kurs beim rund 0,32-Fachen, zum ersten Mal seit Beginn der Wochendaten 2013 unter 0,35. Das Szenario „Unteres Band“ war damit optimistischer als der heutige Kurs.
+  - Der Faktor ist einstellbar: in jedem Rechner unter „Kursmodell“ (Ansicht „Alle Angaben“). Er gilt gemeinsam für alle Rechner, den Stress-Test, Chart, Power Law, Tools und Live-News.
+
 ## 1.11.2
 
 - Start im Home-Assistant-Panel:

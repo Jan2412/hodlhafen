@@ -87,7 +87,7 @@
       el.appendChild(BN.ui.kpis([
         { label: "Kurs heute", value: BN.fmt.money(spot), sub: m.D.live ? "live" : "Snapshot " + m.D.today.toLocaleDateString("de-DE") },
         { label: "Fair Value (Power Law)", value: BN.fmt.money(fair), sub: "Kurs = " + BN.fmt.num(pos, 2) + "× Fair Value" },
-        { label: "Unteres Band", value: BN.fmt.money(fair * m.PL.floor), sub: "0,35 × Fair Value" },
+        { label: "Unteres Band", value: BN.fmt.money(fair * m.PL.floor), sub: BN.model.floorTxt() + " Fair Value" },
         { label: "Zone", value: zone, tone: pos < 0.8 ? "good" : pos < 1.5 ? "neutral" : "bad" }
       ]));
       var cards = [
@@ -185,6 +185,7 @@
     } catch (e) { }
     window.addEventListener("hashchange", function () { BN.route(); });
     BN.server.init(function () {
+      var fl = BN.store.get("pl:floor", null); if (fl) BN.model.setFloor(fl);   // eigener Faktor fürs untere Band
       BN.route(true);
       if (!BN.server.on) BN.live(function () { BN.route(true); });
       else setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); }).catch(function () { }); }, 5 * 60000);

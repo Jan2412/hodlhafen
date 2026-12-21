@@ -145,7 +145,7 @@
       else ds("Kurs", "y", C("btc"), { borderWidth: 2.2, pointRadius: vis.length < 20 ? 3 : 0 });
       if (!dd && S.ov.pl) {
         ds("Fair Value", "fair", C("teal"), { borderDash: [5, 4] });
-        DS.push({ label: "Unteres Band (0,35×)", data: vis.map(function (r) { return { x: r.day, y: r.fair * BN.model.PL.floor }; }), borderColor: C("good"), borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3] });
+        DS.push({ label: "Unteres Band (" + BN.model.floorTxt() + ")", data: vis.map(function (r) { return { x: r.day, y: r.fair * BN.model.PL.floor }; }), borderColor: C("good"), borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3] });
         DS.push({ label: "Oberes Band (4×)", data: vis.map(function (r) { return { x: r.day, y: r.fair * BN.model.PL.cap }; }), borderColor: C("bad"), borderWidth: 1.2, pointRadius: 0, borderDash: [2, 3] });
       }
       if (!dd && !fine) {
@@ -331,7 +331,7 @@
         var d = r[key];
         return h("div", {}, [h("small", {}, [label]), h("b", {}, [d ? fmtDate(d) : "Band liegt heute schon darüber"]), h("small", {}, [d ? note + " · in ≈ " + BN.fmt.num((BN.market.dayOf(d) - BN.model.todayDay()) / 365.25, 1) + " Jahren" : note + " – dort wäre dieser Kurs schon heute erreichbar."])]);
       }
-      c.appendChild(h("div", { class: "ch-when" }, [cell("early", "Frühestens", "am oberen Band (4×)"), cell("fair", "Am Fair Value", "Power-Law-Mitte"), cell("late", "Spätestens", "am unteren Band (0,35×)")]));
+      c.appendChild(h("div", { class: "ch-when" }, [cell("early", "Frühestens", "am oberen Band (4×)"), cell("fair", "Am Fair Value", "Power-Law-Mitte"), cell("late", "Spätestens", "am unteren Band (" + BN.model.floorTxt() + ")")]));
       c.appendChild(h("p", { class: "ch-hint" }, [spot >= S.x ? "Der Kurs liegt heute schon über diesem Wert. " : "", "Abgeleitet aus dem Power-Law-Korridor – eine Modellrechnung, kein Versprechen. Umrechnung zum heutigen Wechselkurs."]));
       return c;
     }

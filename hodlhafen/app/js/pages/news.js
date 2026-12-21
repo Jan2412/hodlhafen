@@ -365,7 +365,7 @@
         h("p", { class: "lead" }, ["Wie hat sich der Kurs zuletzt bewegt, wo steht er im Vergleich – und was heißt das? Eine nüchterne Einordnung ohne Prognose."]),
         h("details", { class: "help" }, [h("summary", {}, ["Woher kommen die Zahlen?"]), h("div", { html:
           "<p>Kursbewegung aus der Wochenreihe der App (letzter Punkt = Kurs heute). Jeder Zeitraum vergleicht mit dem Datenpunkt, der dem Zieltag am nächsten liegt; das tatsächliche Vergleichsdatum steht darunter.</p>" +
-          "<p>Allzeithoch aus Wochen- und Halbmonatswerten – das Tageshoch kann etwas höher gewesen sein. Power-Law-Korridor: unteres Band 0,35×, oberes Band 4× Fair Value. Fear &amp; Greed: Wochenwert (alternative.me).</p>" +
+          "<p>Allzeithoch aus Wochen- und Halbmonatswerten – das Tageshoch kann etwas höher gewesen sein. Power-Law-Korridor: unteres Band " + BN.model.floorTxt() + ", oberes Band 4× Fair Value. Fear &amp; Greed: Wochenwert (alternative.me).</p>" +
           "<p>Die KI-Einordnung entsteht ausschließlich aus diesen Zahlen" + (addonOn() ? " und den Überschriften der Schlagzeilen" : "") + ". Sie enthält keine Prognose und keine Empfehlung.</p>" +
           (addonOn() ? "<p>Schlagzeilen: offene RSS-Feeds von Bitcoin Magazine, Cointelegraph, BTC-ECHO, Decrypt, CoinDesk, The Block, Blockworks, CryptoSlate und Bitcoinist (bei den allgemeinen Seiten nur Meldungen mit Bitcoin-Bezug). Das Add-on holt sie höchstens alle 15 Minuten neu.</p><p>Live-Analyse: Höchstens einmal pro Stunde liest die KI die Meldungen der letzten sieben Tage und bündelt sie zu Ereignissen mit Richtung (belastend, stützend, neutral) und Einfluss. Die Kursreaktion ist die Veränderung in den 12 Stunden nach dem Ereignis (Binance, Euro). Das Kräfteverhältnis gewichtet hohen Einfluss dreifach, mittleren doppelt. Ereignisse landen dauerhaft im Archiv.</p>" : "") }) ])
       ]));
@@ -389,7 +389,7 @@
           h("p", { class: "mut sm" }, ["Hoch: " + F().money(a.usd * fx) + " am " + deDate(a.date) + " (" + F().num(a.daysSince) + " Tage her)" + (c !== "USD" ? "; in " + c + " zum heutigen Wechselkurs." : ".")])]),
         h("div", {}, [h("h3", {}, ["Power-Law-Korridor"]), h("div", { class: "big" }, [F().num(k.mult, 2) + "× Fair Value"]),
           h("div", { class: "nw-bar", role: "img", "aria-label": "Position im Korridor: " + F().num(k.mult, 2) + "-fach Fair Value" }, [h("i", { style: "left:" + (pos * 100).toFixed(1) + "%" })]),
-          h("div", { class: "nw-ticks" }, [h("span", {}, ["Boden 0,35×"]), h("span", {}, ["Fair 1×"]), h("span", {}, ["4×"])]),
+          h("div", { class: "nw-ticks" }, [h("span", {}, ["Boden " + m.floorTxt()]), h("span", {}, ["Fair 1×"]), h("span", {}, ["4×"])]),
           h("p", { class: "mut sm" }, ["Zone „" + k.zone + "“ · Fair heute " + F().money(k.fairUSD * fx) + (k.mult < m.PL.floor ? " · Kurs liegt unter dem unteren Band (" + F().money(k.floorUSD * fx) + ")" : "") +
             (k.percentile == null ? "" : k.percentile === 0 ? " · relativ zum Fair Value lag er seit 2011 in keiner Woche tiefer" : " · relativ zum Fair Value lag er in " + F().num(k.percentile * 100) + " % der Wochen seit 2011 tiefer")])]),
         h("div", {}, [h("h3", {}, ["Fear & Greed"]), h("div", { class: "big" }, [X.fng == null ? "–" : X.fng + " · " + X.fngLabel]),

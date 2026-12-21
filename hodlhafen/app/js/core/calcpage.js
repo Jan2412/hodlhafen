@@ -9,7 +9,9 @@
   BN.modelFields = function () {
     return {
       label: "Kursmodell", sub: function (I) { return BN.model.MODELS.find(function (m) { return m.id === I.model; }).label + (I.custom ? " · eigene Annahmen" : ""); },
-      items: [{ id: "model", label: "Kursmodell", type: "seg", options: BN.model.MODELS.map(function (m) { return { v: m.id, l: m.label }; }) }]
+      items: [{ id: "model", label: "Kursmodell", type: "seg", options: BN.model.MODELS.map(function (m) { return { v: m.id, l: m.label }; }) },
+        { id: "plFloor", label: "Unteres Band: Faktor × Fair Value", type: "num", dec: 2, min: 0.05, max: 1, suffix: "×",
+          help: "Gilt für alle Rechner und Diagramme. Original 0,35; Standard hier 0,25, weil der Kurs im Dezember 2026 unter 0,35 gefallen ist." }]
     };
   };
 
@@ -38,6 +40,7 @@
       return I;
     }
     function set(id, v) {
+      if (id === "plFloor") { BN.model.setFloor(v); BN.store.set("pl:floor", BN.model.PL.floor); draw(); return; }
       S.I[id] = v;
       if (cfg.onInput) S.I = cfg.onInput(S.I, id) || S.I;
       BN.store.set("in:" + cfg.id, S.I); draw();
@@ -130,7 +133,7 @@
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Deine Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
         h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { S.I = Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
-      var fields = cfg.fields(S.I);
+      var fields = cfg.fields(S.I); S.I.plFloor = BN.model.PL.floor;
       if (S.mode === "simple") {
         box.appendChild(BN.ui.sentence(cfg.sentence(S.I), fields, S.I, set));
         var sp = cfg.sentence(S.I).filter(function (x) { return x && x.f; }).map(function (x) { return x.f; });

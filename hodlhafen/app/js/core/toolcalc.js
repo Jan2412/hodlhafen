@@ -40,7 +40,7 @@
     };
   }
 
-  /* Power-Law-Werte an einem Datum (Fair, Boden 0,35×, oberes Band 4×) und – falls Vergangenheit/heute – echter Kurs */
+  /* Power-Law-Werte an einem Datum (Fair, Boden einstellbar, Standard 0,25×, oberes Band 4×) und – falls Vergangenheit/heute – echter Kurs */
   function fairOn(iso, cur) {
     var m = M(), d = dayOf(iso), fx = m.fx(cur), fair = m.fairUSD(d) * fx, td = m.todayDay();
     var actual = d <= td + 0.5 ? priceUSDOnDay(d).usd * fx : null;
@@ -182,8 +182,8 @@
     if (c.ath) L.push("Allzeithoch (Wochenwert): " + n(c.ath.usd) + " USD am " + deDate(c.ath.date) + "; Abstand heute " + pct(c.ath.drawdown) + ".");
     if (c.corridor) {
       var k = c.corridor, pc = k.percentile;
-      L.push("Power-Law-Modell: Kurs = " + n(k.mult, 2) + "× Fair Value (Modell-Zone „" + k.zone + "“ – nur eine Bezeichnung des Modells, keine Empfehlung); unteres Band 0,35×, oberes Band 4×" +
-        (k.mult < 0.35 ? "; der Kurs liegt damit unter dem unteren Band" : "") + ".");
+      L.push("Power-Law-Modell: Kurs = " + n(k.mult, 2) + "× Fair Value (Modell-Zone „" + k.zone + "“ – nur eine Bezeichnung des Modells, keine Empfehlung); unteres Band " + M().floorTxt() + ", oberes Band 4×" +
+        (k.mult < M().PL.floor ? "; der Kurs liegt damit unter dem unteren Band" : "") + ".");
       if (pc != null) L.push(pc === 0 ? "Relativ zum Fair Value lag der Kurs seit 2011 in keiner Woche tiefer als heute." : "Relativ zum Fair Value lag der Kurs seit 2011 in " + n(pc * 100) + " % der Wochen tiefer als heute.");
     }
     if (c.fng != null) L.push("Fear & Greed Index: " + c.fng + " von 100 („" + c.fngLabel + "“).");

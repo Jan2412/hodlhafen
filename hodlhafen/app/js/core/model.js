@@ -2,7 +2,10 @@
 (function (root) {
   var BN = root.BN = root.BN || {};
   var DAY = 864e5, GENESIS = Date.UTC(2009, 0, 1);
-  var PL = { a: -16.180, b: 5.592, floor: 0.35, cap: 4 };
+  var FLOOR_DEFAULT = 0.25;  // Original: 0,35 – seit Dezember 2026 liegt der Kurs darunter, deshalb tiefer; einstellbar
+  var PL = { a: -16.180, b: 5.592, floor: FLOOR_DEFAULT, cap: 4 };
+  function setFloor(v) { v = +v; if (isFinite(v) && v >= 0.05 && v <= 1) PL.floor = Math.round(v * 100) / 100; return PL.floor; }
+  function floorTxt() { return PL.floor.toFixed(2).replace(".", ",") + "×"; }
 
   function daysSince(ms) { return (ms - GENESIS) / DAY; }
   function jan1(year) { return daysSince(Date.UTC(year, 0, 1)); }
@@ -99,7 +102,7 @@
   function fairToday(cur) { return fairUSD(todayDay()) * fx(cur); }
 
   BN.model = {
-    PL: PL, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
+    PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
     priceUSD: priceUSD, price: price, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, nextCorrectionYear: nextCorrectionYear,

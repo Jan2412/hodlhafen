@@ -190,6 +190,13 @@ near(L.taxYear(inc2, 2026, DE).tax, 78, 1e-9, "Ertrag: 300 € ganz steuerpflich
 ok(inc2.lots.length === 2 && inc2.lots[0].cost === 100 && L.isFree("2026-02-01", "2027-02-02", DE), "Ertrag: neuer Posten mit Wert als Einstand, 1 Jahr Haltefrist");
 ok(C.normalizeType ? C.normalizeType("Staking reward") === "income" && C.normalizeType("Gift") === "receive" : true, "Import: Staking als Ertrag, Geschenk als Erhalten");
 
+// ---------------------------------------------------------------- Unteres Band (einstellbar)
+ok(m.PL.floor === 0.25 && m.floorTxt() === "0,25×", "Unteres Band: Standard 0,25×", m.PL.floor);
+const fp25 = m.floorPrice(2030, "USD");
+ok(m.setFloor(0.35) === 0.35 && Math.abs(m.floorPrice(2030, "USD") / fp25 - 1.4) < 1e-9, "Unteres Band: Faktor ändert den Bodenkurs");
+ok(m.setFloor(5) === 0.35 && m.setFloor("x") === 0.35 && m.setFloor(0.333) === 0.33, "Unteres Band: ungültige Werte ignoriert, auf 2 Stellen gerundet");
+m.setFloor(m.FLOOR_DEFAULT);
+
 // ---------------------------------------------------------------- Chronik (Archiv der Live-Analyse)
 const CH = BN.CHRONIK, MK = BN.market;
 ok(Array.isArray(CH) && CH.length >= 50, "Chronik: mindestens 50 Ereignisse", CH && CH.length);
