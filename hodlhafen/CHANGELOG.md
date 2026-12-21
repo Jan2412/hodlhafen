@@ -1,3 +1,15 @@
+## 1.8.0
+
+- Live-Analyse unter Live-News (im Add-on mit KI-Anbieter):
+  - **Lage** in einem Wort und einer Überschrift, mit kurzer Zusammenfassung, was den Kurs zuletzt bewegt hat.
+  - **Kurs mit den Ereignissen** für 24 Stunden, 7 oder 30 Tage: Die KI bündelt die Meldungen zu nummerierten Ereignissen und Randnotizen (rot belastend, grün stützend, grau neutral). Ein Tipp auf eine Nummer springt zum Ereignis.
+  - **Kennzahlen:** Kurs, Veränderung im Zeitraum, Stimmung (Fear & Greed) und Kräfteverhältnis, gewichtet nach Einfluss.
+  - **Frag den Chart:** freie Fragen zum Kursverlauf, beantwortet nur aus Kurs und Ereignissen.
+  - **Zeitleiste** „Was den Kurs bewegt hat“ mit Einfluss, Kursreaktion in den 12 Stunden danach und Quellen, filterbar (nur wichtige) und sortierbar (Uhrzeit, Einfluss).
+  - **Archiv:** Hodlhafen sammelt die Ereignisse ab der Installation dauerhaft.
+- Die Analyse läuft höchstens einmal pro Stunde (beim Öffnen der Seite oder per „Neu analysieren“). Kursverlauf von Binance, sonst CoinGecko.
+- Schlagzeilen aus 9 statt 4 offenen Feeds (neu: CoinDesk, The Block, Blockworks, CryptoSlate, Bitcoinist), mit Anriss für die KI.
+
 ## 1.7.4
 
 - Live-News mit Gemini: Antwortet das Standardmodell nicht innerhalb von 40 Sekunden, weicht die App ebenfalls auf Gemini Flash-Lite aus (vorher erst nach 90 Sekunden ein Fehler).

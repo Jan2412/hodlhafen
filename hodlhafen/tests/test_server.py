@@ -77,7 +77,7 @@ S.urllib.request.urlopen = fake_open
 hd = S.headlines(force=True)
 S.urllib.request.urlopen = orig_open
 ok([x["title"] for x in hd["items"]] == ["Miner verkaufen BTC", "Bitcoin & Lightning: neues Hoch", "Ethereum upgrade lands"], "Schlagzeilen sortiert, Dubletten entfernt", hd["items"])
-ok(hd["errors"] == ["Decrypt"], "nicht erreichbare Feeds gemeldet", hd["errors"])
+ok(hd["errors"] == sorted(["Decrypt", "CoinDesk", "The Block", "Blockworks", "CryptoSlate", "Bitcoinist"]), "nicht erreichbare Feeds gemeldet", hd["errors"])
 # KI-Anbieter
 calls = []
 def fake_post(url, body, headers=None, timeout=60):
@@ -115,6 +115,33 @@ calls.clear(); setopt({"anthropic_api_key": "alt"})
 o = S.options(); n = S.news("Hallo")
 ok(o["ai_provider"] == "anthropic" and n.get("text") == "Claude-Text" and calls[-1][2]["x-api-key"] == "alt", "alte Anthropic-Einstellung wird übernommen", (o, n))
 setopt({"ai_provider": "gemini", "ai_api_key": ""}); ok(not S.ai_ready() and "error" in S.news("x"), "Anbieter ohne Schlüssel = aus")
+# Live-Analyse: Ereignisse aus der KI-Antwort, Kursreaktion, Archiv
+import datetime as _d, time
+now = _d.datetime.now(_d.timezone.utc).replace(minute=0, second=0, microsecond=0)
+iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+S.save_json("live_headlines.json", [{"title": "Fed signalisiert weitere Zinserhöhung", "link": "https://ex.org/fed", "source": "Q", "date": iso(now - _d.timedelta(hours=30)), "desc": ""},
+                                    {"title": "ETF-Abflüsse halten an", "link": "https://ex.org/etf", "source": "R", "date": iso(now - _d.timedelta(hours=20)), "desc": ""}])
+S.headlines = lambda force=False: {"items": []}
+S.PRICE_CACHE["7d"] = (time.time() + 9e9, [[int((now - _d.timedelta(hours=168 - i)).timestamp() * 1000), 40000 + 10 * i] for i in range(169)])
+answer = {"lage": "Leicht schwächer", "titel": "Zinsangst", "zusammenfassung": "Die Fed drückt.", "ereignisse": [
+  {"zeit": iso(now - _d.timedelta(hours=30))[:16] + "Z", "titel": "Fed bleibt hart", "text": "Die Fed signalisiert …", "richtung": "belastend", "einfluss": "hoch", "art": "ereignis", "thema": "Geldpolitik", "quellen": [2]},
+  {"zeit": "kaputt", "titel": "ETF-Abflüsse", "text": "…", "richtung": "falsch", "einfluss": "mittel", "art": "randnotiz", "quellen": [1]}]}
+S.news = lambda prompt, max_tokens=2000, limit=30000: {"text": "Hier: ```json\n" + json.dumps(answer) + "\n```"}
+setopt({"ai_provider": "gemini", "ai_api_key": "k"})
+S.LIVE_STATE["running"] = True; S.run_live_analysis()
+lv = S.load_json("live.json", None)
+ok(lv and lv["lage"] == "Leicht schwächer" and len(lv["events"]) == 2 and lv["events"][0]["dir"] == "neutral", "Live: Antwort gelesen, ungültige Richtung = neutral", lv)
+fed = [e for e in lv["events"] if e["title"] == "Fed bleibt hart"][0]
+ok(fed["sources"][0]["link"] == "https://ex.org/fed", "Live: Quellen über Nummern zugeordnet (neueste Meldung = Nr. 1)", fed["sources"])
+etf = [e for e in lv["events"] if e["title"] == "ETF-Abflüsse"][0]
+ok(etf["time"].startswith(iso(now - _d.timedelta(hours=20))[:13]), "Live: fehlende Zeit = Zeit der Quelle", etf["time"])
+pl = S.live_payload("7d")
+r = [e for e in pl["events"] if e["title"] == "Fed bleibt hart"][0]["reaction"]
+ok(r and r["hours"] == 12 and abs(r["pct"] - (40000 + 10 * 150) / (40000 + 10 * 138) + 1) < 1e-9, "Live: Kursreaktion in 12 Std.", r)
+S.run_live_analysis(); ok(len(S.load_json("live_events.json", [])) == 2, "Live: Archiv ohne Dubletten")
+S.news = lambda prompt, max_tokens=2000, limit=30000: {"text": "Kurs fiel wegen der Fed." if "Fed bleibt hart" in prompt and "Frage: Warum" in prompt else "?"}
+ok(S.ask_chart("Warum fiel der Kurs?", "7d").get("text") == "Kurs fiel wegen der Fed.", "Frag den Chart bekommt Ereignisse und Frage")
+
 # Tägliche Sicherung von store.json
 S.store_put("plan:a", {"x": 1})
 S.store_put("plan:a", {"x": 2})

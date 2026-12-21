@@ -23,6 +23,18 @@
     ".nw-ctx .big{font:500 26px Spectral,serif}",
     ".nw-hl{list-style:none;margin:8px 0 0;padding:0}.nw-hl li{padding:9px 0;border-top:1px solid var(--line)}.nw-hl li:first-child{border-top:0}",
     ".nw-hl a{color:var(--ink);text-decoration:none;font-weight:500}.nw-hl a:hover{text-decoration:underline}.nw-hl small{display:block;color:var(--mut);margin-top:2px}",
+    ".lv-lage.t-bad{border-left:4px solid var(--bad)}.lv-lage.t-good{border-left:4px solid var(--good)}.lv-lage.t-neutral{border-left:4px solid var(--mut)}",
+    ".lv-chip{display:inline-block;font-weight:600;font-size:14px;border-radius:999px;padding:2px 10px;margin-top:8px;background:var(--bg2)}.lv-chip.bad{color:var(--bad)}.lv-chip.good{color:var(--good)}",
+    ".lv-sum{font-size:17px;line-height:1.6;max-width:75ch;margin:0}",
+    ".lv-tl{list-style:none;margin:0;padding:0}.lv-tl>li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line);transition:background .4s}",
+    ".lv-tl>li:first-child{border-top:0}.lv-tl>li.hl{background:var(--acc2)}.lv-tl p{margin:4px 0;max-width:75ch}.lv-tl li.small p{font-size:14.5px;color:var(--mut)}",
+    ".lv-time{font-size:13px;color:var(--mut);padding-top:3px}.lv-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
+    ".lv-n{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:700;color:#fff;background:var(--mut)}.lv-n.bad{background:var(--bad)}.lv-n.good{background:var(--good)}",
+    ".lv-n.ring{background:transparent;color:var(--ink);border:2px solid var(--mut)}.lv-n.ring.bad{border-color:var(--bad)}.lv-n.ring.good{border-color:var(--good)}",
+    ".lv-tag{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:0 6px}",
+    ".lv-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--mut);margin-top:4px}.lv-meta a{color:var(--acc)}",
+    ".lv-dir{font-weight:600}.lv-dir.bad{color:var(--bad)}.lv-dir.good{color:var(--good)}",
+    "@media(max-width:640px){.lv-tl>li{grid-template-columns:minmax(0,1fr);gap:2px}}",
     ".nw-prompt pre{white-space:pre-wrap;font-size:13px;background:var(--bg2);padding:10px;border-radius:8px;max-height:320px;overflow:auto}"
   ].join("\n");
   function injectCss() { if (document.getElementById("nw-css")) return; var s = document.createElement("style"); s.id = "nw-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -77,6 +89,175 @@
     return samplePromise;
   }
 
+  /* ---------- Live-Analyse (nur im Add-on): Lage, Kurs mit Ereignissen, Kräfteverhältnis, Zeitleiste, Frag den Chart ---------- */
+  var LV = { range: null, data: {}, loading: {}, poll: null, filter: null, sort: null, ask: null, archive: null };
+  function liveOn() { return addonOn() && BN.server.info && BN.server.info.live; }
+  var IMPACT = { hoch: 3, mittel: 2, niedrig: 1 };
+  var RANGE_LBL = { "24h": "24 Stunden", "7d": "7 Tage", "30d": "30 Tage" };
+  function eurTo() { return BN.model.fx(BN.state.cur) / BN.model.fx("EUR"); }
+  function whenTxt(iso) {
+    var d = new Date(iso); if (!isFinite(d)) return "";
+    return d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  }
+  function dirTone(d) { return d === "belastend" ? "bad" : d === "stützend" ? "good" : "grey"; }
+  function lageTone(l) { return /schwächer/.test(l || "") ? "bad" : /fester/.test(l || "") ? "good" : "neutral"; }
+  function force(evs) {
+    var b = 0, s = 0; evs.forEach(function (e) { var w = IMPACT[e.impact] || 1; if (e.dir === "belastend") b += w; else if (e.dir === "stützend") s += w; });
+    return b + s ? { bad: b / (b + s), good: s / (b + s) } : null;
+  }
+  function loadLive(rng, force_) {
+    if (LV.loading[rng] && !force_) return LV.loading[rng];
+    LV.loading[rng] = fetch("api/live?range=" + rng + (force_ ? "&force=1" : "")).then(function (r) { return r.json(); })
+      .then(function (j) { LV.data[rng] = j; return j; }, function () { return LV.data[rng] || null; })
+      .then(function (j) { LV.loading[rng] = null; return j; });
+    return LV.loading[rng];
+  }
+
+  function liveSection(redraw) {
+    if (!LV.range) LV.range = BN.store.get("live:range", "7d");
+    if (!LV.filter) LV.filter = BN.store.get("live:filter", "all");
+    if (!LV.sort) LV.sort = BN.store.get("live:sort", "time");
+    var rng = LV.range, d = LV.data[rng], wrap = h("div", { class: "lv" });
+    if (!d) {
+      wrap.appendChild(h("section", { class: "card" }, [h("p", { class: "mut" }, ["Lade Live-Analyse …"])]));
+      loadLive(rng).then(function () { if (wrap.isConnected) redraw(); });
+      return wrap;
+    }
+    // laufende Analyse: alle 8 Sekunden nachsehen
+    if (d.running && !LV.poll) LV.poll = setTimeout(function () { LV.poll = null; if (!wrap.isConnected) return; loadLive(rng, false).then(function () { if (wrap.isConnected) redraw(); }); }, 8000);
+    var a = d.analysis, evs = d.events || [], fx = eurTo(), pts = d.prices || [];
+    // Nummern wie im Diagramm: älteste = 1
+    var byTime = evs.slice().sort(function (x, y) { return x.time < y.time ? -1 : 1; }); byTime.forEach(function (e, i) { e.n = i + 1; });
+
+    // Lage
+    var lage = h("section", { class: "card lv-lage t-" + (a ? lageTone(a.lage) : "neutral") });
+    lage.appendChild(h("div", { class: "row", style: "justify-content:space-between;margin:0" }, [
+      h("span", { class: "mut sm" }, [a ? "Warum bewegt sich der Kurs gerade? · aktualisiert " + timeAgo(a.time) : "Warum bewegt sich der Kurs gerade?"]),
+      d.ai ? h("button", { class: "btn ghost", type: "button", disabled: d.running, onclick: function () { loadLive(rng, true).then(function () { redraw(); }); } }, [d.running ? "Analyse läuft …" : "Neu analysieren"]) : null]));
+    if (a) {
+      lage.appendChild(h("div", { class: "lv-chip " + lageTone(a.lage) }, [a.lage]));
+      lage.appendChild(h("h2", { style: "margin:6px 0 6px" }, [a.title || "Lage"]));
+      if (a.summary) lage.appendChild(h("p", { class: "lv-sum" }, [a.summary]));
+    } else lage.appendChild(h("p", {}, [d.running ? "Die KI liest gerade die Meldungen der letzten Tage und bündelt sie zu Ereignissen. Das dauert etwa eine Minute." :
+      d.ai ? "Noch keine Analyse vorhanden." : "Für die Analyse brauchst du einen KI-Anbieter mit Schlüssel in den Add-on-Einstellungen (Gemini und Groq haben ein kostenloses Kontingent). Kurs und Schlagzeilen siehst du trotzdem."]));
+    if (d.error && !d.running) lage.appendChild(h("p", { class: "note" }, ["Letzte Analyse hat nicht geklappt: " + d.error]));
+    wrap.appendChild(lage);
+
+    // Diagramm mit Ereignissen
+    var cardC = h("section", { class: "card" });
+    cardC.appendChild(h("div", { class: "row", style: "justify-content:space-between;margin:0 0 6px" }, [h("h2", { style: "margin:0" }, ["Kurs mit den Ereignissen"]),
+      BN.ui.tabs(["24h", "7d", "30d"].map(function (k) { return { id: k, label: RANGE_LBL[k] }; }), function (k) { LV.range = k; BN.store.set("live:range", k); redraw(); }, rng)]));
+    if (pts.length > 2) {
+      var ys = function (t) { var best = pts[0][1]; for (var i = 0; i < pts.length; i++) { if (pts[i][0] <= t) best = pts[i][1]; else break; } return best * fx; };
+      var marks = byTime.filter(function (e) { return Date.parse(e.time) >= pts[0][0]; }).map(function (e) { return { x: Date.parse(e.time), y: ys(Date.parse(e.time)), e: e }; });
+      var span = pts[pts.length - 1][0] - pts[0][0];
+      var tick = function (v) { var dd = new Date(v); return span <= 2 * 864e5 ? dd.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : dd.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }); };
+      var numbers = { id: "lvnums", afterDatasetsDraw: function (ch) {
+        var meta = ch.getDatasetMeta(1), ctx = ch.ctx; if (!meta || meta.hidden) return;
+        ctx.save(); ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        meta.data.forEach(function (p, i) { var m = marks[i]; if (!m) return; ctx.fillStyle = m.e.kind === "randnotiz" ? getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#888" : "#fff"; ctx.fillText(String(m.e.n), p.x, p.y); });
+        ctx.restore();
+      } };
+      cardC.appendChild(BN.ui.chart({
+        type: "line",
+        data: { datasets: [
+          { label: "Kurs", data: pts.map(function (p) { return { x: p[0], y: p[1] * fx }; }), borderColor: BN.ui.col("btc"), borderWidth: 2, pointRadius: 0, fill: false, tension: 0.15 },
+          { label: "Ereignisse", type: "scatter", data: marks, pointRadius: marks.map(function (m) { return m.e.kind === "randnotiz" ? 9.5 : 11; }), pointHoverRadius: marks.map(function (m) { return m.e.kind === "randnotiz" ? 10 : 13; }),
+            backgroundColor: marks.map(function (m) { return m.e.kind === "randnotiz" ? "transparent" : BN.ui.col(dirTone(m.e.dir)); }), borderColor: marks.map(function (m) { return BN.ui.col(dirTone(m.e.dir)); }), borderWidth: 2 }
+        ] },
+        plugins: [numbers],
+        options: { parsing: false, interaction: { mode: "nearest", intersect: false },
+          onClick: function (ev, els) { var el2 = els && els.find(function (x) { return x.datasetIndex === 1; }); if (!el2) return; var m = marks[el2.index]; var li = document.getElementById("lv-ev-" + m.e.n); if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.add("hl"); setTimeout(function () { li.classList.remove("hl"); }, 1600); } },
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            title: function (it) { var x = it[0]; return x.datasetIndex === 1 ? marks[x.dataIndex].e.n + " · " + whenTxt(marks[x.dataIndex].e.time) : whenTxt(new Date(x.parsed.x).toISOString()); },
+            label: function (c) { return c.datasetIndex === 1 ? marks[c.dataIndex].e.title : "Kurs: " + F().money(c.parsed.y); } } } },
+          scales: { x: { type: "linear", min: pts[0][0], max: pts[pts.length - 1][0], ticks: { callback: tick, maxTicksLimit: 8, maxRotation: 0 } }, y: { ticks: { callback: function (v) { return F().short(v); } } } } }
+      }, 300));
+      cardC.appendChild(h("p", { class: "mut sm" }, ["Auf eine Nummer tippen, um zum Ereignis zu springen. Gefüllt: Ereignis, Ring: Randnotiz. Rot belastend, grün stützend, grau neutral."]));
+    } else cardC.appendChild(h("p", { class: "mut" }, ["Kursverlauf gerade nicht abrufbar."]));
+    wrap.appendChild(cardC);
+
+    // Kennzahlen
+    var f = force(evs.filter(function (e) { return pts.length && Date.parse(e.time) >= pts[0][0]; })), X = TC().newsContext(BN.state.cur);
+    var chg = pts.length > 1 ? pts[pts.length - 1][1] / pts[0][1] - 1 : null;
+    wrap.appendChild(BN.ui.kpis([
+      { label: "Kurs", value: pts.length ? F().money(pts[pts.length - 1][1] * fx) : "–", sub: "Binance, " + (pts.length ? timeAgo(new Date(pts[pts.length - 1][0]).toISOString()) : "") },
+      { label: "Veränderung " + RANGE_LBL[rng], value: signPct(chg), sub: pts.length ? "von " + F().money(pts[0][1] * fx) : "", tone: chg > 0 ? "good" : chg < 0 ? "bad" : null },
+      { label: "Stimmung", value: X.fng == null ? "–" : X.fng + " · " + X.fngLabel, sub: "Fear & Greed" },
+      { label: "Kräfteverhältnis", value: f ? F().num(Math.round(Math.max(f.bad, f.good) * 100)) + " % " + (f.bad >= f.good ? "belastend" : "stützend") : "–", sub: f ? "gewichtet nach Einfluss der Ereignisse" : "noch keine Ereignisse", tone: f ? (f.bad > f.good ? "bad" : f.good > f.bad ? "good" : null) : null }
+    ]));
+
+    // Frag den Chart
+    if (d.ai) {
+      var q = h("input", { type: "text", placeholder: "z. B. Warum ist der Kurs am Dienstag gefallen?", "aria-label": "Frage an den Chart", style: "flex:1 1 280px", value: LV.ask && LV.ask.q || "" });
+      var out = h("p", { class: "nw-out", "aria-live": "polite" }, [LV.ask && LV.ask.a || ""]);
+      var go = h("button", { class: "btn pri", type: "button" }, ["Fragen"]);
+      var ask = function (txt) {
+        if (!txt.trim()) return; go.disabled = true; out.className = "nw-out wait"; out.textContent = aiName() + " denkt nach …";
+        fetch("api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: txt, range: rng }) }).then(function (r) { return r.json(); })
+          .then(function (j) { out.className = "nw-out"; out.textContent = j.error ? "Das hat nicht geklappt: " + j.error : (j.text || "Keine Antwort."); LV.ask = { q: txt, a: out.textContent }; },
+            function () { out.className = "nw-out"; out.textContent = "Das Add-on ist gerade nicht erreichbar."; })
+          .then(function () { go.disabled = false; });
+      };
+      go.onclick = function () { ask(q.value); };
+      q.onkeydown = function (e) { if (e.key === "Enter") ask(q.value); };
+      wrap.appendChild(h("section", { class: "card nw-ai" }, [h("h2", {}, ["Frag den Chart"]),
+        h("div", { class: "row", style: "margin:0" }, [q, go]),
+        h("div", { class: "chips", style: "margin-top:8px" }, ["Warum hat sich der Kurs so bewegt?", "Was war das wichtigste Ereignis?", "Was belastet gerade am meisten?"].map(function (s) {
+          return h("button", { class: "chip", type: "button", onclick: function () { q.value = s; ask(s); } }, [s]); })),
+        out, h("p", { class: "mut sm" }, ["Antwort von " + aiName() + " nur aus Kurs und Ereignissen des gewählten Zeitraums. Keine Prognose, keine Anlageberatung."])]));
+    }
+
+    // Zeitleiste
+    var tl = h("section", { class: "card" }, [h("h2", {}, ["Was den Kurs bewegt hat"])]);
+    tl.appendChild(h("div", { class: "row", style: "margin:0 0 8px" }, [
+      BN.ui.tabs([{ id: "all", label: "Alle" }, { id: "important", label: "Nur wichtige" }], function (v) { LV.filter = v; BN.store.set("live:filter", v); redraw(); }, LV.filter),
+      BN.ui.tabs([{ id: "time", label: "Nach Uhrzeit" }, { id: "impact", label: "Nach Einfluss" }], function (v) { LV.sort = v; BN.store.set("live:sort", v); redraw(); }, LV.sort)]));
+    if (a) {
+      var nE = evs.filter(function (e) { return e.kind !== "randnotiz"; }).length;
+      tl.appendChild(h("p", { class: "mut sm" }, ["Die KI hat bei der letzten Analyse " + a.read + " Meldungen aus " + a.sources + " Quellen gelesen. Im Zeitraum stehen " + nE + " Ereignisse und " + (evs.length - nE) + " Randnotizen; Unwichtiges und Doppeltes lässt sie weg."]));
+    }
+    var list = evs.filter(function (e) { return LV.filter !== "important" || (e.kind !== "randnotiz" && e.impact !== "niedrig"); }).slice();
+    if (LV.sort === "impact") list.sort(function (x, y) { return (IMPACT[y.impact] || 0) - (IMPACT[x.impact] || 0) || (x.time < y.time ? 1 : -1); });
+    var ul = h("ol", { class: "lv-tl" });
+    if (pts.length && LV.sort === "time") ul.appendChild(h("li", { class: "now" }, [h("div", { class: "lv-time" }, ["Jetzt"]), h("div", {}, [h("b", {}, [F().money(pts[pts.length - 1][1] * fx) + ", " + signPct(chg) + " in " + RANGE_LBL[rng]]), a && a.summary ? h("p", {}, [a.summary]) : null])]));
+    list.forEach(function (e) {
+      var r = e.reaction, rx = r ? (Math.abs(r.pct) < 0.003 ? "Ohne messbare Kursreaktion" : signPct(r.pct) + " in " + r.hours + " Std.") : "";
+      ul.appendChild(h("li", { id: "lv-ev-" + e.n, class: (e.kind === "randnotiz" ? "small " : "") + dirTone(e.dir) }, [
+        h("div", { class: "lv-time" }, [whenTxt(e.time)]),
+        h("div", {}, [
+          h("div", { class: "lv-head" }, [h("span", { class: "lv-n " + dirTone(e.dir) + (e.kind === "randnotiz" ? " ring" : "") }, [String(e.n)]), e.kind === "randnotiz" ? h("span", { class: "lv-tag" }, ["Randnotiz"]) : h("span", { class: "lv-tag" }, [e.topic || "Ereignis"]), h("b", {}, [e.title])]),
+          e.text ? h("p", {}, [e.text]) : null,
+          h("div", { class: "lv-meta" }, [h("span", { class: "lv-dir " + dirTone(e.dir) }, [e.dir]), "Einfluss " + e.impact, rx ? rx : null].filter(Boolean).map(function (x) { return typeof x === "string" ? h("span", {}, [x]) : x; })
+            .concat((e.sources || []).map(function (s) { return h("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", title: s.title }, [s.source + " ↗"]); })))
+        ])]));
+    });
+    if (!list.length) ul.appendChild(h("li", {}, [h("div", {}, [h("p", { class: "mut" }, [d.running ? "Ereignisse erscheinen, sobald die Analyse fertig ist." : "Keine Ereignisse in diesem Zeitraum. Das Archiv wächst ab der Installation: Ältere Zeiträume füllen sich mit der Zeit."])])]));
+    tl.appendChild(ul);
+    wrap.appendChild(tl);
+
+    // Archiv
+    var arcBox = h("details", { class: "card" }, [h("summary", { style: "cursor:pointer" }, [h("b", {}, ["Archiv"]), h("span", { class: "mut" }, [" " + (d.archive || 0) + " Ereignisse, seit der Installation gesammelt"])])]);
+    arcBox.addEventListener("toggle", function () {
+      if (!arcBox.open || arcBox.dataset.done) return; arcBox.dataset.done = "1";
+      var body = h("div", {}, [h("p", { class: "mut" }, ["Lade …"])]); arcBox.appendChild(body);
+      fetch("api/live/archive").then(function (r) { return r.json(); }).then(function (j) {
+        var all = (j.events || []).slice().reverse(), groups = {};
+        all.forEach(function (e) { var k = e.time.slice(0, 7); (groups[k] = groups[k] || []).push(e); });
+        body.innerHTML = "";
+        if (!all.length) { body.appendChild(h("p", { class: "mut" }, ["Noch leer."])); return; }
+        Object.keys(groups).sort().reverse().forEach(function (k) {
+          body.appendChild(h("h3", {}, [new Date(k + "-01T00:00:00Z").toLocaleDateString("de-DE", { month: "long", year: "numeric" })]));
+          body.appendChild(h("ul", { class: "nw-hl" }, groups[k].map(function (e) {
+            return h("li", {}, [h("span", { class: "lv-dir " + dirTone(e.dir) }, [e.dir]), " ", h("b", {}, [e.title]), h("small", {}, [whenTxt(e.time) + " · Einfluss " + e.impact + (e.sources && e.sources.length ? " · " + e.sources.map(function (s) { return s.source; }).join(", ") : "")])]);
+          })));
+        });
+      }, function () { body.innerHTML = ""; body.appendChild(h("p", { class: "mut" }, ["Archiv gerade nicht erreichbar."])); });
+    });
+    wrap.appendChild(arcBox);
+    return wrap;
+  }
+
   function render(el) {
     injectCss();
     BN.onChange(function () { if (el.isConnected) draw(); });
@@ -91,9 +272,10 @@
           "<p>Kursbewegung aus der Wochenreihe der App (letzter Punkt = Kurs heute). Jeder Zeitraum vergleicht mit dem Datenpunkt, der dem Zieltag am nächsten liegt; das tatsächliche Vergleichsdatum steht darunter.</p>" +
           "<p>Allzeithoch aus Wochen- und Halbmonatswerten – das Tageshoch kann etwas höher gewesen sein. Power-Law-Korridor: unteres Band 0,35×, oberes Band 4× Fair Value. Fear &amp; Greed: Wochenwert (alternative.me).</p>" +
           "<p>Die KI-Einordnung entsteht ausschließlich aus diesen Zahlen" + (addonOn() ? " und den Überschriften der Schlagzeilen" : "") + ". Sie enthält keine Prognose und keine Empfehlung.</p>" +
-          (addonOn() ? "<p>Schlagzeilen: offene RSS-Feeds von Bitcoin Magazine, Cointelegraph, BTC-ECHO und Decrypt (bei den allgemeinen Seiten nur Meldungen mit Bitcoin-Bezug). Das Add-on holt sie höchstens alle 15 Minuten neu.</p>" : "") }) ])
+          (addonOn() ? "<p>Schlagzeilen: offene RSS-Feeds von Bitcoin Magazine, Cointelegraph, BTC-ECHO, Decrypt, CoinDesk, The Block, Blockworks, CryptoSlate und Bitcoinist (bei den allgemeinen Seiten nur Meldungen mit Bitcoin-Bezug). Das Add-on holt sie höchstens alle 15 Minuten neu.</p><p>Live-Analyse: Höchstens einmal pro Stunde liest die KI die Meldungen der letzten sieben Tage und bündelt sie zu Ereignissen mit Richtung (belastend, stützend, neutral) und Einfluss. Die Kursreaktion ist die Veränderung in den 12 Stunden nach dem Ereignis (Binance, Euro). Das Kräfteverhältnis gewichtet hohen Einfluss dreifach, mittleren doppelt. Ereignisse landen dauerhaft im Archiv.</p>" : "") }) ])
       ]));
       el.appendChild(h("p", { class: "mut sm" }, [(X.live ? "Live-Kurs, " : "Snapshot vom ") + deDate(X.date) + " · Kurs " + F().money(X.spot)]));
+      if (liveOn()) { el.appendChild(liveSection(draw)); el.appendChild(h("h2", { style: "margin-top:28px" }, ["Einordnung in Zahlen und Schlagzeilen"])); }
 
       // Kursbewegung
       var mv = X.moves, list = TC().SPANS.map(function (s) { return mv[s.id]; }).filter(Boolean);

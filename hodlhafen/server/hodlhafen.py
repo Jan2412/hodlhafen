@@ -17,6 +17,7 @@ import threading
 import time
 import traceback
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -25,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.7.4"
+VERSION = "1.8.0"
 
 
 def env(name, default=""):
@@ -427,6 +428,11 @@ FEEDS = [
     ("Cointelegraph", "https://cointelegraph.com/rss/tag/bitcoin", False),
     ("BTC-ECHO", "https://www.btc-echo.de/feed/", True),
     ("Decrypt", "https://decrypt.co/feed", True),
+    ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/", True),
+    ("The Block", "https://www.theblock.co/rss.xml", True),
+    ("Blockworks", "https://blockworks.co/feed", True),
+    ("CryptoSlate", "https://cryptoslate.com/feed/", True),
+    ("Bitcoinist", "https://bitcoinist.com/feed/", True),
 ]
 BTC_RE = re.compile(r"\b(bitcoin|btc|sats?|satoshi|lightning|halving)\b", re.I)
 TAG_RE = re.compile(r"<[^>]+>")
@@ -480,14 +486,16 @@ def parse_feed(raw, source, only_btc):
                     f.setdefault("link", c.text.strip())
             elif n in ("pubdate", "published", "updated", "date"):
                 f.setdefault("date", c.text)
+            elif n in ("description", "summary"):
+                f.setdefault("desc", clean("".join(c.itertext())))
         title, link = f.get("title"), f.get("link", "")
         if not title or not link.startswith(("https://", "http://")):
             continue
-        if only_btc and not BTC_RE.search(title):
+        if only_btc and not BTC_RE.search(title + " " + f.get("desc", "")[:400]):
             continue
         d = parse_date(f.get("date"))
         out.append({"title": title[:300], "link": link[:600], "source": source,
-                    "date": d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else None})
+                    "date": d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else None, "desc": f.get("desc", "")[:400]})
     return out
 
 
@@ -523,14 +531,15 @@ def headlines(force=False):
                 continue
             seen.add(k)
             uniq.append(x)
-        HEAD.update({"t": time.time(), "items": uniq[:40], "errors": sorted(errors),
+        HEAD.update({"t": time.time(), "items": uniq[:60], "errors": sorted(errors),
                      "fetched": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        archive_headlines(uniq)
         return HEAD
 
 
 # ---------------------------------------------------------------- KI-Einordnung
-def openai_compat(url, key, model, prompt, timeout=90):
-    body = {"model": model, "max_tokens": 2000, "reasoning_effort": "low",
+def openai_compat(url, key, model, prompt, timeout=90, max_tokens=2000):
+    body = {"model": model, "max_tokens": max_tokens, "reasoning_effort": "low",
             "messages": [{"role": "user", "content": prompt}]}
     hdr = {"Authorization": "Bearer " + key}
     try:
@@ -548,31 +557,31 @@ def openai_compat(url, key, model, prompt, timeout=90):
     return {"text": text.strip(), "truncated": ch.get("finish_reason") == "length"}
 
 
-def news(prompt):
+def news(prompt, max_tokens=2000, limit=30000):
     o = options()
     if not ai_ready(o):
         return {"error": "Kein KI-Anbieter mit Schlüssel in den Add-on-Einstellungen hinterlegt."}
-    if not prompt or len(prompt) > 30000:
+    if not prompt or len(prompt) > limit:
         return {"error": "Ungültige Anfrage."}
     prov = o["ai_provider"]
     name = PROVIDERS[prov]["name"]
     try:
         if prov == "anthropic":
             r = post_json("https://api.anthropic.com/v1/messages",
-                          {"model": o["ai_model"], "max_tokens": 900, "messages": [{"role": "user", "content": prompt}]},
+                          {"model": o["ai_model"], "max_tokens": max(900, max_tokens), "messages": [{"role": "user", "content": prompt}]},
                           {"x-api-key": o["ai_api_key"], "anthropic-version": "2023-06-01"}, timeout=90)
             text = "".join(c.get("text", "") for c in r.get("content", []) if c.get("type") == "text")
             return {"text": text.strip(), "truncated": r.get("stop_reason") == "max_tokens"}
         fb = PROVIDERS[prov].get("fallback")
         fb = fb if fb and fb != o["ai_model"] else None
         try:
-            return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt, timeout=40 if fb else 90)
+            return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt, timeout=40 if fb else 90, max_tokens=max_tokens)
         except (urllib.error.HTTPError, TimeoutError, OSError) as e:
             code = getattr(e, "code", None)
             if not fb or (code is not None and code not in (500, 503)) or (code is None and isinstance(e, urllib.error.URLError) and not isinstance(getattr(e, "reason", None), TimeoutError)):
                 raise
             log(name, "überlastet oder zu langsam (%s), weiter mit %s" % (code or "Zeitüberschreitung", fb))  # Spitzenlast beim Standardmodell: kleineres Modell versuchen
-            r = openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], fb, prompt)
+            r = openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], fb, prompt, max_tokens=max_tokens)
             r["model"] = fb
             return r
     except urllib.error.HTTPError as e:
@@ -586,6 +595,234 @@ def news(prompt):
 
 
 # ---------------------------------------------------------------- Webserver
+# ---------------------------------------------------------------- Live-Analyse
+# Schlagzeilen werden archiviert (45 Tage), die KI bündelt sie zu Ereignissen mit Richtung und Einfluss.
+# Ereignisse bleiben dauerhaft im Archiv (live_events.json), damit Hodlhafen ab Installation eine eigene Chronik aufbaut.
+LIVE_LOCK = threading.Lock()
+LIVE_STATE = {"running": False, "error": None}
+LIVE_TTL = 60 * 60
+PRICE_CACHE = {}
+RANGES = {"24h": (900, 96, "15m"), "7d": (3600, 168, "1h"), "30d": (4 * 3600, 180, "4h")}
+LIVE_LEVELS = ("Deutlich schwächer", "Leicht schwächer", "Seitwärts", "Leicht fester", "Deutlich fester")
+
+
+def now_iso():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def archive_headlines(items):
+    try:
+        arc = load_json("live_headlines.json", [])
+        seen = {re.sub(r"\W+", "", x["title"].lower()) for x in arc}
+        for x in items:
+            k = re.sub(r"\W+", "", x["title"].lower())
+            if k not in seen and x.get("date"):
+                seen.add(k)
+                arc.append({k2: x.get(k2) for k2 in ("title", "link", "source", "date", "desc")})
+        cut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        arc = sorted([x for x in arc if (x.get("date") or "") >= cut], key=lambda x: x["date"])
+        save_json("live_headlines.json", arc[-3000:])
+    except Exception as e:
+        log("Schlagzeilen-Archiv:", e)
+
+
+def prices(rng):
+    """Kursverlauf in EUR: [[ms, kurs], ...] (Binance, sonst CoinGecko)."""
+    step, n, iv = RANGES.get(rng, RANGES["7d"])
+    c = PRICE_CACHE.get(rng)
+    if c and time.time() - c[0] < 300:
+        return c[1]
+    pts = []
+    try:
+        k = get_json("https://api.binance.com/api/v3/klines?symbol=BTCEUR&interval=%s&limit=%d" % (iv, n), timeout=15)
+        pts = [[int(r[0]) + step * 1000, float(r[4])] for r in k]
+    except Exception as e:
+        log("Kursverlauf Binance:", e)
+        try:
+            days = {"24h": 1, "7d": 7, "30d": 30}.get(rng, 7)
+            j = get_json("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=eur&days=%d" % days, timeout=15)
+            pts = [[int(t), float(v)] for t, v in j.get("prices", [])]
+        except Exception as e2:
+            log("Kursverlauf CoinGecko:", e2)
+    if pts:
+        PRICE_CACHE[rng] = (time.time(), pts)
+    return pts
+
+
+def ms_of(iso):
+    try:
+        return int(dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() * 1000)
+    except Exception:
+        return None
+
+
+def price_at(pts, ms):
+    """Kurs zum Zeitpunkt ms (letzter Punkt davor oder erster danach)."""
+    if not pts or ms is None:
+        return None
+    best = None
+    for t, v in pts:
+        if t <= ms:
+            best = v
+        else:
+            return best if best is not None else v
+    return best
+
+
+def reaction(pts, iso, hours=12):
+    t = ms_of(iso)
+    if t is None or not pts or t < pts[0][0] - 3600 * 1000:
+        return None
+    a, end = price_at(pts, t), t + hours * 3600 * 1000
+    if not a:
+        return None
+    last = pts[-1][0]
+    b = price_at(pts, min(end, last))
+    h = round((min(end, last) - t) / 3600000)
+    if b is None or h < 1:
+        return None
+    return {"pct": b / a - 1, "hours": h}
+
+
+def extract_json(text):
+    text = (text or "").strip()
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except Exception:
+        return None
+
+
+def live_prompt(heads, pts):
+    lines = []
+    for i, x in enumerate(heads, 1):
+        lines.append("%d | %s | %s | %s%s" % (i, x["date"][:16].replace("T", " "), x["source"], x["title"],
+                                             (" – " + x["desc"][:220]) if x.get("desc") else ""))
+    daily = {}
+    for t, v in pts:
+        daily[dt.datetime.fromtimestamp(t / 1000, dt.timezone.utc).strftime("%Y-%m-%d %H:00")] = v
+    keys = sorted(daily)[::6]
+    curve = ", ".join("%s: %.0f €" % (k[5:], daily[k]) for k in keys)
+    return ("Du bist ein nüchterner Marktanalyst für Bitcoin. Unten stehen Meldungen der letzten Tage aus Nachrichtenseiten "
+            "(Nr | Zeit UTC | Quelle | Überschrift – Anriss) und der Bitcoin-Kurs in Euro (alle 6 Stunden, UTC).\n\n"
+            "Aufgabe: Fasse die Meldungen zu Ereignissen zusammen, die den Bitcoin-Kurs bewegt haben oder bewegen können. "
+            "Mehrere Meldungen zum selben Thema werden ein Ereignis. Unwichtiges und Werbung lässt du weg. Kleinere, aber relevante Themen "
+            "sind Randnotizen. Schreib auf Deutsch, sachlich, ohne Prognose und ohne Empfehlung, und nur mit dem, was in den Meldungen steht.\n\n"
+            "Antworte ausschließlich mit JSON in genau dieser Form:\n"
+            '{"lage": "eins von: ' + " | ".join(LIVE_LEVELS) + '", "titel": "Überschrift der Woche, höchstens 70 Zeichen", '
+            '"zusammenfassung": "2 bis 3 Sätze, was den Kurs zuletzt bewegt hat", '
+            '"ereignisse": [{"zeit": "YYYY-MM-DDTHH:MMZ (Zeit der ersten Meldung dazu)", "titel": "höchstens 80 Zeichen", '
+            '"text": "2 bis 4 Sätze", "richtung": "belastend | stützend | neutral", "einfluss": "hoch | mittel | niedrig", '
+            '"art": "ereignis | randnotiz", "thema": "Geldpolitik | ETF | Regulierung | Markt | Unternehmen | Technik | Makro | Sonstiges", '
+            '"quellen": [Nummern der Meldungen]}]}\n'
+            "Höchstens 18 Ereignisse, neueste zuerst.\n\nKurs: " + curve + "\n\nMeldungen:\n" + "\n".join(lines))
+
+
+def run_live_analysis():
+    try:
+        headlines(force=True)
+        arc = load_json("live_headlines.json", [])
+        cut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        heads = [x for x in arc if x["date"] >= cut][-140:][::-1]
+        if not heads:
+            raise RuntimeError("Keine aktuellen Meldungen abrufbar.")
+        pts = prices("7d")
+        r = news(live_prompt(heads, pts), max_tokens=7000, limit=60000)
+        if r.get("error"):
+            raise RuntimeError(r["error"])
+        j = extract_json(r.get("text"))
+        if not j or not isinstance(j.get("ereignisse"), list):
+            raise RuntimeError("Die KI hat kein lesbares Ergebnis geliefert.")
+        events = []
+        for e in j["ereignisse"][:25]:
+            if not isinstance(e, dict) or not e.get("titel"):
+                continue
+            srcs = []
+            for n in e.get("quellen") or []:
+                try:
+                    x = heads[int(n) - 1]
+                    srcs.append({"source": x["source"], "link": x["link"], "title": x["title"]})
+                except Exception:
+                    pass
+            t = str(e.get("zeit") or "")
+            if not re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", t):
+                t = min((s_["date"] for s_ in heads if s_["link"] in [z["link"] for z in srcs]), default=now_iso())
+            t = t[:16] + ":00Z"
+            pick = lambda v, opts, d: v if v in opts else d
+            events.append({"time": t, "title": str(e["titel"])[:120], "text": str(e.get("text") or "")[:900],
+                           "dir": pick(e.get("richtung"), ("belastend", "stützend", "neutral"), "neutral"),
+                           "impact": pick(e.get("einfluss"), ("hoch", "mittel", "niedrig"), "niedrig"),
+                           "kind": pick(e.get("art"), ("ereignis", "randnotiz"), "ereignis"),
+                           "topic": str(e.get("thema") or "Sonstiges")[:30], "sources": srcs[:6]})
+        events.sort(key=lambda e: e["time"], reverse=True)
+        res = {"time": now_iso(), "lage": j.get("lage") if j.get("lage") in LIVE_LEVELS else "Seitwärts",
+               "title": str(j.get("titel") or "")[:120], "summary": str(j.get("zusammenfassung") or "")[:900],
+               "events": events, "read": len(heads), "sources": len({x["source"] for x in heads}), "model": r.get("model")}
+        save_json("live.json", res)
+        # Archiv: neue Ereignisse anhängen (gleicher Titel am selben Tag = schon da)
+        arc_e = load_json("live_events.json", [])
+        keys = {(x["time"][:10], re.sub(r"\W+", "", x["title"].lower())) for x in arc_e}
+        for e in events:
+            k = (e["time"][:10], re.sub(r"\W+", "", e["title"].lower()))
+            if k not in keys:
+                keys.add(k)
+                arc_e.append(e)
+        arc_e.sort(key=lambda e: e["time"])
+        save_json("live_events.json", arc_e[-5000:])
+        LIVE_STATE["error"] = None
+    except Exception as e:
+        LIVE_STATE["error"] = str(e)
+        log("Live-Analyse:", e)
+    finally:
+        LIVE_STATE["running"] = False
+
+
+def live_payload(rng, force=False):
+    rng = rng if rng in RANGES else "7d"
+    cur = load_json("live.json", None)
+    stale = not cur or time.time() - (ms_of(cur.get("time", "")) or 0) / 1000 > LIVE_TTL
+    with LIVE_LOCK:
+        if ai_ready() and (stale or force) and not LIVE_STATE["running"]:
+            LIVE_STATE["running"] = True
+            threading.Thread(target=run_live_analysis, daemon=True).start()
+    pts = prices(rng)
+    since = pts[0][0] if pts else 0
+    evs = [dict(e) for e in load_json("live_events.json", []) if (ms_of(e["time"]) or 0) >= since]
+    if cur:  # die aktuelle Analyse hat Vorrang vor älteren Fassungen desselben Ereignisses
+        known = {(e["time"][:10], re.sub(r"\W+", "", e["title"].lower())) for e in evs}
+        evs += [dict(e) for e in cur.get("events", []) if (ms_of(e["time"]) or 0) >= since
+                and (e["time"][:10], re.sub(r"\W+", "", e["title"].lower())) not in known]
+    p7 = prices("7d") if rng != "30d" else pts
+    for e in evs:
+        e["reaction"] = reaction(p7 if (ms_of(e["time"]) or 0) >= (p7[0][0] if p7 else 0) else pts, e["time"])
+    evs.sort(key=lambda e: e["time"], reverse=True)
+    return {"range": rng, "prices": pts, "analysis": cur, "events": evs, "running": LIVE_STATE["running"],
+            "error": LIVE_STATE["error"], "ai": ai_ready(), "archive": len(load_json("live_events.json", []))}
+
+
+def ask_chart(q, rng):
+    q = q.strip()[:500]
+    if not q:
+        return {"error": "Bitte eine Frage eingeben."}
+    d = live_payload(rng)
+    pts = d["prices"]
+    if pts:
+        hi, lo = max(pts, key=lambda x: x[1]), min(pts, key=lambda x: x[1])
+        fmt = lambda t: dt.datetime.fromtimestamp(t / 1000, dt.timezone.utc).strftime("%d.%m. %H:%M UTC")
+        curve = ("Kurs in Euro im Zeitraum %s: Start %.0f, jetzt %.0f (%+.1f %%), Hoch %.0f am %s, Tief %.0f am %s." %
+                 (rng, pts[0][1], pts[-1][1], (pts[-1][1] / pts[0][1] - 1) * 100, hi[1], fmt(hi[0]), lo[1], fmt(lo[0])))
+    else:
+        curve = "Kursverlauf gerade nicht verfügbar."
+    ev = "\n".join("- %s | %s | %s, Einfluss %s | %s" % (e["time"][:16].replace("T", " "), e["title"], e["dir"], e["impact"], e["text"][:300])
+                   for e in d["events"][:30])
+    a = d["analysis"] or {}
+    prompt = ("Beantworte die Frage zum Bitcoin-Kursverlauf kurz (höchstens 6 Sätze), sachlich und auf Deutsch. Nutze nur die Angaben unten. "
+              "Wenn sie für eine Antwort nicht reichen, sag das. Keine Prognose, keine Anlageberatung.\n\n" + curve +
+              "\nLage: %s – %s\n%s\n\nEreignisse (neueste zuerst):\n%s\n\nFrage: %s" % (a.get("lage", "–"), a.get("title", ""), a.get("summary", ""), ev or "keine", q))
+    return news(prompt, max_tokens=1200, limit=40000)
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = "Hodlhafen/" + VERSION
 
@@ -633,7 +870,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if p == "/api/info" and method == "GET":
                 o = options()
                 ready = ai_ready(o)
-                return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True,
+                return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True, "live": True,
                                        "news": ready, "backups": True, "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
                                        "ai_model": o["ai_model"] if ready else None, "updated": MARKET.get("updated", {})})
             if p == "/api/market" and method == "GET":
@@ -658,6 +895,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if p == "/api/news" and method == "POST":
                 b = self.body() or {}
                 return self.send_json(news(str(b.get("prompt", ""))))
+            if p == "/api/live" and method == "GET":
+                q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                return self.send_json(live_payload((q.get("range") or ["7d"])[0], "force=1" in self.path))
+            if p == "/api/ask" and method == "POST":
+                b = self.body() or {}
+                return self.send_json(ask_chart(str(b.get("q", "")), str(b.get("range", "7d"))))
+            if p == "/api/live/archive" and method == "GET":
+                return self.send_json({"events": load_json("live_events.json", [])[-1500:]})
             if p == "/api/headlines" and method == "GET":
                 return self.send_json(headlines("force=1" in self.path))
             if p == "/api/indicators" and method == "GET":

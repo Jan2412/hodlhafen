@@ -28,7 +28,7 @@ Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), e
 - Altersvorsorge-Vergleich (ETF, Gold, Immobilie, bAV, Rürup, Altersvorsorgedepot, Säule 3a, 401(k) u. a.)
 - Bitcoin im Vergleich zum Weltvermögen
 - Kursrechner, Break-even, Sats-Rechner
-- Live-News mit Bitcoin-Schlagzeilen aus offenen Feeds (ohne Schlüssel) und optionaler KI-Einordnung über Gemini, Groq (beide mit Gratis-Kontingent) oder Claude
+- Live-News mit Bitcoin-Schlagzeilen aus offenen Feeds (ohne Schlüssel) und optionaler KI über Gemini, Groq (beide mit Gratis-Kontingent) oder Claude: Live-Analyse mit Lage, Kurschart mit Ereignissen, Kräfteverhältnis, Zeitleiste, „Frag den Chart“ und eigenem Archiv
 
 ## Installation
 
