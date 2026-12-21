@@ -7,15 +7,30 @@
   var V = function () { return BN.vermoegen; };
   var COL = { btc: "btc", konto: "blue", etf: "teal", immobilie: "violet", sonstiges: "grey" };
   var CSS = [
-    ".vm-items{display:grid;gap:12px}",
-    ".vm-item{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}",
-    ".vm-item .vm-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}",
-    ".vm-item .vm-top b{font-size:18px}",
-    ".vm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;margin-top:10px}",
+    ".vm-list{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}",
+    ".vm-gh{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px 6px;background:var(--bg2);font-weight:600;font-size:14px;border-top:1px solid var(--line)}",
+    ".vm-gh:first-child{border-top:0}.vm-gh span:last-child{font-variant-numeric:tabular-nums}",
+    ".vm-row{border-top:1px solid var(--line)}",
+    ".vm-row>summary{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;list-style:none}",
+    ".vm-row>summary::-webkit-details-marker{display:none}",
+    ".vm-row>summary:hover{background:var(--bg2)}",
+    ".vm-row>summary::after{content:'›';color:var(--mut);font-size:20px;line-height:1;transition:transform .15s}",
+    ".vm-row[open]>summary::after{transform:rotate(90deg)}",
+    ".vm-dot{width:10px;height:10px;border-radius:50%;flex:none}",
+    ".vm-nm{flex:1;min-width:0}.vm-nm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".vm-nm small{color:var(--mut);font-size:13px}",
+    ".vm-v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.vm-v.neg{color:var(--bad)}",
+    ".vm-sub>summary{padding-left:36px}.vm-eq{display:flex;justify-content:space-between;padding:6px 14px 10px 36px;font-size:14px;color:var(--mut)}",
+    ".vm-body{padding:4px 14px 14px;background:var(--bg2)}",
+    ".vm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;margin-top:8px}",
     ".vm-grid label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}",
-    ".vm-grid input[type=month]{width:100%}",
-    ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}",
-    ".vm-note{font-size:13px;color:var(--mut);margin-top:8px}"
+    ".vm-grid input[type=month],.vm-grid input:not([type]),.vm-grid select{width:100%;box-sizing:border-box;min-width:0}",
+    ".vm-grid .fw{display:flex;align-items:center;gap:6px}.vm-grid .fw input{flex:1;min-width:0}",
+    ".vm-note{font-size:13px;color:var(--mut);margin:10px 0 0}",
+    ".vm-act{display:flex;gap:14px;justify-content:flex-end;margin-top:10px}",
+    ".vm-act .del{color:var(--bad)}",
+    ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}",
+    ".vm-total{display:flex;justify-content:space-between;padding:12px 14px;border-top:2px solid var(--line);font-weight:700}"
   ].join("\n");
   function injectCss() { if (document.getElementById("vm-css")) return; var s = document.createElement("style"); s.id = "vm-css"; s.textContent = CSS; document.head.appendChild(s); }
   function uid() { return "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -69,39 +84,106 @@
       }).catch(function (e) { it.quoteError = "Kurs nicht abrufbar" + (e && e.message && e.message.indexOf("HTTP") < 0 ? ": " + e.message : ""); save(); if (!silent) BN.ui.toast(it.quoteError); });
     }
 
-    function itemCard(it) {
-      var T = V().TYPES[it.type], v = V().value(it, new Date(), toEur), g = [], note = null;
+    function fields(it, v) {
+      var g = [], note = null;
       g.push(h("div", {}, [h("label", { for: "f-" + it.id + "-name" }, ["Bezeichnung"]), BN.ui.input({ id: it.id + "-name", type: "text", label: "Bezeichnung" }, (function () { var o = {}; o[it.id + "-name"] = it.name; return o; })(), function (k, x) { it.name = x; save(); })]));
       if (it.type === "konto" || it.type === "sonstiges") { g.push(fld(it, "value", money("Betrag"))); g.push(monthFld(it, "date", "Stand")); }
       if (it.type === "etf") {
-        g.push(fld(it, "value", money("Summe (ohne Kursabruf)"))); g.push(monthFld(it, "date", "Stand"));
         g.push(fld(it, "isin", { type: "text", label: "ISIN (optional)" }));
-        if (it.isin && it.isin !== it.isin.replace(/\s+/g, "").toUpperCase()) it.isin = it.isin.replace(/\s+/g, "").toUpperCase(); g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
+        g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
+        g.push(fld(it, "value", money(+it.units > 0 && it.lastPrice ? "Summe (nur ohne Kurs)" : "Summe"))); g.push(monthFld(it, "date", "Summe vom"));
         if (+it.units > 0 && it.lastPrice) note = "Wert aus " + (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + (it.symbol ? " (" + it.symbol + ")" : "") + " vom " + it.lastDate.split("-").reverse().join(".") + "." + (isNaN(toEur(it.lastCur)) ? " Diese Währung kann Hodlhafen nicht umrechnen, trag die Summe von Hand ein." : "");
         else if (it.isin && +it.units > 0) note = it.quoteError || (BN.server && BN.server.on ? "Kurs wird geholt …" : "Den Kurs holt nur das Home-Assistant-Add-on. Hier zählt die Summe.");
-        else if (it.isin && !(+it.units > 0)) note = "Trag noch die Stückzahl ein, dann rechnet Hodlhafen mit dem aktuellen Kurs" + (it.lastPrice ? " (zuletzt " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + ")" : "") + ". Bis dahin zählt die Summe.";
+        else if (it.isin) note = (it.quoteError ? it.quoteError + ". " : "") + "Trag noch die Stückzahl ein, dann rechnet Hodlhafen mit dem aktuellen Kurs" + (it.lastPrice ? " (zuletzt " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + ")" : "") + ". Bis dahin zählt die Summe.";
         else note = "Mit ISIN und Stückzahl holt das Add-on den Kurs selbst. Ohne beides zählt die Summe.";
       }
       if (it.type === "immobilie") {
         g.push(fld(it, "buyPrice", money("Kaufpreis"))); g.push(monthFld(it, "buyDate", "Gekauft"));
-        g.push(fld(it, "value", money("Marktwert (optional)"))); g.push(monthFld(it, "date", "Marktwert vom"));
         g.push(fld(it, "growth", { type: "pct", label: "Wertänderung pro Jahr", dec: 1, min: -20, max: 20 }));
-        note = (+it.value > 0 ? "Gerechnet ab deinem Marktwert" + (it.date ? " vom " + mTxt(it.date) : "") + ", fortgeschrieben mit der Wertänderung pro Jahr. Ohne Marktwert rechnet Hodlhafen ab Kaufpreis und Kaufdatum." :
-          "Gerechnet ab Kaufpreis" + (it.buyDate ? " und Kaufdatum " + mTxt(it.buyDate) : " (ohne Kaufdatum ohne Wertänderung)") + ", fortgeschrieben mit der Wertänderung pro Jahr. Kennst du einen aktuellen Marktwert, etwa aus Vergleichsangeboten oder einem Gutachten, trag ihn ein, dann rechnet Hodlhafen ab dort.") + (+it.buyPrice > 0 ? " Seit dem Kauf: " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + " %." : "");
+        g.push(fld(it, "value", money("Marktwert (optional)"))); g.push(monthFld(it, "date", "Marktwert vom"));
+        note = +it.value > 0 ? "Gerechnet ab deinem Marktwert" + (it.date ? " vom " + mTxt(it.date) : "") + " mit der Wertänderung pro Jahr. Ohne Marktwert rechnet Hodlhafen ab Kaufpreis und Kaufdatum." :
+          "Gerechnet ab Kaufpreis" + (it.buyDate ? " und Kaufdatum" : " (ohne Kaufdatum ohne Wertänderung)") + " mit der Wertänderung pro Jahr. Kennst du einen aktuellen Marktwert, etwa aus einem Gutachten, trag ihn ein, dann rechnet Hodlhafen ab dort.";
       }
       if (it.type === "kredit") {
         g.push(fld(it, "balance", money("Restschuld"))); g.push(monthFld(it, "date", "Restschuld vom"));
         g.push(fld(it, "rate", { type: "pct", label: "Sollzins", dec: 2, min: 0, max: 30 })); g.push(fld(it, "payment", money("Monatsrate")));
         var props = D.items.filter(function (x) { return x.type === "immobilie"; });
-        if (props.length) g.push(fld(it, "linkTo", { type: "select", label: "Gehört zu", options: [{ v: "", l: "–" }].concat(props.map(function (p) { return { v: p.id, l: p.name || "Immobilie" }; })) }));
+        if (props.length) g.push(fld(it, "linkTo", { type: "select", label: "Gehört zu", options: [{ v: "", l: "keiner Immobilie" }].concat(props.map(function (p) { return { v: p.id, l: p.name || "Immobilie" }; })) }));
         var L = V().loan(it, new Date());
-        note = L.never ? "Die Rate deckt nicht einmal die Zinsen, die Restschuld sinkt so nicht." : L.payoff ? "Hodlhafen rechnet die Restschuld Monat für Monat mit Zins und Rate fort. Abbezahlt voraussichtlich " + mTxt(L.payoff) + "." : "Abbezahlt.";
+        note = L.never ? "Die Rate deckt nicht einmal die Zinsen, die Restschuld sinkt so nicht." : "Hodlhafen rechnet die Restschuld Monat für Monat mit Zins und Rate fort.";
       }
-      return h("div", { class: "vm-item" }, [
-        h("div", { class: "vm-top" }, [h("span", {}, [h("span", { class: "mut sm" }, [T.label + " · "]), h("b", {}, [(T.debt ? "−" : "") + show(v)])]),
-          h("span", {}, [it.type === "etf" && it.isin && BN.server && BN.server.on ? h("button", { class: "lnk", onclick: function () { fetchQuote(it); } }, ["Kurs holen"]) : null, " ",
-            h("button", { class: "lnk", onclick: function () { D.items = D.items.filter(function (x) { return x !== it; }); save(); } }, ["Entfernen"])])]),
-        h("div", { class: "vm-grid" }, g), note ? h("p", { class: "vm-note" }, [note]) : null]);
+      return { g: g, note: note };
+    }
+    function subline(it, v) {
+      if (it.type === "konto" || it.type === "sonstiges") return it.date ? "Stand " + mTxt(it.date) : "";
+      if (it.type === "etf") return +it.units > 0 && it.lastPrice ? (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? "⚠ " + it.quoteError : "Summe" + (it.date ? ", Stand " + mTxt(it.date) : "");
+      if (it.type === "immobilie") return +it.buyPrice > 0 ? "seit Kauf " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + " %" + (+it.growth ? " · " + F().num(+it.growth, 1) + " % im Jahr" : "") : "Kaufpreis fehlt";
+      if (it.type === "kredit") { var L = V().loan(it, new Date()); return F().num(+it.rate || 0, 2) + " % · " + show(+it.payment || 0) + " im Monat · " + (L.never ? "sinkt nicht" : L.payoff ? "abbezahlt " + mTxt(L.payoff) : "abbezahlt"); }
+      return "";
+    }
+    var confirmDel = null, openNew = null;
+    function row(it, sub) {
+      var T = V().TYPES[it.type], v = V().value(it, new Date(), toEur), f = fields(it, v);
+      var del = confirmDel === it.id;
+      var d = h("details", { class: "vm-row" + (sub ? " vm-sub" : ""), "data-k": "vm:" + it.id }, [
+        h("summary", {}, [h("span", { class: "vm-dot", style: "background:" + BN.ui.col(COL[it.type] || "debt") }),
+          h("span", { class: "vm-nm" }, [h("b", {}, [it.name || T.label]), h("small", {}, [subline(it, v)])]),
+          h("span", { class: "vm-v" + (T.debt ? " neg" : "") }, [(T.debt ? "−" : "") + show(v)])]),
+        h("div", { class: "vm-body" }, [h("div", { class: "vm-grid" }, f.g), f.note ? h("p", { class: "vm-note" }, [f.note]) : null,
+          h("div", { class: "vm-act" }, [
+            it.type === "etf" && it.isin && BN.server && BN.server.on ? h("button", { class: "lnk", onclick: function () { fetchQuote(it); } }, ["Kurs jetzt holen"]) : null,
+            del ? h("button", { class: "lnk", onclick: function () { confirmDel = null; draw(); } }, ["Abbrechen"]) : null,
+            h("button", { class: "lnk del", onclick: function () {
+              if (!del) { confirmDel = it.id; draw(); return; }
+              confirmDel = null; D.items = D.items.filter(function (x) { return x !== it; });
+              D.items.forEach(function (x) { if (x.linkTo === it.id) x.linkTo = ""; }); save();
+            } }, [del ? "Wirklich entfernen" : "Entfernen"])])])]);
+      if (openNew === it.id) { d.setAttribute("open", ""); setTimeout(function () { var n = document.getElementById("f-" + it.id + "-name"); if (n) { n.focus(); n.select(); } }, 0); }
+      return d;
+    }
+    function postenCard(s, b) {
+      var list = h("div", { class: "vm-list" }), items = D.items;
+      var add = function (title, total, neg) { list.appendChild(h("div", { class: "vm-gh" }, [h("span", {}, [title]), h("span", {}, [total == null ? "" : (neg ? "−" : "") + show(total)])])); };
+      // Bitcoin
+      add("Bitcoin", s.btc);
+      var bt = [];
+      if (b.src === "manual") bt.push(h("div", {}, [h("label", { for: "f-vm-btc" }, ["Bitcoin-Bestand"]), BN.ui.input({ id: "vm-btc", type: "btc", dec: 8, min: 0, label: "Bitcoin-Bestand" }, { "vm-btc": D.btcManual }, function (k, v) { D.btcManual = v; save(); })]));
+      bt.push(h("div", {}, [h("label", { for: "f-vm-target" }, ["Ziel-Anteil am Vermögen (optional)"]), BN.ui.input({ id: "vm-target", type: "pct", dec: 0, min: 0, max: 100, label: "Ziel-Anteil" }, { "vm-target": D.target }, function (k, v) { D.target = v; save(); })]));
+      list.appendChild(h("details", { class: "vm-row", "data-k": "vm:btc" }, [
+        h("summary", {}, [h("span", { class: "vm-dot", style: "background:" + BN.ui.col("btc") }),
+          h("span", { class: "vm-nm" }, [h("b", {}, ["Bitcoin"]), h("small", {}, [F().btc(b.btc, 4) + (b.src === "ledger" ? " aus Meine Käufe" : " von Hand") + (s.target != null ? " · Ziel " + F().num(s.target * 100, 0) + " %" : "")])]),
+          h("span", { class: "vm-v" }, [show(s.btc)])]),
+        h("div", { class: "vm-body" }, [h("div", { class: "vm-grid" }, bt),
+          h("p", { class: "vm-note" }, [b.src === "ledger" ? "Bestand aus „Meine Käufe“ zum aktuellen Kurs. " : "Noch keine Buchungen in „Meine Käufe“, trag deinen Bestand hier ein. ", h("a", { href: "#kaeufe" }, ["Meine Käufe →"])]),
+          s.target != null ? h("div", { class: "vm-act" }, [h("button", { class: "lnk", onclick: function () { D.target = null; save(); } }, ["Ziel entfernen"])]) : null])]));
+      var of = function (t) { return items.filter(function (x) { return x.type === t; }); }, val = function (x) { return V().value(x, new Date(), toEur); };
+      var tot = function (arr) { return arr.reduce(function (a, x) { return a + val(x); }, 0); };
+      [["konto", "Konten und Bargeld"], ["etf", "Depots"]].forEach(function (g) { var a = of(g[0]); if (a.length) { add(g[1], tot(a)); a.forEach(function (x) { list.appendChild(row(x)); }); } });
+      var props = of("immobilie"), linked = {};
+      if (props.length) {
+        add("Immobilien", tot(props));
+        props.forEach(function (p) {
+          list.appendChild(row(p));
+          var ls = items.filter(function (x) { return x.type === "kredit" && x.linkTo === p.id; });
+          ls.forEach(function (l) { linked[l.id] = 1; list.appendChild(row(l, true)); });
+          if (ls.length) list.appendChild(h("div", { class: "vm-eq" }, [h("span", {}, ["Eigenkapital in " + (p.name || "der Immobilie")]), h("span", {}, [show(val(p) - tot(ls))])]));
+        });
+      }
+      var so = of("sonstiges"); if (so.length) { add("Sonstiges", tot(so)); so.forEach(function (x) { list.appendChild(row(x)); }); }
+      var kr = items.filter(function (x) { return x.type === "kredit" && !linked[x.id]; }); if (kr.length) { add("Kredite", tot(kr), true); kr.forEach(function (x) { list.appendChild(row(x)); }); }
+      list.appendChild(h("div", { class: "vm-total" }, [h("span", {}, ["Nettovermögen"]), h("span", {}, [show(s.net)])]));
+      openNew = null;
+      return h("section", { class: "card" }, [h("h2", {}, ["Deine Posten"]),
+        h("p", { class: "mut sm" }, ["Tippe auf einen Posten, um ihn zu bearbeiten. Alle Beträge in Euro."]),
+        list,
+        h("div", { class: "vm-add" }, Object.keys(V().TYPES).map(function (k) {
+          return h("button", { class: "btn", onclick: function () {
+            var n = k === "immobilie" ? { id: uid(), type: k, name: "", growth: 0 } : { id: uid(), type: k, name: "", date: thisMonth(), value: 0 };
+            if (k === "kredit") { var p = of("immobilie"); if (p.length === 1) n.linkTo = p[0].id; }
+            D.items.push(n); openNew = n.id; save();
+          } }, ["+ " + V().TYPES[k].label]);
+        })),
+        h("p", { class: "mut sm" }, ["Kredite rechnet Hodlhafen ab dem eingetragenen Stand mit Zins und Monatsrate fort, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]);
     }
 
     function draw() {
@@ -123,6 +205,8 @@
           { label: "Bitcoin-Anteil", value: F().num(s.share * 100, 1) + " %", sub: tgt != null ? "Ziel " + F().num(tgt * 100, 0) + " %" : "kein Ziel gesetzt" }
         ])]));
 
+      el.appendChild(postenCard(s, b));
+
       // Aufteilung und Verlauf
       var parts = [{ k: "btc", l: "Bitcoin", v: s.btc }].concat(["konto", "etf", "immobilie", "sonstiges"].map(function (k) { return { k: k, l: V().TYPES[k].plural, v: s.by[k] || 0 }; })).filter(function (p) { return p.v > 0; });
       var hist = Object.keys(D.history || {}).sort(), charts = [];
@@ -135,23 +219,6 @@
       if (charts.length) el.appendChild(h("section", { class: "card" }, [h("div", { class: "two" }, charts),
         hist.length < 2 ? h("p", { class: "mut sm" }, ["Den Verlauf merkt sich Hodlhafen ab jetzt jeden Monat, sobald du diese Seite öffnest."]) : null]));
 
-      // Bitcoin und Ziel
-      var bt = [];
-      if (b.src === "manual") bt.push(h("div", {}, [h("label", { for: "f-vm-btc" }, ["Bitcoin-Bestand"]), BN.ui.input({ id: "vm-btc", type: "btc", dec: 8, min: 0, label: "Bitcoin-Bestand" }, { "vm-btc": D.btcManual }, function (k, v) { D.btcManual = v; save(); })]));
-      bt.push(h("div", {}, [h("label", { for: "f-vm-target" }, ["Ziel-Anteil Bitcoin (optional)"]), BN.ui.input({ id: "vm-target", type: "pct", dec: 0, min: 0, max: 100, label: "Ziel-Anteil" }, { "vm-target": D.target }, function (k, v) { D.target = v; save(); })]));
-      el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Bitcoin"]),
-        h("p", { class: "mut sm" }, [b.src === "ledger" ? "Bestand und Wert kommen aus „Meine Käufe“ zum aktuellen Kurs. " : "Noch keine Buchungen in „Meine Käufe“, trag deinen Bestand hier ein. ", h("a", { href: "#kaeufe" }, ["Meine Käufe →"])]),
-        h("div", { class: "vm-grid" }, bt),
-        tgt != null ? h("button", { class: "lnk", onclick: function () { D.target = null; save(); } }, ["Ziel entfernen"]) : null]));
-
-      // Posten
-      var box = h("div", { class: "vm-items" }, D.items.map(itemCard));
-      el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Deine Posten"]),
-        D.items.length ? box : h("p", { class: "mut" }, ["Noch nichts eingetragen. Leg los mit einem Konto, deinem Depot, einer Immobilie oder einem Kredit."]),
-        h("div", { class: "vm-add" }, Object.keys(V().TYPES).map(function (k) {
-          return h("button", { class: "btn", onclick: function () { D.items.push(k === "immobilie" ? { id: uid(), type: k, name: V().TYPES[k].label, growth: 0 } : { id: uid(), type: k, name: V().TYPES[k].label, date: thisMonth(), value: 0 }); save(); } }, ["+ " + V().TYPES[k].label]);
-        })),
-        h("p", { class: "mut sm" }, ["Alle Beträge in Euro. Kredite werden ab dem eingetragenen Stand mit Zins und Monatsrate fortgerechnet, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]));
       el.appendChild(h("p", { class: "disc" }, ["Deine eigene Aufstellung, keine Bewertung durch Dritte. Keine Anlageberatung."]));
 
       // ETF-Kurse einmal am Tag automatisch holen

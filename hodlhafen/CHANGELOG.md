@@ -1,3 +1,9 @@
+## 1.17.4
+
+- Gesamtvermögen übersichtlicher: Posten als kompakte Liste, nach Art gruppiert mit Zwischensummen, Nettovermögen unten als Summe. Jeder Posten zeigt eine Kurzinfo (Stand, Stück × Kurs, Wertzuwachs seit Kauf, Zins, Rate und Tilgungsende) und klappt zum Bearbeiten auf.
+- Kredite stehen unter ihrer Immobilie, mit Eigenkapital (Wert minus Restschuld). Ein neuer Kredit wird automatisch der einzigen Immobilie zugeordnet.
+- Neue Posten öffnen sich direkt mit dem Cursor im Namensfeld. Entfernen fragt einmal nach. Bitcoin und Ziel-Anteil stehen mit in der Liste, die Liste steht über den Diagrammen.
+
 ## 1.17.3
 
 - Gesamtvermögen, Immobilie: Ohne eigenen Marktwert rechnet Hodlhafen jetzt ab Kaufpreis und Kaufdatum mit der jährlichen Wertänderung (bisher zählte nur der Kaufpreis). Mit Marktwert gilt dieser ab seinem Datum. Der Hinweis unter der Immobilie sagt, wovon gerechnet wird.
