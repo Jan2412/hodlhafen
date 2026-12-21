@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.17.0"
+VERSION = "1.17.1"
 
 
 def env(name, default=""):
@@ -471,13 +471,20 @@ def yahoo(url):
         return json.loads(r.read().decode("utf-8"))
 
 
+EUR_SUFFIX = (".DE", ".F", ".MU", ".SG", ".DU", ".HM", ".BE", ".AS", ".PA", ".MI", ".VI", ".BR", ".MC")
+
+
 def pick_symbol(quotes):
     qs = [q for q in quotes if q.get("symbol")]
-    for suf in (".DE", ".F", ".MU", ".SG", ".AS", ".PA", ".MI", ".SW", ".L"):
+    for suf in EUR_SUFFIX + (".SW", ".L"):
         for q in qs:
             if q["symbol"].endswith(suf):
                 return q
     return qs[0] if qs else None
+
+
+def search_symbol(q):
+    return yahoo("https://query2.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode({"q": q, "quotesCount": 20, "newsCount": 0})).get("quotes") or []
 
 
 def quote(q):
@@ -488,12 +495,27 @@ def quote(q):
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
     sym, name = q, None
-    if ISIN_RE.match(q):
-        found = pick_symbol(yahoo("https://query2.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode({"q": q, "quotesCount": 10, "newsCount": 0})).get("quotes") or [])
-        if not found:
+    if ISIN_RE.match(q) or "." not in q:
+        found = pick_symbol(search_symbol(q))
+        if not found and ISIN_RE.match(q):
             raise ValueError("Zu dieser ISIN wurde kein Kurs gefunden")
-        sym, name = found["symbol"], found.get("longname") or found.get("shortname")
-    meta = yahoo("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=5d&interval=1d")["chart"]["result"][0]["meta"]
+        if found:
+            sym, name = found["symbol"], found.get("longname") or found.get("shortname")
+            # Die ISIN-Suche kennt oft nur London oder Amsterdam. Über den Fondsnamen findet sich meist die Xetra-Notierung in Euro.
+            if not sym.endswith(EUR_SUFFIX) and found.get("longname"):
+                try:
+                    same = [x for x in search_symbol(found["longname"]) if x.get("longname") == found["longname"]]
+                    alt = pick_symbol(same)
+                    if alt and alt["symbol"].endswith(EUR_SUFFIX):
+                        sym = alt["symbol"]
+                except Exception:
+                    pass
+    try:
+        meta = yahoo("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=5d&interval=1d")["chart"]["result"][0]["meta"]
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise ValueError("Kein Kurs gefunden, bitte die ISIN angeben")
+        raise
     price, cur = float(meta["regularMarketPrice"]), meta.get("currency") or "EUR"
     if cur in ("GBp", "GBX"):
         price, cur = price / 100, "GBP"

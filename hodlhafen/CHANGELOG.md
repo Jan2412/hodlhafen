@@ -1,3 +1,8 @@
+## 1.17.1
+
+- ETF-Kurs per ISIN: findet jetzt die Euro-Notierung (meist Xetra), auch wenn die ISIN-Suche nur London oder Amsterdam liefert. Mit echten Abfragen geprüft, etwa MSCI World (EUNL.DE), Apple (APC.DE) und SAP. Unbekannte Kürzel melden „bitte die ISIN angeben“.
+- Netzwerkdaten mit echten Antworten von mempool.space geprüft.
+
 ## 1.17.0
 
 - **Gesamtvermögen** (Mein Bitcoin): Konten, ETF/Depot, Immobilien, Kredite und Sonstiges neben deinem Bitcoin.
