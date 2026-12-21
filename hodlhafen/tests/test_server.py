@@ -71,6 +71,11 @@ IMG = """<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yaho
 im = {x["title"]: x["img"] for x in S.parse_feed(IMG, "I", False)}
 ok(im == {"Bitcoin A": "https://img.ex.com/a.jpg", "Bitcoin B": "https://img.ex.com/b.png", "Bitcoin C": "https://img.ex.com/c.webp", "Bitcoin D": "", "Bitcoin E": ""},
    "Vorschaubilder aus media:content, enclosure und img; nur https, kein Audio", im)
+S.save_json("live_headlines.json", [{"title": "Alt ohne Bild", "link": "https://ex.org/alt", "source": "Q", "date": "2099-01-01T00:00:00Z", "desc": ""}])
+S.archive_headlines([{"title": "Alt ohne Bild", "link": "https://ex.org/alt", "source": "Q", "date": "2099-01-01T00:00:00Z", "desc": "", "img": "https://img.ex.org/x.jpg"},
+                     {"title": "Neu", "link": "https://ex.org/neu", "source": "Q", "date": "2099-01-01T01:00:00Z", "desc": "", "img": ""}])
+ha = S.load_json("live_headlines.json", [])
+ok(len(ha) == 2 and ha[0]["img"] == "https://img.ex.org/x.jpg", "Schlagzeilen-Archiv trägt fehlende Bilder nach", ha)
 class FakeResp:
     def __init__(self, b): self.b = b
     def read(self, n=-1): return self.b

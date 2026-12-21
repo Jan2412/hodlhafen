@@ -1,3 +1,7 @@
+## 1.10.1
+
+- Live-News: Die Vorschaubilder erscheinen jetzt auch bei Meldungen, die schon vor dem Update gesammelt wurden.
+
 ## 1.10.0
 
 - **Chart:**

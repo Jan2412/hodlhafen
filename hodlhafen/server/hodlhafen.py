@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.10.0"
+VERSION = "1.10.1"
 
 
 def env(name, default=""):
@@ -630,12 +630,14 @@ def now_iso():
 def archive_headlines(items):
     try:
         arc = load_json("live_headlines.json", [])
-        seen = {re.sub(r"\W+", "", x["title"].lower()) for x in arc}
+        seen = {re.sub(r"\W+", "", x["title"].lower()): x for x in arc}
         for x in items:
             k = re.sub(r"\W+", "", x["title"].lower())
-            if k not in seen and x.get("date"):
-                seen.add(k)
-                arc.append({k2: x.get(k2) for k2 in ("title", "link", "source", "date", "desc", "img")})
+            if k in seen and x.get("img") and not seen[k].get("img"):
+                seen[k]["img"] = x["img"]  # Bild nachtragen (ältere Einträge hatten keins)
+            elif k not in seen and x.get("date"):
+                seen[k] = {k2: x.get(k2) for k2 in ("title", "link", "source", "date", "desc", "img")}
+                arc.append(seen[k])
         cut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
         arc = sorted([x for x in arc if (x.get("date") or "") >= cut], key=lambda x: x["date"])
         save_json("live_headlines.json", arc[-3000:])
