@@ -152,5 +152,16 @@ ok(dC.diffBtc < 0 && dG.kind === "accumulate" && dG.delay > 0, "Plan-Check: Rüc
 const aG = PT.goal(dPlan, dT, Object.assign({}, dC, { ist: dC.soll + 0.2 }));
 ok(aG.delay < 0, "Plan-Check: Vorsprung erreicht das Ziel früher", aG);
 
+// Stress-Test wie die Referenz (Entnahme-Standardplan: Crash im Startjahr 2030 → reicht bis 2031, bei 30.000 € bis 2034;
+// Belastungsgrenze „kein Puffer“ im Jahr 2028, weil der Absturz zum Vorjahreskurs zählt)
+const EN = BN.calc.entnahme, crashAt = (y, d, extra) => EN.run(Object.assign({ crashes: [{ year: y, depth: d, recovery: 4 }] }, extra || {}));
+ok(crashAt(2030, 0.75).reachYear === 2031, "Stress: Crash im Startjahr, reicht bis 2031", crashAt(2030, 0.75).reachYear);
+ok(crashAt(2030, 0.75, { need: 30000 }).reachYear === 2034, "Stress: 30.000 €, reicht bis 2034", crashAt(2030, 0.75, { need: 30000 }).reachYear);
+ok(!crashAt(2028, 0.02).ok && crashAt(2028, 0.5, { need: 30000 }).ok && !crashAt(2028, 0.6, { need: 30000 }).ok, "Stress: Belastungsgrenze 2028 (kein Puffer / gut −55 %)");
+near(m.priceUSD(2030, { model: "cycle", crashes: [{ year: 2030, depth: 0.75, recovery: 4 }] }), 0.25 * m.priceUSD(2029, { model: "cycle" }), 1e-9, "Crash: −75 % zum Vorjahreskurs");
+// FIRE: Sparrate für den Ernstfall (−75 % im Ausstiegsjahr); Referenz 133 €, eigene Rechnung 126 €, 0,1 BTC → 0
+near(BN.calc.fire.crashRate({}), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
+ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

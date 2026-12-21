@@ -1,3 +1,11 @@
+## 1.6.2
+
+- Crash-Rechnung wie bei der Referenz: „−75 % im Jahr X“ heißt jetzt 75 % unter dem Kurs des Vorjahres (vorher: unter dem Modellkurs desselben Jahres). Damit stimmen Stress-Test, Belastungsgrenze und „Verkaufen oder beleihen?“ mit der Referenz überein (z. B. Entnahme-Standardplan: „kein Puffer“ im Jahr 2028, Crash zum ungünstigsten Zeitpunkt reicht bis 2031; Beleihen im Crash LTV 82,5 %).
+- Stress-Test: „Crash zum ungünstigsten Zeitpunkt“ trifft jetzt den Moment, an dem es am meisten weh tut: Planstart (Entnahme, BBD), Ausstieg (FIRE), Ruhestand (Haushalt), Planende (DCA).
+- Belastungsgrenze: größter Absturz, den der Plan in jedem künftigen Jahr übersteht, mit dem Jahr, in dem es zuerst eng wird.
+- FIRE, Szenarien-Vergleich: „Sparrate für den Ernstfall“ rechnet jetzt mit einem Crash von −75 % im Ausstiegsjahr statt mit dem unteren Band (Standardplan 126 € statt 113 €, Referenz 133 €).
+- Ein offener Dialog schließt sich, wenn du auf eine andere Seite wechselst.
+
 ## 1.6.1
 
 - Währungsumschalter (EUR/USD/CHF) wirkt jetzt auf jeder Seite sofort, nicht nur beim Kurs oben. Vorher blieben z. B. die Übersicht und der Plan-Check in der alten Währung stehen. Die Seite wird beim Umschalten neu aufgebaut, die Scroll-Position bleibt.

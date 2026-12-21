@@ -60,9 +60,11 @@
     var id = (location.hash || "#start").slice(1);
     if (!pages[id]) id = "start";
     if (!force && id === lastRoute) return;
+    var moved = id !== lastRoute;
     lastRoute = id;
     document.body.classList.remove("navopen");
     BN.ui.clearCharts();
+    if (moved) document.querySelectorAll(".modalbg").forEach(function (m) { m.remove(); });   // offene Dialoge gehören zur alten Seite
     var main = document.getElementById("main"); main.innerHTML = "";
     BN.state.listeners = [];
     nav(); topbar();

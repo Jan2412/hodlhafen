@@ -117,12 +117,11 @@
     scenario: {
       headline: "Am wenigsten sparen", headlineIdx: 0,
       goals: function (I) {
-        // Ernstfall: der Plan muss auch halten, wenn der Kurs dauerhaft am unteren Band liegt
-        var crashRun = function (J) { return C.run(Object.assign({}, J, { floorCheck: true })); };
+        // Ernstfall: der Plan muss auch einen Crash von −75 % genau im Ausstiegsjahr überstehen
         var money = function (v) { return v == null ? "nicht erreichbar" : perMonth(v); };
         if (isRate(I)) return [
           { id: "rate", label: "Weniger sparen müssen", name: function () { return "Benötigte Sparrate"; }, get: function (r) { return r.rateFound ? r.needRate : null; }, fmt: money, diff: F.money, better: -1 },
-          { id: "safe", label: "Sicher auch im Ernstfall", name: function () { return "Sparrate für den Ernstfall (Kurs am unteren Band)"; }, get: function (r, J) { var c = crashRun(J); return c.rateFound ? c.needRate : null; }, fmt: money, diff: F.money, better: -1 },
+          { id: "safe", label: "Sicher auch im Ernstfall", name: function () { return "Sparrate für den Ernstfall (−75 % im Ausstiegsjahr)"; }, get: function (r, J) { return C.crashRate(J); }, fmt: money, diff: F.money, better: -1 },
           { id: "retire", label: "Mehr Vermögen zur Rente", name: function () { return "Vermögen zur Rente"; }, get: function (r) { return r.valueAtRetire; }, fmt: F.money, diff: F.money, better: 1 }
         ];
         return [

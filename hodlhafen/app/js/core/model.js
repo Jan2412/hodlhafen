@@ -47,7 +47,7 @@
   /* Kursmodell-Optionen:
      model: 'cycle' | 'median' | 'floor'
      custom (optional, Pro): { factor:1, peakAdj:0 (z.B. 0.3), correction:'cycle'|'floor'|'drop', dropPct:70, damping:0 (Exponent-Abzug, z.B. 0.3) }
-     crashes (optional): [{year, depth:0.75, recovery:4}] – im Crashjahr Kurs × (1 − depth), danach log-linear zurück zum Modellkurs
+     crashes (optional): [{year, depth:0.75, recovery:4}] – im Crashjahr Vorjahreskurs × (1 − depth), danach log-linear zurück zum Modellkurs
      override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien) */
   function priceUSD(year, opt) {
     opt = opt || {};
@@ -75,17 +75,17 @@
     if (opt.crashes && opt.crashes.length) p *= crashFactor(year, opt.crashes, p, opt);
     return p;
   }
-  /* Crash: Im Crashjahr fällt der Kurs auf (1 − depth) × Kurs dieses Jahres („Tief“). In den R Jahren danach
-     erholt er sich log-linear vom Tief zum jeweiligen Modellkurs: Kurs = Tief^(1 − k/R) × Modell^(k/R).
-     Als Faktor auf den Modellkurs: (Tief / Modell)^(1 − k/R). Mehrere Crashs wirken multiplikativ. */
+  /* Crash: Im Crashjahr fällt der Kurs auf (1 − depth) × Kurs des Vorjahres („Tief“), wie bei der Referenz.
+     In den R Jahren danach erholt er sich log-linear vom Tief zum jeweiligen Modellkurs: Kurs = Tief^(1 − k/R) × Modell^(k/R).
+     Als Faktor auf den Modellkurs ohne Crash. Mehrere Crashs wirken multiplikativ. */
   function crashFactor(year, crashes, base, opt) {
     var f = 1, plain = Object.assign({}, opt, { crashes: null });
     crashes.forEach(function (c) {
       if (year < c.year) return;
       var k = year - c.year, R = Math.max(1, c.recovery || 4);
       if (k >= R) return;
-      var low = (1 - c.depth) * (k === 0 ? base : priceUSD(c.year, plain));
-      f *= Math.pow(low / base, 1 - k / R);
+      var low = (1 - c.depth) * priceUSD(c.year - 1, plain), mod = priceUSD(year, plain);
+      f *= Math.pow(low / mod, 1 - k / R);
     });
     return f;
   }

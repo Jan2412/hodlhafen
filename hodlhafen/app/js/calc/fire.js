@@ -129,10 +129,10 @@
     return !(floor && simulate(I, X, floor, y0, n, null).brokeYear != null);
   }
   /* Kleinste Sparrate pro Monat (auf ganze Einheiten aufgerundet), mit der der Plan bei Ausstieg X tragfähig ist; null = nicht erreichbar */
-  function searchRate(I, X, y0, n, fx) {
-    var key = keyOf("rate", I, y0, n, fx, X);
+  function searchRate(I, X, y0, n, fx, crashes) {
+    var key = keyOf("rate", I, y0, n, fx, crashes ? [X, crashes] : X);
     if (cache.has(key)) return cache.get(key);
-    var base = priceArray({ model: I.model, custom: I.custom }, y0, n, fx);
+    var base = priceArray({ model: I.model, custom: I.custom, crashes: crashes || null }, y0, n, fx);
     var floor = I.floorCheck ? priceArray({ model: "floor" }, y0, n, fx) : null;
     var J = Object.assign({}, I), test = function (r) { J.saveRate = r; return viableAt(J, X, base, floor, y0, n); };
     if (test(0)) return remember(key, 0);
@@ -187,5 +187,15 @@
     };
   }
 
-  BN.calc.fire = { TAX: TAX, DEFAULTS: DEFAULTS, run: run, simulate: simulate, taxable: taxable, _cache: cache };
+  /* Sparrate für den Ernstfall: kleinste Rate, mit der der Plan auch einen Crash von −75 % (zum Vorjahr)
+     genau im Ausstiegsjahr übersteht, Erholung in 4 Jahren – wie „Crash zum ungünstigsten Zeitpunkt“ im Stress-Test */
+  function crashRate(inp) {
+    var m = BN.model, I = Object.assign({}, DEFAULTS, inp), cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
+    I.need = 12 * (+I.needMonthly || 0);
+    var n = Math.max(1, Math.round(+I.endAge - +I.age));
+    var X = Math.max(y0, Math.min(y0 + n - 1, cy + Math.round(+I.retireAge - +I.age)));
+    return searchRate(I, X, y0, n, fx, (I.crashes || []).concat([{ year: X, depth: 0.75, recovery: 4 }]));
+  }
+
+  BN.calc.fire = { TAX: TAX, DEFAULTS: DEFAULTS, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
 })(typeof window !== "undefined" ? window : globalThis);

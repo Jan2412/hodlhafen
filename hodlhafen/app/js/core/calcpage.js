@@ -212,7 +212,10 @@
     function stressTeaser(I, res) {
       var st = BN.stress.overview(cfg, I);
       return h("section", { class: "card teaser" }, [h("h2", {}, ["Wie belastbar ist dein Plan?"]),
-        h("p", {}, [st.held + " von " + st.list.length + " Szenarien halten deinen Plan. " + (st.limit <= 0 ? "Dein Plan hat keinen Puffer: schon ein kleiner zusätzlicher Absturz im ungünstigsten Jahr bringt ihn ins Wanken." : "Er verkraftet einen zusätzlichen Absturz von bis zu " + Math.round(st.limit * 100) + " % im ungünstigsten Jahr.")]),
+        h("p", {}, [st.held + " von " + st.list.length + " Szenarien halten deinen Plan. " + (function () {
+          var yr = st.limitYear ? " (" + st.limitYear + ")" : "", bad = st.list.filter(function (s) { return !s.ok && s.id !== "plan"; })[0];
+          return (bad ? "Zum Beispiel " + bad.label + ": " + bad.metric + ". " : "") + (st.limit <= 0 ? "Dein Plan hat keinen Puffer: Schon ein kleiner zusätzlicher Absturz im ungünstigsten Jahr" + yr + " bringt ihn ins Wanken." : "Dein Plan hält einen Absturz bis −" + Math.round(st.limit * 100) + " % im ungünstigsten Jahr" + yr + ".");
+        })()]),
         h("button", { class: "btn pri", onclick: function () { openStress(cfg, S); } }, ["Stress-Test öffnen"])]);
     }
 
@@ -226,14 +229,10 @@
       var m = BN.model, cy = m.currentYear(), res0 = cfg.calc.run(I), y1 = cy + 1, yP = Math.max(cy + 1, res0.rows.length ? res0.rows[0].year : cy + 1), end = res0.endYear;
       var list = [{ id: "plan", label: "Plan wie gerechnet", desc: "Dein Kursmodell ohne Crash", I: I }];
       list.push({ id: "next", label: "Crash nächstes Jahr", desc: "−75 % im Jahr " + y1 + ", Erholung in 4 Jahren", I: Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y1, depth: 0.75, recovery: 4 }]) }) });
-      // ungünstigster Zeitpunkt
-      var worst = null;
-      for (var y = y1; y <= end; y++) {
-        var J = Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y, depth: 0.75, recovery: 4 }]) });
-        var r = cfg.calc.run(J), sc = cfg.stress.score(r);
-        if (!worst || sc > worst.sc) worst = { y: y, I: J, sc: sc };
-      }
-      if (worst) list.push({ id: "worst", label: "Crash zum ungünstigsten Zeitpunkt", desc: "−75 % im Jahr " + worst.y + ", Erholung in 4 Jahren", I: worst.I, year: worst.y });
+      // ungünstigster Zeitpunkt wie bei der Referenz: der Moment, ab dem der Plan vom Bestand lebt bzw. sein Ziel erreichen soll
+      var yW = BN.stress.keyYear(cfg, res0, cy);
+      var JW = Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: yW, depth: 0.75, recovery: 4 }]) });
+      list.push({ id: "worst", label: "Crash zum ungünstigsten Zeitpunkt", desc: "−75 % im Jahr " + yW + " (" + BN.stress.keyLabel(cfg) + "), Erholung in 4 Jahren", I: JW, year: yW });
       var ovB = {}; for (y = yP; y < yP + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
       list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yP, I: Object.assign({}, I), override: ovB });
       var ovD = {}; for (y = y1; y < y1 + 10; y++) ovD[y] = m.D.spot.USD;
@@ -241,14 +240,25 @@
       list.forEach(function (s) { s.res = cfg.calc.run(s.I, s.override); s.ok = cfg.stress.success(s.res); s.metric = cfg.stress.metric(s.res); });
       return list;
     },
-    // größter zusätzlicher Absturz im ungünstigsten Jahr, den der Plan übersteht
+    // Jahr, in dem ein Crash den Plan am härtesten trifft: Ausstieg (FIRE), Ruhestand (Haushalt), Planende (DCA), sonst Planstart
+    keyYear: function (cfg, res, cy) {
+      var y = cfg.id === "fire" ? res.exitYear : cfg.id === "haushalt" ? res.retireYear : cfg.id === "dca" ? (res.rows.length ? res.rows[res.rows.length - 1].year : res.endYear) : (res.rows.length ? res.rows[0].year : res.startYear);
+      return Math.max(cy + 1, y || cy + 1);
+    },
+    keyLabel: function (cfg) { return { fire: "Ausstieg", haushalt: "Ruhestand", dca: "Planende" }[cfg.id] || "Planstart"; },
+    // größter Absturz (zum Vorjahr), den der Plan in jedem künftigen Jahr übersteht; Jahr = wo es zuerst eng wird
     limit: function (cfg, I) {
       var base = cfg.calc.run(I); if (!cfg.stress.success(base)) return { v: 0, year: null };
-      var y1 = Math.max(BN.model.currentYear() + 1, base.rows.length ? base.rows[0].year : 0), worstY = y1, worstS = -Infinity;
-      for (var y = y1; y <= base.endYear; y++) { var r = cfg.calc.run(Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y, depth: 0.3, recovery: 4 }]) })); var s = cfg.stress.score(r); if (s > worstS) { worstS = s; worstY = y; } }
-      var lo = 0, hi = 0.95;
-      for (var k = 0; k < 14; k++) { var mid = (lo + hi) / 2; var rr = cfg.calc.run(Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: worstY, depth: mid, recovery: 4 }]) })); if (cfg.stress.success(rr)) lo = mid; else hi = mid; }
-      return { v: lo < 0.02 ? 0 : lo, year: worstY };
+      var hold = function (y, d) { return cfg.stress.success(cfg.calc.run(Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y, depth: d, recovery: 4 }]) }))); };
+      var best = 0.95, year = null;
+      for (var y = BN.model.currentYear() + 1; y <= base.endYear && best > 0; y++) {
+        if (hold(y, best)) continue;
+        var lo = 0, hi = best;
+        if (!hold(y, 0)) hi = 0;
+        else for (var k = 0; k < 12; k++) { var mid = (lo + hi) / 2; if (hold(y, mid)) lo = mid; else hi = mid; }
+        best = lo; year = y;
+      }
+      return { v: best < 0.02 ? 0 : best, year: year };
     },
     overview: function (cfg, I) {
       var list = BN.stress.scenarios(cfg, I), lim = BN.stress.limit(cfg, I);
@@ -294,7 +304,7 @@
             h("span", {}, [h("b", {}, [s.label]), h("small", {}, [s.desc])]), h("span", { class: "sv" }, [s.metric])
           ]);
         })));
-        body.appendChild(h("p", { class: "mut sm" }, ["Grün: Dein Plan hält. Ein Absturz „im Jahr X“ senkt den Kurs dieses Jahres; danach erholt er sich schrittweise zum Modellkurs. Annahmen, keine Prognosen."]));
+        body.appendChild(h("p", { class: "mut sm" }, ["Grün: Dein Plan hält. Ein Absturz von −75 % „im Jahr X“ heißt: Der Kurs in diesem Jahr liegt 75 % unter dem des Vorjahres, danach erholt er sich schrittweise zum Modellkurs. Annahmen, keine Prognosen."]));
       } else if (tab === "own") {
         var J = Object.assign({}, I, { crashes: (I.crashes || []).concat(myCrashes.map(function (c) { return { year: c.year, depth: c.depth, recovery: c.recovery }; })) });
         var r2 = cfg.calc.run(J);
