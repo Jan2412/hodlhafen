@@ -55,27 +55,51 @@
           .catch(function () { BN.ui && BN.ui.toast && BN.ui.toast("Speichern im Add-on fehlgeschlagen – bleibt im Browser"); });
       }, 300);
     },
+    /* Start: Add-on fragen. Im Home-Assistant-Panel (Ingress) wird geduldig gewartet, bis das Add-on antwortet –
+       etwa während es nach einem Update neu startet –, statt mit leerem Browser-Speicher loszulegen. */
     init: function (done) {
       var S = BN.server, finished = false, end = function () { if (!finished) { finished = true; done(); } };
       if (typeof fetch !== "function" || location.protocol === "file:") return end();
-      var t = setTimeout(end, 2500);
-      S.req("GET", "api/info").then(function (info) {
-        if (!info || !info.addon) throw new Error("kein Add-on");
-        S.on = true; S.info = info;
-        return Promise.all([S.req("GET", "api/store"), S.req("GET", "api/market").catch(function () { return null; })]);
-      }).then(function (res) {
-        if (!res) return;
+      var ingress = /\/api\/hassio_ingress\//.test(location.pathname), tries = 0, t = ingress ? null : setTimeout(end, 2500);
+      var msg = function (txt) { var m = document.getElementById("main"); if (m && !finished) m.innerHTML = '<div class="page"><p class="mut">' + txt + "</p></div>"; };
+      function apply(res) {
         var store = res[0] || {}, keys = Object.keys(store);
         if (keys.length) {
           // Das Add-on ist maßgeblich: im Browser liegengebliebene Schlüssel (z. B. auf einem anderen Gerät gelöscht) entfernen
           try { localKeys().forEach(function (lk) { if (!(lk.slice(7) in store)) localStorage.removeItem(lk); }); } catch (e) { }
+          mem = {};
           keys.forEach(function (k) { var s = JSON.stringify(store[k]); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } });
         }
         else { // erstes Öffnen: vorhandene Browserdaten ins Add-on übernehmen
           try { for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf("stapel:") === 0) S.req("PUT", "api/store/" + encodeURIComponent(lk.slice(7)), JSON.parse(localStorage.getItem(lk))).catch(function () { }); } } catch (e) { }
         }
         if (res[1]) BN.applyMarket(res[1]);
-      }).catch(function () { S.on = false; }).then(function () { clearTimeout(t); end(); });
+      }
+      function attempt() {
+        tries++;
+        S.req("GET", "api/info").then(function (info) {
+          if (!info || !info.addon) throw new Error("kein Add-on");
+          return Promise.all([S.req("GET", "api/store"), S.req("GET", "api/market").catch(function () { return null; })]).then(function (res) { S.info = info; apply(res); S.on = true; });
+        }).then(function () {
+          clearTimeout(t); var late = finished; end(); S.offline(false);
+          if (late && BN.route) BN.route(true);   // Antwort kam nach dem Start ohne Add-on: mit den Daten des Add-ons neu zeichnen
+        }, function () {
+          S.on = false;
+          if (ingress && tries < 45) { msg("Das Add-on startet gerade (zum Beispiel nach einem Update). Hodlhafen wartet darauf …"); setTimeout(attempt, 2000); return; }
+          clearTimeout(t); end(); if (ingress) S.offline(true);
+        });
+      }
+      attempt();
+    },
+    // Hinweis, wenn das Add-on im Panel nicht erreichbar ist: Daten fehlen dann, Eingaben bleiben nur im Browser
+    offline: function (on) {
+      var b = document.getElementById("offline-banner");
+      if (!on) { if (b) b.remove(); return; }
+      if (b) return;
+      b = document.createElement("div"); b.id = "offline-banner"; b.setAttribute("role", "alert");
+      b.innerHTML = "Das Add-on antwortet nicht. Deine gespeicherten Käufe und Pläne werden deshalb gerade nicht angezeigt; trag bitte nichts ein. <button type='button'>Neu laden</button>";
+      b.querySelector("button").onclick = function () { location.reload(); };
+      document.body.appendChild(b);
     }
   };
   BN.pushNote = function (what) { return what + " wird gespeichert."; };

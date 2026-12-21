@@ -1,3 +1,10 @@
+## 1.11.2
+
+- Start im Home-Assistant-Panel:
+  - Hodlhafen wartet jetzt, bis das Add-on antwortet, zum Beispiel während es nach einem Update neu startet, und zeigt solange einen Hinweis.
+  - Bisher startete die App nach 2,5 Sekunden ohne Add-on. Dann sah Meine Käufe leer aus, obwohl alle Daten im Add-on lagen.
+  - Antwortet das Add-on gar nicht, erscheint ein roter Hinweis mit „Neu laden“.
+
 ## 1.11.1
 
 - Eingaben fühlen sich ruhiger an:
