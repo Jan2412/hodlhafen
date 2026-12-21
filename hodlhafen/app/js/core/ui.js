@@ -252,12 +252,12 @@
     var old = document.querySelector(".popmenu"); if (old) old.remove();
     var m = h("div", { class: "popmenu", role: "menu" }, items.filter(Boolean).map(function (it) {
       return h("button", { type: "button", role: "menuitem", onclick: function () { close(); it.run(); } }, [it.label]); }));
-    var close = function () { m.remove(); document.removeEventListener("pointerdown", out, true); document.removeEventListener("keydown", esc); };
+    var close = function () { m.remove(); document.removeEventListener("pointerdown", out, true); document.removeEventListener("keydown", esc); window.removeEventListener("scroll", close, true); };
     var out = function (e) { if (!m.contains(e.target)) close(); }, esc = function (e) { if (e.key === "Escape") close(); };
     document.body.appendChild(m);
     var r = m.getBoundingClientRect();
     m.style.left = Math.max(6, Math.min(window.innerWidth - r.width - 6, x)) + "px"; m.style.top = Math.max(6, Math.min(window.innerHeight - r.height - 6, y)) + "px";
-    setTimeout(function () { document.addEventListener("pointerdown", out, true); document.addEventListener("keydown", esc); var b = m.querySelector("button"); if (b) b.focus(); }, 0);
+    setTimeout(function () { document.addEventListener("pointerdown", out, true); document.addEventListener("keydown", esc); window.addEventListener("scroll", close, true); var b = m.querySelector("button"); if (b) b.focus(); }, 0);
     return close;
   }
   /* HTML-Tooltip für Chart.js: render(tooltip) → Element oder null (dann Standardtext aus title/body) */
