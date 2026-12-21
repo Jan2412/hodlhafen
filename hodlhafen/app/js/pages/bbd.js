@@ -20,7 +20,7 @@
       var cy = BN.model.currentYear();
       return [
         { label: "Grunddaten", items: [
-          { id: "btc", label: "BTC als Sicherheit", type: "btc", min: 0.001, max: 10000 },
+          { id: "btc", mine: true, label: "BTC als Sicherheit", type: "btc", min: 0.001, max: 10000 },
           { id: "income", label: "Jährliches Einkommen (Entnahme)", type: "money", min: 0 },
           { id: "startYear", label: "Startjahr", type: "year", min: cy, max: cy + 40 },
           { id: "years", label: "Dauer", type: "num", suffix: "Jahre", min: 1, max: 60 }

@@ -75,6 +75,16 @@
     var byId = {}; fields.forEach(function (g) { g.items.forEach(function (x) { byId[x.id] = x; }); });
     return h("p", { class: "sentence" }, parts.map(function (p) { return typeof p === "string" ? document.createTextNode(p) : input(byId[p.f], I, onChange, true); }));
   }
+  // Bestand aus „Meine Käufe“ (alle Wallets) für Bitcoin-Felder der Rechner
+  function myBtc() {
+    try { var L = BN.ledger, txs = L && L.store ? L.store.txs() : []; return txs.length ? L.compute(txs).total : 0; } catch (e) { return 0; }
+  }
+  function mineBtn(fd, I, onChange) {
+    var b = myBtc(); if (!(b > 0)) return null;
+    var txt = BN.fmt.num(b, 8).replace(/(,\d*?)0+$/, "$1").replace(/,$/, "") + " BTC";
+    if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, ["✓ dein Bestand aus Meine Käufe"]);
+    return h("button", { type: "button", class: "mine", title: "Bestand aus Meine Käufe übernehmen", onclick: function () { onChange(fd.id, b); } }, ["Meinen Bestand übernehmen: " + txt]);
+  }
   function form(fields, I, onChange) {
     return h("div", { class: "groups" }, fields.map(function (g) {
       var items = g.items.filter(function (x) { return !x.show || x.show(I); });
@@ -85,6 +95,7 @@
           return h("div", { class: "fld" + (x.type === "check" || x.type === "seg" ? " wide" : "") }, [
             x.type === "check" ? null : h("label", { for: "f-" + x.id }, [x.label]),
             input(x, I, onChange, false),
+            x.mine ? mineBtn(x, I, onChange) : null,
             x.help ? h("small", {}, [x.help]) : null
           ]);
         }))
@@ -274,5 +285,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

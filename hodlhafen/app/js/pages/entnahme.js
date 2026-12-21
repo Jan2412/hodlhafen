@@ -31,7 +31,7 @@
       var cy = BN.model.currentYear();
       return [
         { label: "Grunddaten", items: [
-          { id: "btc", label: "Bitcoin-Bestand", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return !tranchesActive(I); } },
+          { id: "btc", mine: true, label: "Bitcoin-Bestand", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return !tranchesActive(I); } },
           { id: "need", label: "Jahresbedarf netto", type: "money", min: 0, help: "Was du nach Steuern zum Leben brauchst, in Kaufkraft des Startjahrs." },
           { id: "startYear", label: "Startjahr", type: "year", min: cy, max: cy + 40 },
           { id: "years", label: "Laufzeit", type: "num", suffix: "Jahre", min: 1, max: 60 }

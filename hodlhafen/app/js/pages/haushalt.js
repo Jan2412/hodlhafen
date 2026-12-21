@@ -25,7 +25,7 @@
           { id: "planAge", suffix: "", label: "Planungsalter", type: "num", min: 50, max: 120, help: "Bis zu diesem Alter soll das Geld reichen." }
         ] },
         { label: "Bitcoin", items: [
-          { id: "btc", label: "Bitcoin heute", type: "btc", dec: 4, min: 0, max: 10000 },
+          { id: "btc", mine: true, label: "Bitcoin heute", type: "btc", dec: 4, min: 0, max: 10000 },
           { id: "btcSave", label: "Sparrate Bitcoin pro Monat", type: "money", suffix: mon(), min: 0 },
           { id: "btcBasis", label: "Einstandswert deines Bestands", type: "money", min: 0, help: "Nur für die Steuer auf Bitcoin-Gewinne nötig." }
         ] },

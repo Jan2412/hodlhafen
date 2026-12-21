@@ -133,6 +133,8 @@
       var fields = cfg.fields(S.I);
       if (S.mode === "simple") {
         box.appendChild(BN.ui.sentence(cfg.sentence(S.I), fields, S.I, set));
+        var sp = cfg.sentence(S.I).filter(function (x) { return x && x.f; }).map(function (x) { return x.f; });
+        fields.forEach(function (g) { g.items.forEach(function (x) { if (x.mine && sp.indexOf(x.id) >= 0) { var mb = BN.ui.mineBtn(x, S.I, set); if (mb) box.appendChild(h("p", { class: "mine-row" }, [mb])); } }); });
         box.appendChild(h("div", { class: "two" }, [
           BN.ui.form(fields.filter(function (g) { return g.inSimple; }), S.I, set),
           whatIf()

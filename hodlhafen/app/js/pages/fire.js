@@ -36,7 +36,7 @@
         ] },
         { label: "Grunddaten", items: [
           { id: "age", label: "Dein Alter", type: "num", suffix: "Jahre", min: 16, max: 90 },
-          { id: "btc", label: "Bitcoin heute", type: "btc", dec: 4, min: 0, max: 10000 },
+          { id: "btc", mine: true, label: "Bitcoin heute", type: "btc", dec: 4, min: 0, max: 10000 },
           { id: "retireAge", label: "Rente mit", type: "num", suffix: "Jahren", sentenceSuffix: "", min: 17, max: 100, show: isRate },
           { id: "saveRate", label: "Sparrate pro Monat", type: "money", min: 0, show: function (I) { return !isRate(I); } },
           { id: "saveIncrease", label: "Sparrate steigt jährlich um", type: "pct", dec: 1, min: 0, max: 30 },

@@ -1,3 +1,8 @@
+## 1.11.0
+
+- Rechner übernehmen deinen Bestand: Unter dem Bitcoin-Feld in DCA-Plan, FIRE-Rechner, Buy Borrow Die, Entnahmeplan und Haushaltsplan steht „Meinen Bestand übernehmen“ mit der Summe aus Meine Käufe über alle Wallets. Ein Klick setzt den Wert, ein Haken zeigt danach, dass der Rechner mit deinem Bestand rechnet. In der Ansicht „Einfach“ steht der Knopf unter dem Satz.
+- Dialoge wie der Stress-Test legen jetzt einen neutralen, dunklen und leicht unscharfen Hintergrund über die Seite statt des alten bläulichen Schleiers.
+
 ## 1.10.1
 
 - Live-News: Die Vorschaubilder erscheinen jetzt auch bei Meldungen, die schon vor dem Update gesammelt wurden.

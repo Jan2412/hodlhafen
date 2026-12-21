@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.10.1"
+VERSION = "1.11.0"
 
 
 def env(name, default=""):

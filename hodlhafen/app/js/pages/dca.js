@@ -26,7 +26,7 @@
           { id: "startYear", label: "Startjahr", type: "year", min: 2012, max: cy + 40, help: "Liegt der Start in der Vergangenheit, zählen echte Kurse." },
           { id: "years", label: "Dauer", type: "num", suffix: "Jahre", min: 1, max: 50 },
           { id: "increase", label: "Sparrate steigt jährlich um", type: "pct", dec: 1, min: 0, max: 50 },
-          { id: "startBtc", label: "Bitcoin, die du schon hast", type: "btc", dec: 4, min: 0, max: 10000 },
+          { id: "startBtc", mine: true, label: "Bitcoin, die du schon hast", type: "btc", dec: 4, min: 0, max: 10000 },
           { id: "startAmount", label: "Einmalbetrag zum Start", type: "money", min: 0, help: "wird im ersten Monat zusätzlich gekauft" },
           { id: "goalBtc", label: "Sparziel (optional)", type: "btc", dec: 4, min: 0, max: 10000, help: "0 = kein Ziel" }
         ] },
