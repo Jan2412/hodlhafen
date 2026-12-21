@@ -46,7 +46,8 @@
           { id: "endAge", label: "Geplant bis Alter", type: "num", suffix: "Jahre", sentenceSuffix: "", min: 18, max: 110, help: "Bis zu diesem Alter muss das Geld reichen." }
         ] },
         Object.assign(BN.modelFields(), { inSimple: true }),
-        { label: "Sicherheit", inSimple: true, open: false, sub: function (I) { return (I.bufferYears > 0 ? F.num(I.bufferYears, 0) + " Jahresbedarfe Puffer" : "kein Puffer") + (I.floorCheck ? " · auch am unteren Band" : ""); }, items: [
+        { label: "Sicherheit", inSimple: true, open: false, sub: function (I) { return (+I.safety > 1 ? "Bedarf × " + F.num(+I.safety, 2) + " · " : "") + (I.bufferYears > 0 ? F.num(I.bufferYears, 0) + " Jahresbedarfe Puffer" : "kein Puffer") + (I.floorCheck ? " · auch am unteren Band" : ""); }, items: [
+          { id: "safety", label: "Sicherheitsfaktor auf den Bedarf", type: "num", dec: 2, suffix: "×", min: 1, max: 3, help: "Der Plan gilt erst als tragfähig, wenn er auch das Vielfache deines Bedarfs tragen würde. 1,2 heißt: 20 % Reserve, die Sparrate steigt etwa um diesen Faktor. Entnommen wird im Verlauf weiter nur dein echter Bedarf, der Rest bleibt als Reserve übrig. Die Referenz rechnet standardmäßig mit 1,2, hier ist der Standard 1 (kein Aufschlag)." },
           { id: "bufferYears", label: "Puffer am Ende", type: "num", dec: 1, suffix: "Jahresbedarfe", min: 0, max: 50, help: "So viel muss im Planungsalter noch übrig sein." },
           { id: "floorCheck", label: "Plan muss auch halten, wenn der Kurs dauerhaft am unteren Band liegt", type: "check" }
         ] },

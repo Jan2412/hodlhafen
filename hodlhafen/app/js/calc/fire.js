@@ -16,7 +16,7 @@
     age: 40, btc: 0, retireAge: 60, needMonthly: 3000, endAge: 80,
     saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "retire",
     tax: "DE", taxRate: 26, costBasis: 30000, startTaxFree: true,
-    bufferYears: 0, floorCheck: false,
+    bufferYears: 0, safety: 1, floorCheck: false,
     exitMode: "auto", exitYear: null,
     model: "cycle", cur: "EUR",
     events: [],          // [{type:'expense'|'income'|'parttime', year, to, amount}]
@@ -120,10 +120,14 @@
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
     return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree,
-      I.bufferYears, I.floorCheck, I.model, I.custom, I.cur, I.events, y0, n, fx, BN.model.D.spot.USD]);
+      I.bufferYears, I.safety, I.floorCheck, I.model, I.custom, I.cur, I.events, y0, n, fx, BN.model.D.spot.USD]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
+  /* Tragfähig = das Geld reicht auch dann, wenn jedes Jahr Sicherheitsfaktor × Bedarf entnommen wird (wie die Referenz).
+     Angezeigt wird danach der Verlauf mit dem echten Bedarf; der Überschuss ist der Sicherheitsabstand. */
   function viableAt(I, X, base, floor, y0, n) {
+    var f = Math.max(1, +I.safety || 1);
+    if (f !== 1) I = Object.assign({}, I, { need: I.need * f, events: (I.events || []).map(function (e) { return e.type === "expense" ? Object.assign({}, e, { amount: (+e.amount || 0) * f }) : e; }) });
     var s = simulate(I, X, base, y0, n, null);
     if (s.brokeYear != null || !s.bufferOk) return false;
     return !(floor && simulate(I, X, floor, y0, n, null).brokeYear != null);

@@ -1,3 +1,9 @@
+## 1.12.2
+
+- **FIRE: neuer Sicherheitsfaktor auf den Bedarf** (Gruppe „Sicherheit“, Standard 1 = kein Aufschlag). Der Plan gilt erst als tragfähig, wenn er auch das Vielfache des Bedarfs tragen würde; entnommen wird weiter der echte Bedarf, der Rest bleibt als Reserve. Die Referenz rechnet standardmäßig mit 1,2.
+- Abgleich Ernstfall-Sparrate (126 € hier, 132–133 € in der Referenz): Die Crash-Rechnung ist gleich (−75 % zum Vorjahr im Ausstiegsjahr, Erholung in 4 Jahren; der Portfolio-Rückgang von −81 % stimmt überein). Der Unterschied kommt von den Standardannahmen: Die Referenz rechnet ohne Inflation, dafür mit Faktor 1,2. Mit denselben Annahmen ergibt Hodlhafen 77 € und 134 € (Referenz 75 € und 132 €).
+- Stress-Test (FIRE): „Langer Bärenmarkt“ beginnt wie in der Referenz im Ausstiegsjahr statt im nächsten Jahr.
+
 ## 1.12.1
 
 - Unteres Power-Law-Band: Standard jetzt beim 0,30-Fachen des Fair Value (heute rund 41.000 €). Ein selbst eingestellter Faktor bleibt erhalten.

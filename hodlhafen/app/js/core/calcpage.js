@@ -238,8 +238,10 @@
       var yW = BN.stress.keyYear(cfg, res0, cy);
       var JW = Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: yW, depth: 0.75, recovery: 4 }]) });
       list.push({ id: "worst", label: "Crash zum ungünstigsten Zeitpunkt", desc: "−75 % im Jahr " + yW + " (" + BN.stress.keyLabel(cfg) + "), Erholung in 4 Jahren", I: JW, year: yW });
-      var ovB = {}; for (y = yP; y < yP + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
-      list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yP, I: Object.assign({}, I), override: ovB });
+      // Referenz (FIRE): der lange Bärenmarkt beginnt im Ausstiegsjahr, wo er am meisten schadet
+      var yB = cfg.id === "fire" ? yW : yP;
+      var ovB = {}; for (y = yB; y < yB + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
+      list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yB, I: Object.assign({}, I), override: ovB });
       var ovD = {}; for (y = y1; y < y1 + 10; y++) ovD[y] = m.D.spot.USD;
       list.push({ id: "decade", label: "Verlorenes Jahrzehnt", desc: "10 Jahre seitwärts auf heutigem Kurs", I: Object.assign({}, I), override: ovD });
       list.forEach(function (s) { s.res = cfg.calc.run(s.I, s.override); s.ok = cfg.stress.success(s.res); s.metric = cfg.stress.metric(s.res); });

@@ -162,6 +162,13 @@ near(m.priceUSD(2030, { model: "cycle", crashes: [{ year: 2030, depth: 0.75, rec
 // FIRE: Sparrate für den Ernstfall (−75 % im Ausstiegsjahr); Referenz 133 €, eigene Rechnung 126 €, 0,1 BTC → 0
 near(BN.calc.fire.crashRate({}), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
 ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
+{ // Referenz-Annahmen (Inflation aus, Sicherheitsfaktor 1,2): Referenz zeigt 75 / 132 €, Modell liegt ~1–2 % höher
+  const ref = { inflation: 0, safety: 1.2 }, r = BN.calc.fire.run(ref), plain = BN.calc.fire.run({ inflation: 0 });
+  near(r.needRate, 75, 0.04, "FIRE: Sparrate mit Referenz-Annahmen", r.needRate);
+  near(BN.calc.fire.crashRate(ref), 132, 0.03, "FIRE: Ernstfall mit Referenz-Annahmen");
+  near(r.needRate / plain.needRate, 1.2, 0.03, "FIRE: Sicherheitsfaktor hebt die Sparrate etwa um den Faktor");
+  ok(r.endValue > plain.endValue * 2 && r.ok, "FIRE: Sicherheitsfaktor bleibt als Reserve übrig, entnommen wird der echte Bedarf", [r.endValue, plain.endValue]);
+}
 
 // Steuerplaner: Verlustvortrag, Rücktrag und Erträge (DE)
 const TX = (id, type, date, btc, fiat, w) => ({ id, type, date, wallet: w || "w", btc, fiat, cur: "EUR" });
