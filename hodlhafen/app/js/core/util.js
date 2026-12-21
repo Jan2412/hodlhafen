@@ -134,7 +134,12 @@
   };
 
   BN.state = { cur: BN.store.get("cur", "EUR"), listeners: [] };
-  BN.setCur = function (c) { BN.state.cur = c; BN.store.set("cur", c); BN.state.listeners.forEach(function (f) { f(); }); };
+  BN.setCur = function (c) {
+    BN.state.cur = c; BN.store.set("cur", c);
+    // ganze Seite neu aufbauen, damit wirklich jede Anzeige die neue Währung nimmt; Scroll-Position bleibt
+    if (BN.route) { var y = window.scrollY; BN.route(true); window.scrollTo(0, y); return; }
+    BN.state.listeners.forEach(function (f) { f(); });
+  };
   BN.onChange = function (f) { BN.state.listeners.push(f); };
 
   // Live-Kurse (nur wo fetch zu fremden Hosts erlaubt ist, z. B. auf dem Umbrel). Fehler werden still ignoriert.

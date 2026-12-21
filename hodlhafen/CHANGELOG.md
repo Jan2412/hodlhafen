@@ -1,3 +1,8 @@
+## 1.6.1
+
+- Währungsumschalter (EUR/USD/CHF) wirkt jetzt auf jeder Seite sofort, nicht nur beim Kurs oben. Vorher blieben z. B. die Übersicht und der Plan-Check in der alten Währung stehen. Die Seite wird beim Umschalten neu aufgebaut, die Scroll-Position bleibt.
+- Plan-Check: Beträge werden in der gewählten Währung angezeigt, gerechnet wird weiter in der Währung, in der der Plan gespeichert wurde.
+
 ## 1.6.0
 
 - Szenarien-Vergleich neu, in allen fünf Rechnern:

@@ -138,7 +138,8 @@
       ]);
     }
     function disc() { return h("p", { class: "disc" }, ["Rechenhilfe, keine Anlage- oder Steuerberatung. Der Plan ist eine Projektion, keine Prognose."]); }
-    function money(v, ctx) { return F().money(v, ctx.cur); }
+    // gerechnet wird in der Währung des Plans, angezeigt in der gewählten Währung
+    function money(v, ctx) { var c = BN.state.cur; return F().money(v == null ? v : v * BN.model.fx(c) / BN.model.fx(ctx.cur), c); }
 
     function baselineIst(ctx) {
       var k = P().addMonths(ctx.T.start, -1), b = null;

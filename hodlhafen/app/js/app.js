@@ -50,7 +50,7 @@
     t.appendChild(h("div", { class: "spot" }, [h("span", { class: "dot " + (D.live ? "live" : "") }), "BTC ", h("b", {}, [BN.fmt.money(BN.model.spot(c))]),
       h("small", { class: "mut" }, [D.live ? (BN.server.on ? " live · Add-on" : " live") : " Stand " + D.today.toLocaleDateString("de-DE")])]));
     t.appendChild(h("div", { class: "seg small", role: "group", "aria-label": "Währung" }, ["EUR", "USD", "CHF"].map(function (k) {
-      return h("button", { type: "button", class: k === c ? "on" : "", onclick: function () { BN.setCur(k); topbar(); } }, [k]);
+      return h("button", { type: "button", class: k === c ? "on" : "", onclick: function () { BN.setCur(k); } }, [k]);
     })));
     t.appendChild(h("button", { class: "btn ghost menu", "aria-label": "Menü", onclick: function () { document.body.classList.toggle("navopen"); } }, ["Menü"]));
   }
