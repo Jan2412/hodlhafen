@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/core/plantarget.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/plantarget.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -214,6 +214,17 @@ const covid = MK.reaction(MK.dayOf("2020-03-08"), 14), etf = MK.priceAt(MK.dayOf
 ok(covid < -0.2, "Chronik: Corona-Crash in den Wochenkursen sichtbar", covid);
 ok(etf > 35000 && etf < 55000, "Chronik: Kurs am ETF-Tag aus den Wochenkursen", etf);
 ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) === null, "Kurs außerhalb der Reihe: null");
+
+// ---------------------------------------------------------------- Sparplan nach Bewertung (Rückblick)
+{
+  const SD = BN.calc.smartdca, r = SD.run({ start: "2018-01", monthly: 100, strength: "normal" });
+  ok(r.rows[0].month === "2018-01" && r.fixed.invested === 100 * r.rows.length, "Bewertung: Monate und Einsatz", r.rows.length);
+  ok(Math.abs(r.smart.spent + r.smart.cash - r.fixed.invested) < 1e-6, "Bewertung: ausgegeben + Reserve = gleicher Einsatz");
+  ok(r.rows.every(x => x.cash >= -1e-9 && x.buy <= 300 + 1e-9), "Bewertung: nie mehr als die Reserve, höchstens 3×");
+  ok(SD.weight(1, "normal") === 1 && SD.weight(0.5, "normal") === 3 && Math.abs(SD.weight(2, "sanft") - 0.5) < 1e-12, "Bewertung: Gewichte");
+  ok(r.moreBtc > 0, "Bewertung: seit 2018 mehr Bitcoin als der feste Plan", r.moreBtc);
+  ok(SD.run({ start: "2005-03" }).rows[0].month === "2013-01", "Bewertung: Start frühestens 2013");
+}
 
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

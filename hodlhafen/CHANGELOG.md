@@ -1,3 +1,8 @@
+## 1.15.0
+
+- **Sparplan nach Bewertung** (Strategien): Rückblick mit echten Kursen seit 2013. Ein fester Sparplan tritt gegen einen Plan an, der unter dem Power-Law-Fair-Value mehr und darüber weniger kauft (Stärke sanft, normal oder stark). Beide bekommen jeden Monat denselben Betrag; nicht Ausgegebenes bleibt als Reserve und wird später nachgekauft, ohne Blick in die Zukunft. Mit Bestandsverlauf, monatlichen Käufen und Jahrestabelle.
+- Rechner mit gespeichertem Plan: neuer Knopf „Liege ich im Plan?“ öffnet den Plan-Check direkt mit diesem Plan.
+
 ## 1.14.0
 
 - **Gemeinsame Annahmen für alle Rechner.** Kursmodell, eigene Kursannahmen, Inflation, Steuer-Land und Steuersatz gelten jetzt in DCA-Plan, FIRE, Buy-Borrow-Die, Entnahme- und Haushaltsplan gleich. Änderst du einen dieser Werte in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen.

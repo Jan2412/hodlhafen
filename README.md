@@ -12,6 +12,7 @@ Hodlhafen rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entne
 - **Buy. Borrow. Die.:** von Krediten gegen Bitcoin leben, mit LTV-Verlauf, Margin-Call- und Liquidationskurs
 - **Entnahmeplan:** wie lange der Bestand reicht, mit vereinfachter Steuer für DE, AT, CH und USA
 - **Haushaltsplan:** Bitcoin, ETF, Rente, Miete und Partner in einem Plan
+- **Sparplan nach Bewertung:** Rückblick seit 2013, ob es sich gelohnt hätte, unter dem Fair Value mehr und darüber weniger zu kaufen
 - **Plan-Assistent:** führt mit wenigen Fragen zum passenden Rechner
 
 Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle Rechner. Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.

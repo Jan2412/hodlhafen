@@ -123,6 +123,8 @@
       if (cfg.stress) b.push(h("button", { class: "btn", onclick: function () { openStress(cfg, S); } }, ["Stress-Test"]));
       (cfg.tools || []).forEach(function (t) { b.push(h("button", { class: "btn", onclick: function () { t.open(S, effective(), set); } }, [t.label])); });
       b.push(h("button", { class: "btn", onclick: function () { openReport(cfg, S, effective()); } }, ["Bericht"]));
+      // gespeicherter Plan: direkt mit dem echten Bestand vergleichen (Plan-Check)
+      if (cur && BN.pages && BN.pages.plancheck) b.push(h("button", { class: "btn", title: "Soll laut diesem Plan gegen deinen Bestand aus „Meine Käufe“", onclick: function () { BN.store.set("plancheck:plan", cur.id); location.hash = "plancheck"; } }, ["Liege ich im Plan?"]));
       b.push(h("button", { class: "btn pri", onclick: function () { savePlan(); } }, [cur ? "Plan aktualisieren" : "Plan speichern"]));
       return h("div", { class: "planbar" }, [h("div", { class: "planpick" }, [h("span", { class: "kl" }, ["Dein Plan"]), sel]), h("div", { class: "pbtns" }, b)]);
     }
