@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/plantarget.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/plantarget.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -224,6 +224,20 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(SD.weight(1, "normal") === 1 && SD.weight(0.5, "normal") === 3 && Math.abs(SD.weight(2, "sanft") - 0.5) < 1e-12, "Bewertung: Gewichte");
   ok(r.moreBtc > 0, "Bewertung: seit 2018 mehr Bitcoin als der feste Plan", r.moreBtc);
   ok(SD.run({ start: "2005-03" }).rows[0].month === "2013-01", "Bewertung: Start frühestens 2013");
+}
+
+// ---------------------------------------------------------------- Gesamtvermögen
+{
+  const VM = BN.vermoegen, T = new Date(Date.UTC(2026, 11, 21));
+  const L = VM.loan({ balance: 100000, date: "2026-01", rate: 0, payment: 1000 }, T);
+  ok(L.now === 89000 && L.payoff === "2034-05", "Vermögen: Kredit ohne Zins", L);
+  const L2 = VM.loan({ balance: 100000, date: "2026-12", rate: 6, payment: 400 }, T);
+  ok(L2.never && L2.now === 100000, "Vermögen: Rate unter den Zinsen", L2);
+  near(VM.property({ value: 300000, date: "2024-12", growth: 2 }, T), 300000 * 1.02 ** 2, 0.002, "Vermögen: Immobilie mit 2 % im Jahr");
+  ok(VM.property({ value: 300000, date: "2020-01", growth: 0 }, T) === 300000, "Vermögen: Immobilie ohne Wertänderung bleibt");
+  const S = VM.summary({ target: 25, items: [{ type: "konto", value: 10000 }, { type: "etf", value: 5000, units: 10, lastPrice: 100, lastCur: "EUR" }, { type: "kredit", balance: 4000, date: "2026-12", rate: 0, payment: 100 }] }, 9000, T, () => 1);
+  ok(S.assets === 11000 && S.debt === 4000 && S.net === 16000 && Math.abs(S.share - 0.45) < 1e-9 && Math.abs(S.offTarget - 4000) < 1e-9, "Vermögen: Summe, Anteil, Abweichung vom Ziel", S);
+  const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
 }
 
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");

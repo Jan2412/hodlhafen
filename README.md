@@ -20,10 +20,11 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 ### Mein Bitcoin
 - **Meine Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
+- **Gesamtvermögen:** Konten, Depot (mit Kursabruf per ISIN), Immobilien und Kredite mit Tilgung neben deinem Bitcoin, Nettovermögen und Bitcoin-Anteil mit Ziel
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Home Assistant
-- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage, Gebühren, Blockhöhe, Halving-Countdown sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.hodlhafen_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
+- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage, Gebühren, Blockhöhe, Halving-Countdown, Nettovermögen, Bitcoin-Anteil sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.hodlhafen_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
 
 ### Analyse und Werkzeuge
 - Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten (auch 50 Tage und Pi Cycle Top), Hochs und Tiefs, Abstand vom Hoch, Halvings, Ereignissen, deinem Einstand und deinen Käufen; Zoom durch Aufziehen, Rechtsklick-Menü, Messfunktion und im Add-on 1-Tages- und 1-Wochen-Ansicht sowie „Frag den Chart“

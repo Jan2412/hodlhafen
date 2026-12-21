@@ -1,3 +1,12 @@
+## 1.17.0
+
+- **Gesamtvermögen** (Mein Bitcoin): Konten, ETF/Depot, Immobilien, Kredite und Sonstiges neben deinem Bitcoin.
+  - Nettovermögen, Bitcoin-Anteil mit optionalem Ziel-Anteil, Aufteilung und Monatsverlauf.
+  - Immobilie: Kaufpreis und Kaufdatum, dazu dein geschätzter Marktwert mit Datum, optional mit fester Wertänderung pro Jahr (Standard 0 %).
+  - Kredit: Restschuld mit Stand, Sollzins und Monatsrate. Hodlhafen rechnet die Restschuld fort und zeigt, wann er abbezahlt ist; optional einer Immobilie zugeordnet.
+  - ETF: standardmäßig nur die Summe. Mit ISIN und Stückzahl holt das Add-on den Kurs selbst (öffentliche Yahoo-Finance-Abfrage, Xetra bevorzugt, einmal am Tag).
+  - Neue Sensoren `sensor.hodlhafen_nettovermoegen` und `sensor.hodlhafen_bitcoin_anteil`.
+
 ## 1.16.0
 
 - **Netzwerk** (Analyse): Gebühren in sat/vB mit Kosten einer typischen Überweisung in €, Blockhöhe, Mempool, nächste Difficulty-Anpassung und Halving-Countdown mit geschätztem Datum. Quelle mempool.space (ohne Schlüssel), Ersatz blockstream.info.

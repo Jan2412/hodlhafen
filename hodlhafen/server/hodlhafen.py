@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.16.0"
+VERSION = "1.17.0"
 
 
 def env(name, default=""):
@@ -457,6 +457,52 @@ def store_put(key, value):
         save_json("store.json", s)
 
 
+# ---------------------------------------------------------------- Kurse für ETFs und Aktien (Gesamtvermögen)
+# Ohne Schlüssel über die öffentlichen Yahoo-Finance-Abfragen. ISIN → Börsenkürzel (bevorzugt Xetra), dann Kurs.
+QUOTES = {}
+ISIN_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
+SYM_RE = re.compile(r"^[A-Za-z0-9.\-^=]{1,20}$")
+YH = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+
+
+def yahoo(url):
+    req = urllib.request.Request(url, headers=YH)
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def pick_symbol(quotes):
+    qs = [q for q in quotes if q.get("symbol")]
+    for suf in (".DE", ".F", ".MU", ".SG", ".AS", ".PA", ".MI", ".SW", ".L"):
+        for q in qs:
+            if q["symbol"].endswith(suf):
+                return q
+    return qs[0] if qs else None
+
+
+def quote(q):
+    q = (q or "").strip().upper()
+    if not (ISIN_RE.match(q) or SYM_RE.match(q)):
+        raise ValueError("Bitte ISIN (z. B. IE00B4L5Y983) oder Börsenkürzel angeben")
+    hit = QUOTES.get(q)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    sym, name = q, None
+    if ISIN_RE.match(q):
+        found = pick_symbol(yahoo("https://query2.finance.yahoo.com/v1/finance/search?" + urllib.parse.urlencode({"q": q, "quotesCount": 10, "newsCount": 0})).get("quotes") or [])
+        if not found:
+            raise ValueError("Zu dieser ISIN wurde kein Kurs gefunden")
+        sym, name = found["symbol"], found.get("longname") or found.get("shortname")
+    meta = yahoo("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym) + "?range=5d&interval=1d")["chart"]["result"][0]["meta"]
+    price, cur = float(meta["regularMarketPrice"]), meta.get("currency") or "EUR"
+    if cur in ("GBp", "GBX"):
+        price, cur = price / 100, "GBP"
+    out = {"q": q, "symbol": sym, "name": name or meta.get("longName") or meta.get("shortName") or sym, "price": price, "cur": cur,
+           "time": int(meta.get("regularMarketTime") or time.time())}
+    QUOTES[q] = (time.time(), out)
+    return out
+
+
 # ---------------------------------------------------------------- Sensoren in Home Assistant
 # Die App legt bei jeder Änderung an „Meine Käufe“ eine kleine Zusammenfassung unter „ha:snapshot“ ab
 # (Bestand, Einstand, Steuerfrei-Termine). Der Dienst verbindet sie mit dem Live-Kurs und meldet sie an Home Assistant.
@@ -523,6 +569,17 @@ def ha_states(store=None, today=None):
             out.append(("sensor.hodlhafen_mempool", net["mempool"]["count"], {"friendly_name": "Unbestätigte Transaktionen", "icon": "mdi:tray-full",
                                                                             "state_class": "measurement", "unit_of_measurement": "Tx"}))
     snap = store.get("ha:snapshot")
+    vm = store.get("ha:vermoegen")
+    if isinstance(vm, dict) and isinstance(vm.get("assets"), (int, float)):
+        btc_now = float(snap["btc"]) if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)) else float(vm.get("btcManual") or 0)
+        bval = btc_now * spot["EUR"]
+        gross = float(vm["assets"]) + bval
+        net = gross - float(vm.get("debt") or 0)
+        out.append(("sensor.hodlhafen_nettovermoegen", round(net, 2), dict(eur, friendly_name="Nettovermögen", icon="mdi:bank",
+                                                                        vermoegen=round(gross, 2), schulden=round(float(vm.get("debt") or 0), 2), stand=vm.get("updated"))))
+        if gross > 0:
+            out.append(("sensor.hodlhafen_bitcoin_anteil", round(bval / gross * 100, 1), {"friendly_name": "Bitcoin-Anteil am Vermögen", "unit_of_measurement": "%",
+                                                                                        "state_class": "measurement", "icon": "mdi:chart-pie", "ziel": vm.get("target")}))
     if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)):
         btc, cost = float(snap["btc"]), float(snap.get("cost") or 0)
         value = btc * spot["EUR"]
@@ -1094,7 +1151,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "Ungültiger Schlüssel"}, 400)
                 if method == "PUT":
                     store_put(key, self.body())
-                    if key in ("ha:snapshot", "pl:floor"):
+                    if key in ("ha:snapshot", "ha:vermoegen", "pl:floor"):
                         threading.Thread(target=ha_publish, daemon=True).start()
                     return self.send_json({"ok": True})
                 if method == "DELETE":
@@ -1125,6 +1182,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"events": load_json("live_events.json", [])[-1500:]})
             if p == "/api/headlines" and method == "GET":
                 return self.send_json(headlines("force=1" in self.path))
+            if p == "/api/quote" and method == "GET":
+                q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                try:
+                    return self.send_json(quote((q.get("q") or [""])[0]))
+                except ValueError:
+                    raise
+                except Exception as e:
+                    log("Kurs nicht abrufbar:", e)
+                    return self.send_json({"error": "Kurs gerade nicht abrufbar"}, 502)
             if p == "/api/ha" and method == "GET":
                 return self.send_json({"on": bool(SUP_TOKEN), "last": HA["last"], "error": HA["error"],
                                        "states": [{"id": e, "state": st, "name": a.get("friendly_name"), "unit": a.get("unit_of_measurement")} for e, st, a in ha_states()]})

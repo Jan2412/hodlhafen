@@ -202,6 +202,19 @@ hi = S.halving_info(1049999, 600, now=0); ok(hi["blocks"] == 1 and hi["eta"] == 
 st = {e: (v, a) for e, v, a in S.ha_states({}, dt.date(2026, 12, 21))}
 ok(st["sensor.hodlhafen_gebuehr_schnell"][0] == 6 and st["sensor.hodlhafen_halving_bloecke"][0] == 125000 and st["sensor.hodlhafen_halving_datum"][0].startswith("2029"), "HA: Netzwerk-Sensoren", [st.get("sensor.hodlhafen_halving_datum")])
 
+# Gesamtvermögen und Kurse
+ok(S.pick_symbol([{"symbol": "IWDA.AS"}, {"symbol": "EUNL.DE"}])["symbol"] == "EUNL.DE" and S.pick_symbol([{"symbol": "X"}])["symbol"] == "X" and S.pick_symbol([]) is None, "Kurs: Xetra bevorzugt")
+_y = S.yahoo
+S.yahoo = lambda url: {"quotes": [{"symbol": "IWDA.AS", "shortname": "iShares World"}, {"symbol": "EUNL.DE", "longname": "iShares Core MSCI World"}]} if "search" in url else {"chart": {"result": [{"meta": {"regularMarketPrice": 105.5, "currency": "EUR", "regularMarketTime": 1766300000}}]}}
+q = S.quote("IE00B4L5Y983"); ok(q["symbol"] == "EUNL.DE" and q["price"] == 105.5 and q["name"].startswith("iShares Core"), "Kurs: ISIN aufgelöst", q)
+try:
+    S.quote("<script>"); ok(False, "Kurs: ungültige Eingabe abgelehnt")
+except ValueError:
+    pass
+S.yahoo = _y
+st = {e: (v, a) for e, v, a in S.ha_states({"ha:snapshot": {"btc": 1.0, "cost": 1}, "ha:vermoegen": {"assets": 100000, "debt": 50000, "target": 30}}, dt.date(2026, 12, 21))}
+ok(abs(st["sensor.hodlhafen_nettovermoegen"][0] - (100000 + 43566 - 50000)) < 0.01 and st["sensor.hodlhafen_bitcoin_anteil"][0] == round(43566 / 143566 * 100, 1), "HA: Nettovermögen und Bitcoin-Anteil", st.get("sensor.hodlhafen_nettovermoegen"))
+
 # Sensoren für Home Assistant
 st = {e: (v, a) for e, v, a in S.ha_states({}, dt.date(2026, 12, 21))}
 ok(st["sensor.hodlhafen_kurs"][0] == 43566 and "sensor.hodlhafen_bestand" not in st, "HA: Kurs ohne Käufe", list(st))

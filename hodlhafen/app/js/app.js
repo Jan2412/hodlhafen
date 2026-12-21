@@ -6,7 +6,7 @@
   BN.pages = pages;
 
   var GROUPS = ["Strategien", "Mein Bitcoin", "Analyse", "Tools"];
-  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "kaeufe", "steuer", "plancheck", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
+  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "kaeufe", "steuer", "plancheck", "vermoegen", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
   var HIDE = { tools: 1 };   // „Alle Tools“ steht unten als Link, nicht in der Gruppe
   var ICONS = {   // schlichte Linien-Symbole je Gruppe
     "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
