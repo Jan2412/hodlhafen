@@ -96,6 +96,15 @@ ok(n.get("text") == "Gratis-Text" and calls[0][0].startswith("https://api.groq.c
 ok(len(calls) == 2 and "reasoning_effort" not in calls[1][1], "Wiederholung ohne reasoning_effort bei Fehler 400")
 calls.clear(); setopt({"ai_provider": "gemini", "ai_api_key": "k2", "ai_model": "mein-modell"})
 n = S.news("Hallo"); ok(calls[-1][0].startswith("https://generativelanguage.googleapis.com/") and calls[-1][1]["model"] == "mein-modell", "Gemini mit eigenem Modell", calls[-1][:2])
+import io
+def busy_post(url, body, headers=None, timeout=60):
+    calls.append((url, body, headers))
+    if body.get("model") == "gemini-flash-latest":
+        raise S.urllib.error.HTTPError(url, 503, "busy", {}, io.BytesIO(b'{"error":{"code":503}}'))
+    return {"choices": [{"message": {"content": "Lite-Text"}, "finish_reason": "stop"}]}
+S.post_json = busy_post; calls.clear(); setopt({"ai_provider": "gemini", "ai_api_key": "k2", "ai_model": ""})
+n = S.news("Hallo"); ok(n.get("text") == "Lite-Text" and calls[-1][1]["model"] == "gemini-flash-lite-latest", "Gemini überlastet: weiter mit Flash-Lite", (n, [c[1]["model"] for c in calls]))
+S.post_json = fake_post
 calls.clear(); setopt({"anthropic_api_key": "alt"})
 o = S.options(); n = S.news("Hallo")
 ok(o["ai_provider"] == "anthropic" and n.get("text") == "Claude-Text" and calls[-1][2]["x-api-key"] == "alt", "alte Anthropic-Einstellung wird übernommen", (o, n))

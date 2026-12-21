@@ -1,3 +1,7 @@
+## 1.7.3
+
+- Live-News mit Gemini: Ist das Standardmodell überlastet (Fehler 503), versucht die App es automatisch mit Gemini Flash-Lite. Bleibt es dabei, steht ein Hinweis dabei, es in ein paar Minuten noch einmal zu versuchen.
+
 ## 1.7.2
 
 - Live-News: Lehnt Gemini den Schlüssel ab (Fehler 400), steht jetzt dabei, dass der Schlüssel ungültig sein kann.

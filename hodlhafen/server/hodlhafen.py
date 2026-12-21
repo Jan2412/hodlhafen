@@ -25,7 +25,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.7.2"
+VERSION = "1.7.3"
 
 
 def env(name, default=""):
@@ -78,7 +78,7 @@ def save_json(name, obj):
 # KI-Anbieter für die Einordnung unter Live-News. Gemini und Groq über ihre OpenAI-kompatible Schnittstelle.
 PROVIDERS = {
     "anthropic": {"name": "Claude (Anthropic)", "model": "claude-sonnet-5-5"},
-    "gemini": {"name": "Gemini (Google)", "model": "gemini-flash-latest",
+    "gemini": {"name": "Gemini (Google)", "model": "gemini-flash-latest", "fallback": "gemini-flash-lite-latest",
                "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"},
     "groq": {"name": "Groq", "model": "openai/gpt-oss-120b",
              "url": "https://api.groq.com/openai/v1/chat/completions"},
@@ -563,12 +563,21 @@ def news(prompt):
                           {"x-api-key": o["ai_api_key"], "anthropic-version": "2023-06-01"}, timeout=90)
             text = "".join(c.get("text", "") for c in r.get("content", []) if c.get("type") == "text")
             return {"text": text.strip(), "truncated": r.get("stop_reason") == "max_tokens"}
-        return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt)
+        try:
+            return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt)
+        except urllib.error.HTTPError as e:
+            fb = PROVIDERS[prov].get("fallback")
+            if e.code not in (500, 503) or not fb or fb == o["ai_model"]:
+                raise
+            log(name, "überlastet (%s), weiter mit %s" % (e.code, fb))  # Spitzenlast beim Standardmodell: kleineres Modell versuchen
+            r = openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], fb, prompt)
+            r["model"] = fb
+            return r
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:300]
         log(name, "meldet Fehler", e.code, body)
         hint = {400: " – Schlüssel ungültig oder Anfrage abgelehnt", 401: " – Schlüssel ungültig?", 403: " – kein Zugriff mit diesem Schlüssel", 404: " – Modellname prüfen",
-                429: " – Gratis-Kontingent erschöpft, später noch einmal"}.get(e.code, "")
+                429: " – Gratis-Kontingent erschöpft, später noch einmal", 503: " – gerade überlastet, in ein paar Minuten noch einmal"}.get(e.code, "")
         return {"error": "%s meldet Fehler %s%s" % (name, e.code, hint), "code": "rate_limited" if e.code == 429 else None}
     except Exception as e:
         return {"error": "%s nicht erreichbar (%s)" % (name, e)}
