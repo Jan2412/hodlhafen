@@ -1,3 +1,10 @@
+## 1.13.0
+
+- **Sensoren in Home Assistant.** Das Add-on meldet alle paar Minuten (Einstellung „check_minutes“) Werte als Entitäten an Home Assistant, für Dashboards und eigene Automationen:
+  - `sensor.hodlhafen_kurs`, `sensor.hodlhafen_fair_value` (mit unterem Band als Attribut), `sensor.hodlhafen_kurs_zu_fair_value`, `sensor.hodlhafen_zyklusphase`, `sensor.hodlhafen_marktlage` (Indikatoren)
+  - aus „Meine Käufe“: `sensor.hodlhafen_bestand`, `sensor.hodlhafen_wert`, `sensor.hodlhafen_einstand`, `sensor.hodlhafen_gewinn`, `sensor.hodlhafen_steuerfrei`, `sensor.hodlhafen_naechste_steuerfrei`
+  - Übersicht mit aktuellen Werten unter „Meine Daten“. Das Add-on braucht dafür den Zugriff auf die Home-Assistant-API (`homeassistant_api`), den es mit diesem Update anfragt.
+
 ## 1.12.2
 
 - **FIRE: neuer Sicherheitsfaktor auf den Bedarf** (Gruppe „Sicherheit“, Standard 1 = kein Aufschlag). Der Plan gilt erst als tragfähig, wenn er auch das Vielfache des Bedarfs tragen würde; entnommen wird weiter der echte Bedarf, der Rest bleibt als Reserve. Die Referenz rechnet standardmäßig mit 1,2.

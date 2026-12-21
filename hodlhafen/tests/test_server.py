@@ -190,4 +190,23 @@ for bad in ["../store.json", "store.json", "store-2020-01-01.json/../../x", ""]:
         S.backup_restore(bad); ok(False, "ungültiger Name abgelehnt", bad)
     except ValueError:
         pass
+
+# Sensoren für Home Assistant
+st = {e: (v, a) for e, v, a in S.ha_states({}, dt.date(2026, 12, 21))}
+ok(st["sensor.hodlhafen_kurs"][0] == 43566 and "sensor.hodlhafen_bestand" not in st, "HA: Kurs ohne Käufe", list(st))
+fv = st["sensor.hodlhafen_fair_value"][0]
+ok(125000 < fv < 145000, "HA: Fair Value heute in EUR", fv)
+ok(st["sensor.hodlhafen_zyklusphase"][0] == "Korrektur" and st["sensor.hodlhafen_zyklusphase"][1]["naechstes_jahr"] == "Erholung", "HA: Zyklusphase", st["sensor.hodlhafen_zyklusphase"])
+snap = {"btc": 1.5, "cost": 30000, "free": [["2025-03-01", 1.0], ["2026-12-21", 0.2], ["2027-02-01", 0.3]], "updated": "2026-12-21"}
+st = {e: (v, a) for e, v, a in S.ha_states({"ha:snapshot": snap, "pl:floor": 0.35}, dt.date(2026, 12, 21))}
+ok(abs(st["sensor.hodlhafen_wert"][0] - 1.5 * 43566) < 0.01 and abs(st["sensor.hodlhafen_gewinn"][0] - (1.5 * 43566 - 30000)) < 0.01, "HA: Wert und Gewinn", st["sensor.hodlhafen_gewinn"])
+ok(st["sensor.hodlhafen_steuerfrei"][0] == 1.0, "HA: steuerfrei nur nach Ablauf der Haltefrist (Stichtag heute zählt noch nicht)", st["sensor.hodlhafen_steuerfrei"])
+nx = st["sensor.hodlhafen_naechste_steuerfrei"]
+ok(nx[0] == "2026-12-22" and nx[1]["menge_btc"] == 0.2 and nx[1]["in_tagen"] == 1, "HA: nächste steuerfreie Menge", nx)
+ok(st["sensor.hodlhafen_fair_value"][1]["unteres_band_faktor"] == 0.35, "HA: eigener Bandfaktor", st["sensor.hodlhafen_fair_value"][1])
+sent = []
+S.SUP_TOKEN = "t"; S.post_json = lambda url, body, headers=None, timeout=60: sent.append((url, body, headers))
+S.store_put("ha:snapshot", snap)
+ok(S.ha_publish() and len(sent) == len(S.HA["entities"]) >= 10 and sent[0][2]["Authorization"] == "Bearer t" and sent[0][0].startswith("http://supervisor/core/api/states/sensor.hodlhafen_"), "HA: Meldung an den Supervisor", len(sent))
+S.SUP_TOKEN = ""
 print("%d Fehler" % len(fails)); sys.exit(1 if fails else 0)

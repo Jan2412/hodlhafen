@@ -33,7 +33,7 @@
       try { var v = localStorage.getItem("stapel:" + k); if (v != null) return JSON.parse(v); } catch (e) { if (k in mem) return JSON.parse(mem[k]); }
       return k in mem ? JSON.parse(mem[k]) : def;
     },
-    set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, v); },
+    set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, v); if (BN.haSensor && BN.haSensor.KEYS[k]) BN.haSensor.later(); },
     del: function (k) { delete mem[k]; try { localStorage.removeItem("stapel:" + k); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, null); },
     // Browser-Zwischenspeicher leeren (nach dem Zurückspielen einer Sicherung im Add-on)
     clearLocal: function () { mem = {}; try { localKeys().forEach(function (lk) { localStorage.removeItem(lk); }); } catch (e) { } }

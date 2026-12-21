@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.12.2"
+VERSION = "1.13.0"
 
 
 def env(name, default=""):
@@ -412,10 +412,111 @@ def store_put(key, value):
         save_json("store.json", s)
 
 
+# ---------------------------------------------------------------- Sensoren in Home Assistant
+# Die App legt bei jeder Änderung an „Meine Käufe“ eine kleine Zusammenfassung unter „ha:snapshot“ ab
+# (Bestand, Einstand, Steuerfrei-Termine). Der Dienst verbindet sie mit dem Live-Kurs und meldet sie an Home Assistant.
+PL_A, PL_B, PL_FLOOR = -16.180, 5.592, 0.3
+PHASES = ["Bull", "Peak", "Korrektur", "Erholung"]
+HA = {"last": None, "error": None, "entities": []}
+HA_URL = "http://supervisor/core/api/states/"
+
+
+def fair_usd(day):
+    return 10 ** (PL_A + PL_B * math.log10(day))
+
+
+def ha_states(store=None, today=None):
+    """Liste (entity_id, state, attributes). Ohne Kurs: leer."""
+    with LOCK:
+        spot = dict(MARKET.get("spot") or {})
+    if not spot.get("USD") or not spot.get("EUR"):
+        return []
+    store = store_all() if store is None else store
+    today = today or dt.date.today()
+    eur_usd = spot["EUR"] / spot["USD"]
+    fair = fair_usd(day_of(today)) * eur_usd
+    try:
+        floor = float(store.get("pl:floor") or PL_FLOOR)
+    except (TypeError, ValueError):
+        floor = PL_FLOOR
+    factor = spot["EUR"] / fair
+    lage = "über dem Fair Value" if factor >= 1 else "über dem unteren Band" if factor >= floor else "unter dem unteren Band"
+    eur = {"unit_of_measurement": "€", "device_class": "monetary", "state_class": "measurement"}
+    out = [
+        ("sensor.hodlhafen_kurs", round(spot["EUR"], 2), dict(eur, friendly_name="Bitcoin-Kurs", icon="mdi:bitcoin", usd=round(spot["USD"], 2))),
+        ("sensor.hodlhafen_fair_value", round(fair, 2), dict(eur, friendly_name="Bitcoin Fair Value (Power Law)", icon="mdi:chart-bell-curve-cumulative",
+                                                            unteres_band=round(fair * floor, 2), unteres_band_faktor=floor)),
+        ("sensor.hodlhafen_kurs_zu_fair_value", round(factor, 3), {"friendly_name": "Kurs zum Fair Value", "unit_of_measurement": "×", "state_class": "measurement",
+                                                                  "icon": "mdi:scale-balance", "lage": lage}),
+        ("sensor.hodlhafen_zyklusphase", PHASES[(today.year - 2028) % 4], {"friendly_name": "Zyklusphase", "icon": "mdi:sine-wave",
+                                                                            "naechstes_jahr": PHASES[(today.year + 1 - 2028) % 4]}),
+    ]
+    lv = None
+    try:
+        lv = indicator_level()
+    except Exception:
+        pass
+    if lv:
+        out.append(("sensor.hodlhafen_marktlage", lv["label"], {"friendly_name": "Marktlage (Indikatoren)", "icon": "mdi:gauge", "punkte": lv["total"]}))
+    snap = store.get("ha:snapshot")
+    if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)):
+        btc, cost = float(snap["btc"]), float(snap.get("cost") or 0)
+        value = btc * spot["EUR"]
+        iso = today.isoformat()
+        free, nxt = 0.0, {}
+        for row in snap.get("free") or []:
+            try:
+                d, b = row[0], float(row[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if d is None:
+                continue
+            if d < iso:  # Haltefrist „mehr als ein Jahr“: frei am Tag nach dem Stichtag
+                free += b
+            else:
+                nxt[d] = nxt.get(d, 0) + b
+        btc_attr = {"unit_of_measurement": "BTC", "state_class": "measurement", "icon": "mdi:bitcoin"}
+        out += [
+            ("sensor.hodlhafen_bestand", round(btc, 8), dict(btc_attr, friendly_name="Bitcoin-Bestand", stand=snap.get("updated"))),
+            ("sensor.hodlhafen_wert", round(value, 2), dict(eur, friendly_name="Wert meiner Bitcoin", icon="mdi:wallet")),
+            ("sensor.hodlhafen_einstand", round(cost, 2), dict(eur, friendly_name="Einstand meiner Bitcoin", icon="mdi:cash",
+                                                             durchschnittskurs=round(cost / btc, 2) if btc > 0 else None)),
+            ("sensor.hodlhafen_gewinn", round(value - cost, 2), dict(eur, friendly_name="Unrealisierter Gewinn", icon="mdi:trending-up",
+                                                                   prozent=round((value / cost - 1) * 100, 1) if cost > 0 else None)),
+            ("sensor.hodlhafen_steuerfrei", round(free, 8), dict(btc_attr, friendly_name="Steuerfreie Bitcoin", icon="mdi:shield-check",
+                                                               anteil_prozent=round(free / btc * 100, 1) if btc > 0 else None,
+                                                               wert=round(free * spot["EUR"], 2))),
+        ]
+        if nxt:
+            d = min(nxt)
+            nd = dt.date.fromisoformat(d) + dt.timedelta(days=1)
+            out.append(("sensor.hodlhafen_naechste_steuerfrei", nd.isoformat(), {"friendly_name": "Nächste steuerfreie Bitcoin", "device_class": "date",
+                                                                               "icon": "mdi:calendar-check", "menge_btc": round(nxt[d], 8),
+                                                                               "in_tagen": (nd - today).days}))
+    return out
+
+
+def ha_publish():
+    """Meldet die Sensoren an Home Assistant (nur als Add-on mit Supervisor-Zugang)."""
+    if not SUP_TOKEN:
+        return False
+    try:
+        states = ha_states()
+        for eid, state, attr in states:
+            post_json(HA_URL + eid, {"state": state, "attributes": attr}, {"Authorization": "Bearer " + SUP_TOKEN}, timeout=15)
+        HA.update(last=time.time(), error=None, entities=[e[0] for e in states])
+        return True
+    except Exception as e:
+        HA.update(error=str(e)[:200])
+        log("Sensoren an Home Assistant fehlgeschlagen:", e)
+        return False
+
+
 def worker():
     while True:
         try:
             refresh_market()
+            ha_publish()
         except Exception:
             log("Fehler im Hintergrund:\n" + traceback.format_exc())
         time.sleep(options()["check_minutes"] * 60)
@@ -917,7 +1018,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 o = options()
                 ready = ai_ready(o)
                 return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True, "live": True, "chartAsk": True,
-                                       "news": ready, "backups": True, "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
+                                       "news": ready, "backups": True, "haSensors": bool(SUP_TOKEN), "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
                                        "ai_model": o["ai_model"] if ready else None, "updated": MARKET.get("updated", {})})
             if p == "/api/market" and method == "GET":
                 return self.send_json(market_payload())
@@ -929,6 +1030,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     return self.send_json({"error": "Ungültiger Schlüssel"}, 400)
                 if method == "PUT":
                     store_put(key, self.body())
+                    if key in ("ha:snapshot", "pl:floor"):
+                        threading.Thread(target=ha_publish, daemon=True).start()
                     return self.send_json({"ok": True})
                 if method == "DELETE":
                     store_put(key, None)
@@ -958,6 +1061,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"events": load_json("live_events.json", [])[-1500:]})
             if p == "/api/headlines" and method == "GET":
                 return self.send_json(headlines("force=1" in self.path))
+            if p == "/api/ha" and method == "GET":
+                return self.send_json({"on": bool(SUP_TOKEN), "last": HA["last"], "error": HA["error"],
+                                       "states": [{"id": e, "state": st, "name": a.get("friendly_name"), "unit": a.get("unit_of_measurement")} for e, st, a in ha_states()]})
             if p == "/api/indicators" and method == "GET":
                 return self.send_json(indicator_level() or {})
             return self.send_json({"error": "unbekannt"}, 404)

@@ -21,6 +21,9 @@ Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), e
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
+### Home Assistant
+- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.hodlhafen_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
+
 ### Analyse und Werkzeuge
 - Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten (auch 50 Tage und Pi Cycle Top), Hochs und Tiefs, Abstand vom Hoch, Halvings, Ereignissen, deinem Einstand und deinen Käufen; Zoom durch Aufziehen, Rechtsklick-Menü, Messfunktion und im Add-on 1-Tages- und 1-Wochen-Ansicht sowie „Frag den Chart“
 - Power-Law-Seite mit Zonen, Zeitreise, Fächerdiagramm und Zielkurs-Wahrscheinlichkeit

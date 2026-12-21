@@ -122,6 +122,20 @@
       var S = BN.server;
       if (S.on) el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Home-Assistant-Add-on"]),
         h("p", {}, ["Deine Daten liegen im Add-on (Version " + S.info.version + ") und sind Teil der Home-Assistant-Backups. Kurse kommen live. KI-Einordnung in Live-News: " + (S.info.news ? "an" : "aus (kein API-Schlüssel)") + "."])]));
+      if (S.on && S.info.haSensors) {
+        var sl = h("div", {}, [h("p", { class: "mut" }, ["Lade Sensoren …"])]);
+        el.appendChild(h("section", { class: "card", id: "ha-sensoren" }, [h("h2", {}, ["Sensoren in Home Assistant"]),
+          h("p", { class: "mut sm" }, ["Das Add-on meldet diese Werte alle paar Minuten an Home Assistant. Du findest sie unter Einstellungen → Entitäten und kannst sie in Dashboards und eigenen Automationen nutzen. Bestand, Gewinn und Steuerfrei-Termine kommen aus „Meine Käufe“ und werden aktualisiert, sobald du dort etwas änderst."]), sl]));
+        BN.server.req("GET", "api/ha").then(function (r) {
+          sl.innerHTML = "";
+          if (r.error) sl.appendChild(h("p", { class: "sm" }, ["⚠ Letzte Meldung fehlgeschlagen: " + r.error]));
+          sl.appendChild(r.states.length ? h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("tbody", {}, r.states.map(function (x) {
+            var v = typeof x.state === "number" ? x.state.toLocaleString("de-DE", { maximumFractionDigits: x.unit === "BTC" ? 8 : x.unit === "×" ? 3 : 2 }) : /^\d{4}-\d\d-\d\d$/.test(x.state) ? x.state.split("-").reverse().join(".") : x.state;
+            return h("tr", {}, [h("td", {}, [x.name]), h("td", {}, [v + (x.unit ? " " + x.unit : "")]), h("td", {}, [h("code", {}, [x.id])])]);
+          }))])])]) : h("p", { class: "mut" }, ["Noch keine Werte (der Kurs fehlt noch)."]));
+          if (r.last) sl.appendChild(h("p", { class: "mut sm" }, ["Zuletzt gemeldet: " + new Date(r.last * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr"]));
+        }).catch(function () { sl.innerHTML = ""; sl.appendChild(h("p", { class: "mut" }, ["Sensoren nicht abrufbar."])); });
+      }
       if (S.on && S.info.backups) {
         var bl = h("div", {}, [h("p", { class: "mut" }, ["Lade Sicherungen …"])]);
         el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Tagessicherungen"]),
@@ -188,7 +202,7 @@
       var fl = BN.store.get("pl:floor", null); if (fl) BN.model.setFloor(fl);   // eigener Faktor fürs untere Band
       BN.route(true);
       if (!BN.server.on) BN.live(function () { BN.route(true); });
-      else setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); }).catch(function () { }); }, 5 * 60000);
+      else { if (BN.server.info && BN.server.info.haSensors) BN.haSensor.sync(); setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); }).catch(function () { }); }, 5 * 60000); }
     });
   };
 })(typeof window !== "undefined" ? window : globalThis);
