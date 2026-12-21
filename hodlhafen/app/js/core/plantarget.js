@@ -114,7 +114,7 @@
       var o = per[k] || (per[k] = { invested: 0, bought: 0, sold: 0, soldFiat: 0, sales: [] }), b = Math.abs(+t.btc || 0);
       var fx = t.cur && t.cur !== cur ? BN.model.fx(cur) / BN.model.fx(t.cur) : 1;
       if (t.type === "buy") { o.bought += b; if (t.fiat != null && t.fiat !== "") o.invested += +t.fiat * fx; }
-      else if (t.type === "receive" || t.type === "start") o.bought += b;
+      else if (t.type === "receive" || t.type === "income" || t.type === "start") o.bought += b;
       else if (t.type === "sell" || t.type === "spend") { o.sold += b; if (t.fiat != null && t.fiat !== "") o.soldFiat += +t.fiat * fx; o.sales.push({ id: t.id, date: t.date, btc: b, type: t.type, fiat: t.fiat != null ? +t.fiat * fx : null }); }
       else if (t.type === "fee") o.sold += b;
     });

@@ -1,3 +1,9 @@
+## 1.7.0
+
+- Steuerplaner, Verluste über mehrere Jahre (Deutschland): Ein steuerpflichtiger Verlust geht zuerst ins Vorjahr zurück (abwählbar) und dann als Verlustvortrag in die Folgejahre. Die 1.000-€-Freigrenze wird vorher je Jahr geprüft: Bleibt ein Jahr darunter, ist es frei und der Vortrag bleibt stehen. Einen Vortrag aus Jahren vor deinen Buchungen trägst du unter „Steuerland und Regeln“ ein. Steuerjahr, Steuer-Anhang und „Verkauf durchspielen“ zeigen Vortrag, Rücktrag und Nutzung.
+- Neue Buchungsart „Ertrag“ für Staking, Zinsen, Mining und Prämien: Der Wert am Tag des Zuflusses zählt als sonstige Einkünfte (§ 22 Nr. 3 EStG, Freigrenze 256 € im Jahr, einstellbar), die erhaltenen Bitcoin bekommen diesen Wert als Einstand und eine eigene Haltefrist von einem Jahr. Steuerjahr, Steuer-Anhang und CSV listen die Erträge.
+- CSV-Import: Staking, Rewards, Zinsen, Mining, Bonus und Cashback werden als „Ertrag“ erkannt, Geschenke und Lohn weiter als „Erhalten“.
+
 ## 1.6.2
 
 - Crash-Rechnung wie bei der Referenz: „−75 % im Jahr X“ heißt jetzt 75 % unter dem Kurs des Vorjahres (vorher: unter dem Modellkurs desselben Jahres). Damit stimmen Stress-Test, Belastungsgrenze und „Verkaufen oder beleihen?“ mit der Referenz überein (z. B. Entnahme-Standardplan: „kein Puffer“ im Jahr 2028, Crash zum ungünstigsten Zeitpunkt reicht bis 2031; Beleihen im Crash LTV 82,5 %).

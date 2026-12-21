@@ -235,7 +235,7 @@
     ".kf-list{list-style:none;margin:0;padding:0}.kf-list li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}" +
     ".kf-list .kf-l1{display:flex;flex-direction:column}.kf-list small{color:var(--mut)}" +
     ".kf-tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;background:var(--bg2);color:var(--ink);white-space:nowrap}" +
-    ".kf-tag.buy,.kf-tag.receive,.kf-tag.start{background:light-dark(#e6f6ea,#10291a);color:var(--good)}.kf-tag.sell,.kf-tag.spend,.kf-tag.fee{background:light-dark(#fde8ef,#32121f);color:var(--bad)}.kf-tag.transfer{background:var(--acc2);color:var(--acc)}" +
+    ".kf-tag.buy,.kf-tag.receive,.kf-tag.income,.kf-tag.start{background:light-dark(#e6f6ea,#10291a);color:var(--good)}.kf-tag.sell,.kf-tag.spend,.kf-tag.fee{background:light-dark(#fde8ef,#32121f);color:var(--bad)}.kf-tag.transfer{background:var(--acc2);color:var(--acc)}" +
     ".kf-b{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}.kf-b.ok,.kf-b.gut{background:light-dark(#e6f6ea,#10291a);color:var(--good)}.kf-b.dup,.kf-b.skip,.kf-b.merged,.kf-b.mittel,.kf-b.open{background:var(--bg2);color:var(--mut)}.kf-b.nonbtc{background:var(--acc2);color:var(--acc)}.kf-b.error,.kf-b.schwach,.kf-b.diff{background:light-dark(#fde8ef,#32121f);color:var(--bad)}.kf-b.mittel{background:light-dark(#fff5d6,#2c2508);color:var(--warn)}" +
     ".kf-pos{color:var(--good)}.kf-neg{color:var(--bad)}" +
     ".kf-bars{display:flex;flex-direction:column;gap:8px}.kf-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14px}.kf-bar i{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:var(--bg2);overflow:hidden}.kf-bar i span{display:block;height:100%;background:var(--btc)}" +
@@ -794,14 +794,14 @@
       }
       function draw2() {
         body.innerHTML = "";
-        var T = F0.type, more = ["receive", "spend", "fee", "start"];
+        var T = F0.type, more = ["receive", "income", "spend", "fee", "start"];
         var moreSel = h("select", { "aria-label": "Weitere Arten", onchange: function () { if (moreSel.value) { F0.type = moreSel.value; draw2(); } } },
           [h("option", { value: "" }, ["Weitere Arten …"])].concat(more.map(function (k) { return h("option", { value: k, selected: k === T }, [L().TYPES[k].label]); })));
         body.appendChild(h("div", { class: "row", style: "margin-top:0" }, [h("div", { class: "seg", role: "group", "aria-label": "Art" }, ["buy", "sell", "transfer"].map(function (k) {
           return h("button", { type: "button", class: k === T ? "on" : "", onclick: function () { F0.type = k; draw2(); } }, [L().TYPES[k].label]);
         })), moreSel]));
         var hint = { buy: "Bitcoin gekauft – mit Betrag inklusive Gebühren.", sell: "Bitcoin verkauft – Betrag, den du erhalten hast.", transfer: "Zwischen zwei eigenen Wallets verschoben. Das Kaufdatum wandert mit, steuerlich ist das kein Verkauf.",
-          receive: "Geschenk, Lohn oder Belohnung – Wert am Tag des Eingangs.", spend: "Mit Bitcoin bezahlt – zählt steuerlich wie ein Verkauf.", fee: "Gebühr in BTC, die von der Wallet abging.", start: "Bestand, dessen einzelne Käufe du nicht mehr weißt." }[T];
+          receive: "Geschenk oder Lohn – Wert am Tag des Eingangs.", income: "Staking, Zinsen, Mining oder Prämien – zählt beim Zufluss als sonstige Einkünfte (Freigrenze 256 € im Jahr) und startet eine eigene Haltefrist.", spend: "Mit Bitcoin bezahlt – zählt steuerlich wie ein Verkauf.", fee: "Gebühr in BTC, die von der Wallet abging.", start: "Bestand, dessen einzelne Käufe du nicht mehr weißt." }[T];
         body.appendChild(h("p", { class: "mut sm", style: "margin:4px 0 12px" }, [hint]));
         var dIn = h("input", { type: "date", value: F0.date || "", max: today(), min: "2009-01-03", oninput: function () { F0.date = dIn.value; check(false); } });
         var grid = h("div", { class: "kf-form" }, [
@@ -812,7 +812,7 @@
           T === "transfer" ? fld("Netzwerkgebühr", h("div", { class: "fw" }, [numIn("feeBtc", "btc", "z. B. 0,00002"), h("span", { class: "sx" }, ["BTC"])]), false, "Geht zusätzlich von der Start-Wallet ab.") : null
         ]);
         if (T !== "transfer" && T !== "fee") {
-          var lbl = { buy: "Bezahlt (inkl. Gebühren)", sell: "Erhalten (nach Gebühren)", receive: "Wert am Tag (optional)", spend: "Gegenwert (optional)", start: "Einstand (optional)" }[T];
+          var lbl = { buy: "Bezahlt (inkl. Gebühren)", sell: "Erhalten (nach Gebühren)", receive: "Wert am Tag (optional)", income: "Wert am Tag (optional)", spend: "Gegenwert (optional)", start: "Einstand (optional)" }[T];
           var fIn = numIn("fiat", "money", T === "buy" ? "z. B. 250" : "leer = Kurs vom Tag");
           grid.appendChild(fld(lbl, h("div", { class: "kf-inl" }, [fIn, curSel(F0.cur, function (c) { F0.cur = c; check(false); })]), true));
           grid.appendChild(h("div", { class: "fld wide" }, [h("button", { type: "button", class: "lnk", style: "align-self:flex-start;padding-left:0", onclick: function () {

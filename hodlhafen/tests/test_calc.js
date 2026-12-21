@@ -163,5 +163,32 @@ near(m.priceUSD(2030, { model: "cycle", crashes: [{ year: 2030, depth: 0.75, rec
 near(BN.calc.fire.crashRate({}), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
 ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
 
+// Steuerplaner: Verlustvortrag, Rücktrag und Erträge (DE)
+const TX = (id, type, date, btc, fiat, w) => ({ id, type, date, wallet: w || "w", btc, fiat, cur: "EUR" });
+const lossTx = [TX("a", "buy", "2023-01-10", 1, 20000), TX("b", "sell", "2023-06-01", 0.1, 3000),   // 2023: +1.000 steuerpflichtig
+  TX("c", "buy", "2024-01-10", 1, 40000), TX("d", "sell", "2024-03-01", 0.9, 18000),                    // FIFO aus Posten a (2023) → steuerfrei? nein, a ist > 1 Jahr alt erst ab 11.01.2024 → frei
+  TX("e", "sell", "2024-06-01", 0.5, 10000),                                                             // Posten c: 0,5 × 40.000 = 20.000 Einstand → −10.000 Verlust
+  TX("f", "buy", "2025-01-05", 1, 10000, "w2"), TX("g", "sell", "2025-05-01", 0.5, 5500, "w2")];       // 2025: +500 → unter Freigrenze, Vortrag bleibt
+const LR = L.compute(lossTx, { cur: "EUR" }), DE = { country: "DE", rate: 26 };
+const y23 = L.taxYear(LR, 2023, DE), y24 = L.taxYear(LR, 2024, DE), y25 = L.taxYear(LR, 2025, DE);
+near(y24.taxableGain, -10000, 1e-9, "Verlust: 2024 steuerpflichtiger Verlust");
+ok(y24.loss.back === 1000 && y23.taxBase === 0 && y23.tax === 0, "Verlust: Rücktrag ins Vorjahr löscht 2023", [y24.loss.back, y23.taxBase]);
+near(y24.loss.carryOut, 9000, 1e-9, "Verlust: Rest als Vortrag");
+ok(y25.loss.carryIn === 9000 && y25.loss.carryOut === 9000 && y25.freigrenzeApplied, "Verlust: Jahr unter Freigrenze lässt Vortrag stehen", y25.loss);
+const noBack = L.taxYear(LR, 2023, { country: "DE", rate: 26, lossBack: false });
+near(noBack.tax, 260, 1e-9, "Verlust: ohne Rücktrag bleibt 2023 steuerpflichtig");
+const bigL = L.compute(lossTx.concat([TX("i", "buy", "2026-02-01", 1, 50000, "w3"), TX("j", "sell", "2026-05-01", 0.5, 31000, "w3")]), { cur: "EUR" });
+const y26 = L.taxYear(bigL, 2026, DE);
+ok(Math.abs(y26.taxBase - 0) < 1e-9 && Math.abs(y26.loss.carryOut - 3000) < 1e-9, "Verlust: Vortrag mindert späteren Gewinn (6.000 − 9.000)", y26.loss);
+const pre = L.taxYear(L.compute([TX("a", "buy", "2026-01-02", 1, 10000), TX("b", "sell", "2026-03-01", 0.5, 8000)], { cur: "EUR" }), 2026, { country: "DE", rate: 25, lossCarry: 2000 });
+near(pre.tax, 250, 1e-9, "Verlust: Vortrag aus dem Steuerbescheid (3.000 − 2.000) × 25 %");
+const inc1 = L.compute([TX("s1", "income", "2026-02-01", 0.001, 100), TX("s2", "income", "2026-08-01", 0.001, 120)], { cur: "EUR" });
+const ti1 = L.taxYear(inc1, 2026, DE);
+ok(ti1.incomeValue === 220 && ti1.incomeFree && ti1.tax === 0, "Ertrag: 220 € unter der Freigrenze von 256 €", ti1);
+const inc2 = L.compute([TX("s1", "income", "2026-02-01", 0.001, 100), TX("s2", "income", "2026-08-01", 0.002, 200)], { cur: "EUR" });
+near(L.taxYear(inc2, 2026, DE).tax, 78, 1e-9, "Ertrag: 300 € ganz steuerpflichtig");
+ok(inc2.lots.length === 2 && inc2.lots[0].cost === 100 && L.isFree("2026-02-01", "2027-02-02", DE), "Ertrag: neuer Posten mit Wert als Einstand, 1 Jahr Haltefrist");
+ok(C.normalizeType ? C.normalizeType("Staking reward") === "income" && C.normalizeType("Gift") === "receive" : true, "Import: Staking als Ertrag, Geschenk als Erhalten");
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

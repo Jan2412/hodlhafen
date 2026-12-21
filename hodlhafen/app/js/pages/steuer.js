@@ -41,8 +41,9 @@
   }
   // Zusätzliche Steuer im Jahr, wenn die gedachten Veräußerungen dazukommen (mit Freigrenze, wie BN.ledger.taxYear)
   function extraTax(res, R, year, fakes) {
-    var base = L().taxYear(res, year, R), after = L().taxYear({ disposals: res.disposals.concat(fakes) }, year, R);
-    return { tax: after.tax - base.tax, before: base, after: after };
+    var res2 = Object.assign({}, res, { disposals: res.disposals.concat(fakes) });
+    var base = L().taxYear(res, year, R), after = L().taxYear(res2, year, R);
+    return { tax: L().taxWithPrev(res2, year, R) - L().taxWithPrev(res, year, R), before: base, after: after };
   }
 
   /* Gesamtauswertung zum Stichtag onDate mit Kurs price (Währung cur) */
@@ -87,7 +88,7 @@
   }
   // Jahre mit Veräußerungen (absteigend), aktuelles Jahr immer dabei
   function years(res, cy) {
-    var s = {}; s[cy] = 1; res.disposals.forEach(function (d) { s[+d.date.slice(0, 4)] = 1; });
+    var s = {}; s[cy] = 1; res.disposals.concat(res.incomes || []).forEach(function (d) { s[+d.date.slice(0, 4)] = 1; });
     return Object.keys(s).map(Number).sort(function (a, b) { return b - a; });
   }
   // Zeilen des Steuer-Anhangs aus BN.ledger.taxYear
@@ -99,9 +100,12 @@
   function dec(v, n) { return (Math.round(v * Math.pow(10, n)) / Math.pow(10, n)).toFixed(n).replace(".", ","); }
   var HEAD = ["Kaufdatum", "Verkaufsdatum", "Art", "Wallet", "Menge (BTC)", "Einstand", "Erlös", "Gewinn", "Status", "Haltedauer (Tage)"];
   function rowCells(r, wname, moneyFn) {
+    if (r.type === "income") return [fmtDate(r.date), "", "Ertrag (Staking/Zinsen)", wname ? wname(r.wallet) : r.wallet, dec(r.btc, 8), "", moneyFn(r.value), moneyFn(r.value), "sonstige Einkünfte", ""];
     return [fmtDate(r.acquired), fmtDate(r.date), r.type === "spend" ? "Ausgabe" : "Verkauf", wname ? wname(r.wallet) : r.wallet, dec(r.btc, 8),
       moneyFn(r.cost), moneyFn(r.proceeds), moneyFn(r.gain), r.free ? "steuerfrei" : "steuerpflichtig", String(r.holdDays)];
   }
+  // Erträge des Jahres als Zeilen für CSV und Anhang
+  function incomeRows(ty) { return (ty.incomes || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) { return Object.assign({ type: "income" }, x); }); }
   // CSV (Semikolon, Dezimalkomma) für die Steuerberatung
   function csv(rows, cur, wname) {
     var q = function (s) { s = String(s); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -124,7 +128,7 @@
   }
 
   BN.steuer = { holdText: holdText, rateAt: rateAt, longFrom: longFrom, betterFrom: betterFrom, fakeDisposal: fakeDisposal, extraTax: extraTax, analyze: analyze,
-    upcoming: upcoming, years: years, annexRows: annexRows, csv: csv, tsv: tsv, simulate: simulate, fmtDate: fmtDate, addDays: addDays, daysBetween: daysBetween };
+    upcoming: upcoming, years: years, annexRows: annexRows, incomeRows: incomeRows, csv: csv, tsv: tsv, simulate: simulate, fmtDate: fmtDate, addDays: addDays, daysBetween: daysBetween };
 
   /* ====================== Seite ====================== */
   if (!BN.page || typeof document === "undefined") return;
@@ -217,7 +221,9 @@
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Steuerplaner"]), h("div", { html:
           "<p>Grundlage sind deine Buchungen aus <a href=\"#kaeufe\">Meine Käufe</a>. Verkäufe werden je Wallet nach FIFO zugeordnet: zuerst gehen die ältesten Bitcoin raus. Umbuchungen zwischen eigenen Wallets behalten das ursprüngliche Kaufdatum.</p>" +
           "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 €. Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
-          "<p>Alle Werte sind vereinfacht gerechnet (ohne Kirchensteuer, Soli-Details, Verlustvorträge oder andere private Veräußerungen) – eine Rechenhilfe, keine Steuerberatung.</p>" })])
+          "<p><b>Verluste:</b> Ein steuerpflichtiger Verlust mindert zuerst die Gewinne desselben Jahres. Was übrig bleibt, geht ins Vorjahr zurück und danach als Verlustvortrag in die Folgejahre. Die Freigrenze prüft der Steuerplaner vorher: Bleibt ein Jahr darunter, ist es frei und der Vortrag bleibt stehen. Einen Vortrag aus Jahren vor deinen Buchungen trägst du unter „Steuerland und Regeln“ ein.</p>" +
+          "<p><b>Staking, Zinsen, Mining:</b> Buche solche Eingänge als „Ertrag“. Ihr Wert am Tag des Zuflusses zählt als sonstige Einkünfte. Unter 256 € im Jahr bleiben sie frei, darüber zählt alles. Die erhaltenen Bitcoin starten eine eigene Haltefrist von einem Jahr.</p>" +
+          "<p>Alle Werte sind vereinfacht gerechnet (ohne Kirchensteuer, Soli-Details und ohne andere private Veräußerungen oder sonstige Einkünfte außerhalb deiner Buchungen) – eine Rechenhilfe, keine Steuerberatung.</p>" })])
       ]);
     }
     function disc() { return h("p", { class: "disc" }, ["Rechenhilfe, keine Steuerberatung. Steuerregeln vereinfacht; für deine Erklärung zählt die Beratung durch eine Fachperson."]); }
@@ -305,7 +311,7 @@
       if (A.loss.length) {
         var tl = A.loss.reduce(function (a, x) { return a + x.loss; }, 0), yr = A.yearNow;
         loss.appendChild(h("p", { class: "sm" }, [A.loss.length + " Posten liegen im Minus (zusammen " + money(tl) + ") und sind noch nicht frei. Verkaufst du sie vor Ablauf der Frist, kannst du den Verlust mit steuerpflichtigen Gewinnen desselben Jahres verrechnen. " +
-          (yr.taxableGain > 0 ? "Bisher hast du " + ctx.today.slice(0, 4) + " " + money(yr.taxableGain) + " steuerpflichtigen Gewinn realisiert." : "In " + ctx.today.slice(0, 4) + " hast du bisher keinen steuerpflichtigen Gewinn – ein Verkauf spart deshalb aktuell keine Steuer.")]));
+          (yr.taxableGain > 0 ? "Bisher hast du " + ctx.today.slice(0, 4) + " " + money(yr.taxableGain) + " steuerpflichtigen Gewinn realisiert." : ctx.R.country === "DE" ? "In " + ctx.today.slice(0, 4) + " hast du bisher keinen steuerpflichtigen Gewinn. Ein Verlust geht dann ins Vorjahr zurück oder als Verlustvortrag in die Folgejahre." : "In " + ctx.today.slice(0, 4) + " hast du bisher keinen steuerpflichtigen Gewinn – ein Verkauf spart deshalb aktuell keine Steuer.")]));
         loss.appendChild(h("ul", { class: "sm" }, A.loss.slice(0, max).map(function (x) {
           return h("li", {}, [h("b", {}, [btcF(x.lot.btc)]), " vom " + fmtDate(x.lot.acquired) + ": " + money(x.loss) + (x.deadline ? ", nutzbar bis " + fmtDate(addDays(x.deadline, -1)) : "") + (x.saves > 0 ? " – spart " + money(x.saves) + " Steuer" : "")]);
         })));
@@ -348,13 +354,30 @@
         }))])]);
     }
     function yearKpis(ty, ctx) {
-      var R = ctx.R;
-      return BN.ui.kpis([
+      var R = ctx.R, L0 = ty.loss, de = R.country === "DE";
+      var gainSub = de ? (ty.freigrenzeApplied ? "unter der Freigrenze von " + money(R.freigrenze || 0) + " – bleibt frei" : "Freigrenze " + money(R.freigrenze || 0)) : null;
+      if (de && L0 && (L0.used > 0 || L0.fromNext > 0)) gainSub = "nach Verlustverrechnung " + money(ty.taxBase);
+      var list = [
         { label: "Erlöse", value: money(ty.proceeds), sub: ty.rows.length + " Veräußerung(en)" },
         { label: "Gewinn steuerfrei", value: money(ty.freeGain), tone: ty.freeGain > 0 ? "good" : null },
-        { label: "Gewinn steuerpflichtig", value: money(ty.taxableGain), sub: R.country === "DE" ? (ty.freigrenzeApplied ? "unter der Freigrenze von " + money(R.freigrenze || 0) + " – bleibt frei" : "Freigrenze " + money(R.freigrenze || 0)) : null, tone: ty.taxableGain > 0 ? "bad" : null },
-        { label: "Steuer (geschätzt)", value: money(ty.tax), sub: R.country === "US" ? "short " + pctR(R.shortRate / 100) + ", long " + pctR(R.rate / 100) : "Satz " + pctR((+R.rate || 0) / 100), tone: ty.tax > 0 ? "bad" : "good" }
-      ]);
+        { label: "Gewinn steuerpflichtig", value: money(ty.taxableGain), sub: gainSub, tone: ty.taxableGain > 0 ? "bad" : null },
+        { label: "Steuer (geschätzt)", value: money(ty.tax), sub: R.country === "US" ? "short " + pctR(R.shortRate / 100) + ", long " + pctR(R.rate / 100) : "Satz " + pctR((+R.rate || 0) / 100) + (ty.incomeTax > 0 ? ", davon " + money(ty.incomeTax) + " auf Erträge" : ""), tone: ty.tax > 0 ? "bad" : "good" }
+      ];
+      if (de && L0 && (L0.carryIn > 0 || L0.carryOut > 0 || L0.back > 0 || L0.fromNext > 0)) {
+        var parts = [];
+        if (L0.carryIn > 0) parts.push("aus Vorjahren " + money(L0.carryIn));
+        if (L0.used > 0) parts.push("genutzt " + money(L0.used));
+        if (L0.fromNext > 0) parts.push("Rücktrag aus " + (ty.year + 1) + " " + money(L0.fromNext));
+        if (L0.back > 0) parts.push("ins Vorjahr " + money(L0.back));
+        list.push({ label: "Verlustvortrag Ende " + ty.year, value: money(L0.carryOut), sub: parts.join(" · "), tone: L0.carryOut > 0 ? "good" : null });
+      }
+      if (ty.incomeValue > 0) list.push({ label: "Erträge (Staking, Zinsen)", value: money(ty.incomeValue), sub: !ty.incomeCounted ? "in " + R.label + " hier nicht gerechnet" : de ? (ty.incomeFree ? "unter der Freigrenze von " + money(R.incomeFreigrenze || 0) + " – bleibt frei" : "über der Freigrenze von " + money(R.incomeFreigrenze || 0) + " – Steuer " + money(ty.incomeTax)) : "Steuer " + money(ty.incomeTax), tone: ty.incomeFree ? "good" : ty.incomeTax > 0 ? "bad" : null });
+      return BN.ui.kpis(list);
+    }
+    function incomeTable(rows, ctx) {
+      return h("div", { class: "scroll" }, [h("table", { class: "data" }, [
+        h("thead", {}, [h("tr", {}, ["Zufluss", "Wallet", "Menge", "Wert am Tag", "Notiz"].map(function (x) { return h("th", {}, [x]); }))]),
+        h("tbody", {}, rows.map(function (r) { return h("tr", {}, [h("td", {}, [fmtDate(r.date)]), h("td", {}, [ctx.wname(r.wallet)]), h("td", {}, [btcF(r.btc)]), h("td", {}, [money(r.value)]), h("td", {}, [r.note || ""])]); }))])]);
     }
     function secYear(main, ctx) {
       var box = h("section", { class: "card", style: "margin-top:0" }, [h("h2", {}, ["Steuerjahr"]), yearPick(ctx)]);
@@ -363,6 +386,9 @@
       if (rows.length) box.appendChild(annexTable(rows, ctx));
       else box.appendChild(h("p", { class: "mut" }, ["In " + S.year + " hast du keine Bitcoin verkauft oder ausgegeben."]));
       box.appendChild(h("p", { class: "mut sm" }, ["Zuordnung nach FIFO je Wallet. Umbuchungen gelten nicht als Verkauf; Netzwerkgebühren werden hier nicht als Veräußerung gezählt."]));
+      var inc = incomeRows(ty);
+      if (inc.length) { box.appendChild(h("h3", {}, ["Erträge " + S.year + " (Staking, Zinsen, Mining)"])); box.appendChild(incomeTable(inc, ctx));
+        box.appendChild(h("p", { class: "mut sm" }, [ctx.R.country === "DE" ? "Sonstige Einkünfte nach § 22 Nr. 3 EStG, bewertet am Tag des Zuflusses. Die Freigrenze von " + money(ctx.R.incomeFreigrenze || 0) + " gilt für alle solchen Einkünfte zusammen, auch außerhalb von Bitcoin." : "Bewertet am Tag des Zuflusses."])); }
       box.appendChild(h("div", { class: "row" }, [h("button", { class: "btn pri", onclick: function () { openAnnex(ctx, S.year); } }, ["Steuer-Anhang öffnen"]), csvButtons(ctx, S.year)]));
       main.appendChild(box);
     }
@@ -412,7 +438,7 @@
       ]));
       var yb = r.yearBefore, ya = r.yearAfter;
       box.appendChild(h("p", { class: "sm" }, ["Steuerjahr " + o.date.slice(0, 4) + ": steuerpflichtiger Gewinn vorher " + money(yb.taxableGain) + ", nachher " + money(ya.taxableGain) + "; Steuer vorher " + money(yb.tax) + ", nachher " + money(ya.tax) + "." +
-        (ctx.R.country === "DE" && ya.freigrenzeApplied ? " Du bleibst unter der Freigrenze." : ctx.R.country === "DE" && !yb.freigrenzeApplied && yb.taxableGain > 0 && yb.taxableGain < (ctx.R.freigrenze || 0) ? " Achtung: Mit diesem Verkauf rutschst du über die Freigrenze – dann zählt der ganze Gewinn des Jahres." : "")]));
+        (ctx.R.country === "DE" && ya.loss && ya.loss.carryOut > yb.loss.carryOut ? " Der Verlust geht als Vortrag in die Folgejahre (" + money(ya.loss.carryOut - yb.loss.carryOut) + ") und mindert dort spätere steuerpflichtige Gewinne." : "") + (ctx.R.country === "DE" && ya.loss && ya.loss.back > yb.loss.back ? " " + money(ya.loss.back - yb.loss.back) + " Verlust gehen ins Vorjahr zurück – das ist in der zusätzlichen Steuer schon eingerechnet." : "") + (ctx.R.country === "DE" && ya.freigrenzeApplied ? " Du bleibst unter der Freigrenze." : ctx.R.country === "DE" && !yb.freigrenzeApplied && yb.taxableGain > 0 && yb.taxableGain < (ctx.R.freigrenze || 0) ? " Achtung: Mit diesem Verkauf rutschst du über die Freigrenze – dann zählt der ganze Gewinn des Jahres." : "")]));
       box.appendChild(h("h3", {}, ["Welche Posten verkauft würden"]));
       box.appendChild(annexTable(r.disposals.map(function (d) { return Object.assign({ free: L().isFree(d.acquired, d.date, ctx.R) }, d); }), ctx));
       var wl = ctx.A.wait.filter(function (w) { return r.disposals.some(function (d) { return d.acquired === w.lot.acquired && !L().isFree(d.acquired, d.date, ctx.R); }); });
@@ -451,13 +477,18 @@
       var num = function (id, label, help, type, opts) { return h("div", { class: "fld" }, [h("label", { for: "f-" + id }, [label]), BN.ui.input(Object.assign({ id: id, label: label, type: type || "pct", dec: 1, min: 0, max: 60 }, opts || {}), view, function (k, v) { var p = {}; p[k] = v; save(p); }), help ? h("small", {}, [help]) : null]); };
       if (R.country !== "CH") f.push(num("rate", R.country === "US" ? "Long-term-Satz" : "Steuersatz", R.country === "DE" ? "persönlicher Satz inkl. Soli/Kirchensteuer, vereinfacht" : null));
       if (R.country === "US") f.push(num("shortRate", "Short-term-Satz", "persönlicher Einkommensteuersatz"));
-      if (R.country === "DE") f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €", "money", { max: 1e6 }));
+      if (R.country === "DE") {
+        f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €", "money", { max: 1e6 }));
+        f.push(num("incomeFreigrenze", "Freigrenze Erträge pro Jahr", "Staking, Zinsen, Mining: 256 €", "money", { max: 1e6 }));
+        f.push(num("lossCarry", "Verlustvortrag aus früheren Jahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
+        f.push(h("div", { class: "fld" }, [h("label", {}, ["Verlustrücktrag"]), BN.ui.input({ id: "lossBack", type: "check", label: "Verlustrücktrag", text: "Verluste zuerst ins Vorjahr zurücktragen" }, { lossBack: R.lossBack !== false }, function (k, v) { save({ lossBack: v }); }), h("small", {}, ["gesetzlicher Normalfall; abwählen, wenn du darauf verzichtest"])]));
+      }
       if (R.country === "XX") f.push(num("holdYears", "Haltefrist", "0 = keine Haltefrist", "num", { suffix: "Jahre", max: 50, dec: 0 }));
       main.appendChild(h("section", { class: "card", style: "margin-top:0" }, [h("h2", {}, ["Steuerland und Regeln"]), h("div", { class: "st-form" }, f), h("h3", {}, ["So gilt die Regel"]), ruleGraphic(R),
         h("p", { class: "sm" }, [R.note]), h("p", { class: "mut sm" }, ["Die Einstellung gilt für alle Seiten unter „Mein Bitcoin“. Vereinfacht gerechnet – keine Steuerberatung."])]));
     }
     function csvButtons(ctx, year) {
-      var make = function () { return csv(annexRows(L().taxYear(ctx.A.res, year, ctx.R)), ctx.cur, ctx.wname); };
+      var make = function () { var ty = L().taxYear(ctx.A.res, year, ctx.R); return csv(annexRows(ty).concat(incomeRows(ty)), ctx.cur, ctx.wname); };
       return h("span", { class: "row", style: "margin:0" }, [
         h("button", { class: "btn", onclick: function () { BN.ui.download("bitcoin-veraeusserungen-" + year + ".csv", "\ufeff" + make(), "text/csv;charset=utf-8"); } }, ["CSV herunterladen"]),
         h("button", { class: "btn ghost", onclick: function () { BN.ui.copyText(make()); } }, ["CSV kopieren"])]);
@@ -474,15 +505,20 @@
         h("p", { class: "mut" }, ["Erstellt am " + fmtDate(ctx.today) + " · Steuerland " + R.label + " · Beträge in " + ctx.cur + " · Zuordnung FIFO je Wallet"]),
         yearKpis(ty, ctx),
         rows.length ? annexTable(rows, ctx) : h("p", {}, ["Keine Veräußerungen im Jahr " + year + "."]),
+        incomeRows(ty).length ? h("h3", {}, ["Erträge (Staking, Zinsen, Mining)"]) : null,
+        incomeRows(ty).length ? incomeTable(incomeRows(ty), ctx) : null,
         h("p", { class: "disc" }, ["Rechenhilfe, keine Steuerberatung. Bitte prüfe die Angaben mit deinen Belegen."])
       ]);
       var text = function () {
         return ["Steuer-Anhang Bitcoin " + year, "Steuerland: " + R.label + ", Beträge in " + ctx.cur, "Erlöse: " + money(ty.proceeds), "Gewinn steuerfrei: " + money(ty.freeGain),
-          "Gewinn steuerpflichtig: " + money(ty.taxableGain) + (ty.freigrenzeApplied ? " (unter Freigrenze)" : ""), "Steuer (geschätzt): " + money(ty.tax), "", tsv(rows, ctx.cur, ctx.wname), "", "Rechenhilfe, keine Steuerberatung."].join("\n");
+          "Gewinn steuerpflichtig: " + money(ty.taxableGain) + (ty.freigrenzeApplied ? " (unter Freigrenze)" : ""),
+          ty.loss && (ty.loss.carryIn > 0 || ty.loss.carryOut > 0 || ty.loss.back > 0 || ty.loss.fromNext > 0) ? "Verluste: Vortrag zu Jahresbeginn " + money(ty.loss.carryIn) + ", genutzt " + money(ty.loss.used) + ", Rücktrag ins Vorjahr " + money(ty.loss.back) + ", Rücktrag aus dem Folgejahr " + money(ty.loss.fromNext) + ", Vortrag zum Jahresende " + money(ty.loss.carryOut) : null,
+          ty.incomeValue > 0 ? "Erträge (Staking, Zinsen, Mining): " + money(ty.incomeValue) + (ty.incomeFree ? " (unter Freigrenze)" : "") : null,
+          "Steuer (geschätzt): " + money(ty.tax), "", tsv(rows.concat(incomeRows(ty)), ctx.cur, ctx.wname), "", "Rechenhilfe, keine Steuerberatung."].filter(function (x) { return x != null; }).join("\n");
       };
       BN.ui.modal("Steuer-Anhang " + year, body, { wide: true, buttons: [
         h("button", { class: "btn", onclick: function () { BN.ui.copyText(text()); } }, ["Kopieren"]),
-        h("button", { class: "btn", onclick: function () { BN.ui.download("bitcoin-veraeusserungen-" + year + ".csv", "\ufeff" + csv(rows, ctx.cur, ctx.wname), "text/csv;charset=utf-8"); } }, ["CSV"]),
+        h("button", { class: "btn", onclick: function () { BN.ui.download("bitcoin-veraeusserungen-" + year + ".csv", "\ufeff" + csv(rows.concat(incomeRows(ty)), ctx.cur, ctx.wname), "text/csv;charset=utf-8"); } }, ["CSV"]),
         h("button", { class: "btn pri", onclick: function () { document.body.classList.add("printing"); try { window.print(); } catch (e) { BN.ui.toast("Drucken ist hier gesperrt – nutze „Kopieren“."); } setTimeout(function () { document.body.classList.remove("printing"); }, 500); } }, ["Drucken / PDF"])
       ] });
     }

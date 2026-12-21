@@ -205,13 +205,14 @@
     var p = pairParts(x); return !!p && /^(XXBT|XBT|BTC|BITCOIN)$/.test(p.base);
   }
 
-  // Art normalisieren → buy, sell, receive, deposit, withdrawal, spend, fee, transfer, start, trade, move, '' (leer), unknown
+  // Art normalisieren → buy, sell, receive, income, deposit, withdrawal, spend, fee, transfer, start, trade, move, '' (leer), unknown
   // Wortanfang beachten (auch bei Umlauten), damit z. B. „Multiple“ nicht als „tip“ zählt
   function W(alts) { return new RegExp("(^|[^a-z0-9äöüß])(" + alts + ")"); }
   var RX = {
     transfer: W("umbuchung|übertrag zwischen|own wallet"), start: W("startbestand|anfangsbestand|opening balance|opening"),
     sell: W("sell|verkauf|sold|sale\\b"), buy: W("buy|kauf|einkauf|purchase|bought|sparplan|savings|recurring|exchange\\b|order\\b"),
-    receive: W("reward|staking|stake\\b|income|interest|zins|airdrop|gift|geschenk|lohn\\b|salary|mining|bonus|cashback|learn|belohnung|erhalten|referral|fork\\b|earn|tip\\b|tips\\b"),
+    income: W("reward|staking|stake\\b|income|interest|zins|mining|bonus|cashback|learn|belohnung|referral|earn|lending|ertrag|prämie"),
+    receive: W("airdrop|gift|geschenk|lohn\\b|salary|erhalten|fork\\b|tip\\b|tips\\b"),
     withdrawal: W("withdraw|auszahl|send\\b|sent\\b|versand|abhebung|outgoing|ausgang"), deposit: W("deposit|einzahl|einlage|receiv|empfang|incoming|eingang"),
     spend: W("spend|ausgabe|payment|zahlung|bezahl"), trade: W("trade|convert|swap|tausch|handel|match\\b"), move: W("transfer")
   };
@@ -222,6 +223,7 @@
     if (RX.start.test(x)) return "start";
     if (RX.sell.test(x)) return "sell";
     if (RX.buy.test(x)) return "buy";
+    if (RX.income.test(x)) return "income";
     if (RX.receive.test(x)) return "receive";
     if (RX.withdrawal.test(x)) return "withdrawal";
     if (RX.deposit.test(x)) return "deposit";
@@ -406,7 +408,7 @@
         else { row.status = "skip"; row.reason = "Auszahlung – nach Einstellung übersprungen"; counts.skip++; return; }
       }
       if (kind === "transfer" && (!toWallet || toWallet === wallet)) { row.status = "skip"; row.reason = "Umbuchung ohne Ziel-Wallet"; counts.skip++; return; }
-      if (["buy", "sell", "receive", "spend", "fee", "transfer", "start"].indexOf(kind) < 0) { row.status = "skip"; row.reason = "Art nicht erkannt" + (o.typeRaw ? ": „" + o.typeRaw + "“" : ""); counts.skip++; return; }
+      if (["buy", "sell", "receive", "income", "spend", "fee", "transfer", "start"].indexOf(kind) < 0) { row.status = "skip"; row.reason = "Art nicht erkannt" + (o.typeRaw ? ": „" + o.typeRaw + "“" : ""); counts.skip++; return; }
       var cur = o.cur || defCur, fiat = o.fiat != null ? Math.abs(o.fiat) : null, note = o.note || "", estimated = false;
       if (fiat != null && !SUPPORTED[cur]) { note = (note ? note + " · " : "") + "Betrag " + fiat + " " + cur + " nicht übernommen"; fiat = null; cur = defCur; }
       if (fiat != null && o.feeFiat && (o.feeCur == null || o.feeCur === cur) && !feeIncluded) {
@@ -455,7 +457,7 @@
             o.kind = amt > 0 ? "buy" : "sell"; o.fiat = null; o.btc = amt > 0 ? amt - fee : Math.abs(amt) + fee;
           } else {
             if (ty === "move" || ty === "deposit" || ty === "withdrawal" || ty === "transfer" || ty === "") o.kind = amt > 0 ? "deposit" : "withdrawal";
-            else if (ty === "receive") o.kind = amt > 0 ? "receive" : "withdrawal";
+            else if (ty === "receive" || ty === "income") o.kind = amt > 0 ? ty : "withdrawal";
             else if (ty === "spend" || ty === "buy" || ty === "sell" || ty === "trade") o.kind = amt > 0 ? "deposit" : "spend";
             else o.kind = ty;
             o.btc = Math.abs(amt); if (o.kind === "withdrawal") o.feeBtc = fee; else if (amt > 0) o.btc = amt - fee;
@@ -481,8 +483,8 @@
             o.btc = inN - (feeIsBtc ? feeN : 0);
             if (outN > 0 && isFiat(outA)) { o.kind = "buy"; o.fiat = outN; o.cur = normCur(outA); }
             else if (outN > 0) { o.kind = "buy"; o.fiat = worth; o.cur = worthCur; }
-            else o.kind = ty === "receive" ? "receive" : ty === "buy" || ty === "trade" ? "buy" : ty === "start" ? "start" : "deposit";
-            if (o.kind === "receive" && worth != null) { o.fiat = worth; o.cur = worthCur; }
+            else o.kind = ty === "receive" || ty === "income" ? ty : ty === "buy" || ty === "trade" ? "buy" : ty === "start" ? "start" : "deposit";
+            if ((o.kind === "receive" || o.kind === "income") && worth != null) { o.fiat = worth; o.cur = worthCur; }
           } else {
             o.btc = outN + (feeIsBtc ? feeN : 0);
             if (inN > 0 && isFiat(inA)) { o.kind = "sell"; o.fiat = inN; o.cur = normCur(inA); }

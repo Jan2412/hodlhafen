@@ -1,7 +1,7 @@
 /* Buchungsliste „Meine Käufe“: Datenmodell, FIFO-Posten je Wallet, Steuerregeln. Ohne DOM, in Node testbar.
 
    Buchung (tx):
-   { id, type: 'buy'|'sell'|'transfer'|'receive'|'spend'|'fee'|'start',
+   { id, type: 'buy'|'sell'|'transfer'|'receive'|'income'|'spend'|'fee'|'start',   (income = Staking, Zinsen, Mining: sonstige Einkünfte beim Zufluss)
      date: 'YYYY-MM-DD', wallet: walletId, toWallet?: walletId (nur transfer),
      btc: Menge (immer positiv), fiat?: Betrag in cur (Kauf: bezahlt inkl. Gebühren; Verkauf/Ausgabe: erhalten bzw. Gegenwert),
      cur: 'EUR'|'USD'|'CHF', feeBtc?: Netzwerkgebühr in BTC (transfer), note?, proof?: {account, txid, address}, source?: 'manual'|'csv'|'plan'|… }
@@ -11,7 +11,7 @@
   var DAY = 864e5;
   var TYPES = {
     buy: { label: "Kauf", sign: 1 }, sell: { label: "Verkauf", sign: -1 }, transfer: { label: "Umbuchung", sign: 0 },
-    receive: { label: "Erhalten", sign: 1 }, spend: { label: "Ausgabe", sign: -1 }, fee: { label: "Gebühr", sign: -1 }, start: { label: "Startbestand", sign: 1 }
+    receive: { label: "Erhalten", sign: 1 }, income: { label: "Ertrag", sign: 1 }, spend: { label: "Ausgabe", sign: -1 }, fee: { label: "Gebühr", sign: -1 }, start: { label: "Startbestand", sign: 1 }
   };
   var KINDS = { exchange: "Börse", hardware: "Hardware-Wallet", app: "App", lightning: "Lightning", other: "Sonstiges" };
   var EPS = 1e-10;
@@ -41,7 +41,7 @@
       function (a, b) {
       return a.date < b.date ? -1 : a.date > b.date ? 1 : (TYPES[b.type].sign - TYPES[a.type].sign); // am selben Tag Zugänge zuerst
     });
-    var lots = [], open = {}, disposals = [], warnings = [], byTx = {}, n = 0;
+    var lots = [], open = {}, disposals = [], incomes = [], warnings = [], byTx = {}, n = 0;
     function walletLots(w) { return open[w] || (open[w] = []); }
     function addLot(w, date, btc, cost, tx, kind, from) {
       var l = { id: "L" + (++n), wallet: w, acquired: date, btc: btc, btc0: btc, cost: cost, txId: tx.id, kind: kind, from: from || null };
@@ -65,6 +65,13 @@
       if (fiat != null) fiat *= fx;
       if (btc <= 0) return;
       switch (tx.type) {
+        case "income": {
+          // Ertrag (Staking, Zinsen, Mining): Marktwert beim Zufluss ist Einkommen und zugleich Einstand des neuen Postens
+          var val = fiat != null ? fiat : btc * priceAt(tx.date, cur);
+          incomes.push({ txId: tx.id, date: tx.date, wallet: tx.wallet, btc: btc, value: val, note: tx.note || "" });
+          addLot(tx.wallet, tx.date, btc, val, tx, "income");
+          break;
+        }
         case "buy": case "receive": case "start":
           addLot(tx.wallet, tx.date, btc, fiat != null ? fiat : (tx.type === "receive" && opts.receiveAtMarket !== false ? btc * priceAt(tx.date, cur) : tx.type === "start" ? btc * priceAt(tx.date, cur) : 0), tx, tx.type);
           break;
@@ -95,12 +102,13 @@
     });
     var balances = {}, total = 0, cost = 0;
     lots.forEach(function (l) { if (l.btc > EPS) { balances[l.wallet] = (balances[l.wallet] || 0) + l.btc; total += l.btc; cost += l.cost; } });
-    return { lots: lots.filter(function (l) { return l.btc > EPS; }), allLots: lots, disposals: disposals, balances: balances, total: total, costBasis: cost, avgPrice: total > 0 ? cost / total : 0, warnings: warnings, byTx: byTx, cur: cur };
+    return { lots: lots.filter(function (l) { return l.btc > EPS; }), allLots: lots, disposals: disposals, incomes: incomes, balances: balances, total: total, costBasis: cost, avgPrice: total > 0 ? cost / total : 0, warnings: warnings, byTx: byTx, cur: cur };
   }
 
   /* Steuerregeln (vereinfacht) */
   var COUNTRIES = {
-    DE: { label: "Deutschland", holdYears: 1, rate: 26, freigrenze: 1000, note: "Gewinne nach mehr als einem Jahr Haltedauer steuerfrei. Darunter: persönlicher Satz; Freigrenze 1.000 € im Jahr (darüber zählt der ganze Gewinn)." },
+    DE: { label: "Deutschland", holdYears: 1, rate: 26, freigrenze: 1000, incomeFreigrenze: 256, lossCarry: 0, lossBack: true,
+      note: "Gewinne nach mehr als einem Jahr Haltedauer steuerfrei. Darunter: persönlicher Satz; Freigrenze 1.000 € im Jahr (darüber zählt der ganze Gewinn). Verluste aus steuerpflichtigen Verkäufen gehen ins Vorjahr zurück und dann in die Folgejahre. Erträge aus Staking, Zinsen oder Mining zählen beim Zufluss als sonstige Einkünfte (Freigrenze 256 € im Jahr); die erhaltenen Bitcoin sind nach einem Jahr steuerfrei." },
     AT: { label: "Österreich", holdYears: null, rate: 27.5, altCutoff: "2021-03-01", note: "Altbestand (gekauft vor dem 1.3.2021) nach einem Jahr steuerfrei; Neubestand 27,5 % ohne Haltefrist." },
     CH: { label: "Schweiz", holdYears: 0, rate: 0, note: "Private Kapitalgewinne sind grundsätzlich steuerfrei (Ausnahme: gewerbsmäßiger Handel). Vermögenssteuer separat." },
     US: { label: "USA", holdYears: 1, rate: 15, shortRate: 24, note: "Long-term (über 1 Jahr) vereinfacht 15 %, short-term mit persönlichem Satz." },
@@ -126,9 +134,8 @@
   function isLong(d) { return d.date > addYears(d.acquired, 1); }
   function rateFor(d, R) { R = rules(R); if (R.country === "US") return (isLong(d) ? R.rate : R.shortRate) / 100; return R.rate / 100; }
 
-  /* Steuerjahr auswerten: Gewinne aus Veräußerungen (sell, spend) im Jahr */
-  function taxYear(result, year, R) {
-    R = rules(R);
+  /* Veräußerungen eines Jahres: steuerfreier und steuerpflichtiger Gewinn (vor Verlustverrechnung über Jahre) */
+  function yearGains(result, year, R) {
     var ds = result.disposals.filter(function (d) { return d.date.slice(0, 4) === String(year); });
     var freeGain = 0, taxableGain = 0, rows = [];
     ds.forEach(function (d) {
@@ -136,19 +143,67 @@
       if (free) freeGain += d.gain; else taxableGain += d.gain;
       rows.push(Object.assign({ free: free }, d));
     });
-    var tax = 0, freigrenzeApplied = false;
-    if (R.country === "DE" && taxableGain > 0 && taxableGain < (R.freigrenze || 0)) { freigrenzeApplied = true; }
-    else if (taxableGain > 0) {
+    return { rows: rows, freeGain: freeGain, taxableGain: taxableGain, proceeds: ds.reduce(function (a, d) { return a + d.proceeds; }, 0) };
+  }
+
+  /* DE: Verluste aus privaten Veräußerungsgeschäften (§ 23 Abs. 3 EStG) über die Jahre verrechnen.
+     Je Jahr zuerst die Freigrenze auf den Gewinn des Jahres prüfen (darunter bleibt alles frei und der Vortrag unangetastet),
+     dann Verlustrücktrag aus dem Folgejahr und Verlustvortrag aus früheren Jahren abziehen. Ein Verlust geht zuerst ins Vorjahr
+     zurück (gesetzlicher Normalfall, abwählbar), der Rest in die Folgejahre. */
+  function lossChain(result, R) {
+    var ys = {}; result.disposals.forEach(function (d) { ys[+d.date.slice(0, 4)] = 1; });
+    var list = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
+    var out = {}, carry = Math.max(0, +R.lossCarry || 0), fg = R.freigrenze || 0;
+    if (!list.length) return { years: out, carry: carry, first: null };
+    for (var y = list[0]; y <= list[list.length - 1]; y++) {
+      var g = ys[y] ? yearGains(result, y, R).taxableGain : 0;
+      out[y] = { gain: g, carryIn: carry, used: 0, back: 0, fromNext: 0, base: 0, freigrenze: g > 0 && g < fg };
+    }
+    for (y = list[0]; y <= list[list.length - 1]; y++) {
+      var o = out[y];
+      o.carryIn = carry;
+      if (o.gain < 0) {
+        var loss = -o.gain, prev = out[y - 1];
+        if (R.lossBack !== false && prev && prev.base > 0) { var b = Math.min(loss, prev.base); prev.base -= b; prev.fromNext += b; o.back = b; loss -= b; }
+        carry += loss;
+      } else if (o.gain > 0 && !o.freigrenze) {
+        o.used = Math.min(carry, o.gain); carry -= o.used; o.base = o.gain - o.used;
+      }
+      o.carryOut = carry;
+    }
+    return { years: out, carry: carry, first: list[0], last: list[list.length - 1] };
+  }
+
+  /* Steuerjahr auswerten: Gewinne aus Veräußerungen (sell, spend) und Erträge (income) im Jahr */
+  function taxYear(result, year, R) {
+    R = rules(R); year = +year;
+    var G = yearGains(result, year, R), rows = G.rows, freeGain = G.freeGain, taxableGain = G.taxableGain;
+    var tax = 0, freigrenzeApplied = false, loss = null, base = Math.max(0, taxableGain);
+    if (R.country === "DE") {
+      var ch = lossChain(result, R), o = ch.years[year];
+      if (o) loss = { carryIn: o.carryIn, used: o.used, back: o.back, fromNext: o.fromNext, carryOut: o.carryOut };
+      else { var c = ch.first != null && year > ch.last ? ch.carry : Math.max(0, +R.lossCarry || 0); loss = { carryIn: c, used: 0, back: 0, fromNext: 0, carryOut: c }; }
+      freigrenzeApplied = taxableGain > 0 && taxableGain < (R.freigrenze || 0);
+      base = o ? o.base : freigrenzeApplied ? 0 : base;
+      tax = base * R.rate / 100;
+    } else if (taxableGain > 0) {
       if (R.country === "US") {
         var st = 0, lt = 0; rows.forEach(function (d) { if (isLong(d)) lt += d.gain; else st += d.gain; });
         if (st < 0 && lt > 0) { lt = Math.max(0, lt + st); st = 0; } else if (lt < 0 && st > 0) { st = Math.max(0, st + lt); lt = 0; }  // Verluste über die Gruppen verrechnen
         tax = Math.max(0, st) * R.shortRate / 100 + Math.max(0, lt) * R.rate / 100;
       } else tax = taxableGain * R.rate / 100;
     }
-    return { year: year, rows: rows, freeGain: freeGain, taxableGain: taxableGain, tax: tax, freigrenzeApplied: freigrenzeApplied, proceeds: ds.reduce(function (a, d) { return a + d.proceeds; }, 0) };
+    // Erträge: DE sonstige Einkünfte (§ 22 Nr. 3 EStG) mit Freigrenze; US/anderes Land mit dem eingestellten Satz; AT/CH nicht gerechnet
+    var inc = (result.incomes || []).filter(function (x) { return x.date.slice(0, 4) === String(year); });
+    var incomeValue = inc.reduce(function (a, x) { return a + x.value; }, 0), incomeFree = false, incomeTax = 0, incomeCounted = true;
+    if (R.country === "DE") { incomeFree = incomeValue > 0 && incomeValue < (R.incomeFreigrenze || 0); incomeTax = incomeFree ? 0 : incomeValue * R.rate / 100; }
+    else if (R.country === "US") incomeTax = incomeValue * R.shortRate / 100;
+    else if (R.country === "XX") incomeTax = incomeValue * R.rate / 100;
+    else incomeCounted = false;
+    return { year: year, rows: rows, freeGain: freeGain, taxableGain: taxableGain, taxBase: base, gainTax: tax, tax: tax + incomeTax, freigrenzeApplied: freigrenzeApplied, loss: loss, proceeds: G.proceeds,
+      incomes: inc, incomeValue: incomeValue, incomeFree: incomeFree, incomeTax: incomeTax, incomeCounted: incomeCounted };
   }
 
-  /* Haltefristen: Status je offenem Posten zum Stichtag */
   function holdings(result, R, onDate, price) {
     onDate = onDate || today();
     return result.lots.map(function (l) {
@@ -157,6 +212,9 @@
       return Object.assign({}, l, { freeFrom: f, free: free, daysLeft: f && !free ? Math.ceil((ms(f) + DAY - ms(onDate)) / DAY) : 0, value: value, gain: value != null ? value - l.cost : null });
     }).sort(function (a, b) { return a.acquired < b.acquired ? -1 : 1; });
   }
+
+  // Steuer des Jahres plus Vorjahr (ein Verlust geht per Rücktrag ins Vorjahr) – für „was kostet dieser Verkauf zusätzlich?“
+  function taxWithPrev(result, yr, R) { return taxYear(result, +yr, R).tax + taxYear(result, +yr - 1, R).gainTax; }
 
   /* Verkauf durchspielen: btc Menge zum Preis price am Datum date aus Wallet wallet (oder global nach FIFO über alle Wallets, wenn leer) */
   function simulateSale(txs, opts) {
@@ -174,11 +232,11 @@
       Object.keys(per).forEach(function (w, i) { fake.push({ id: "_sim" + i, type: "sell", date: date, wallet: w, btc: per[w], fiat: per[w] * price, cur: cur }); });
     }
     var r2 = compute(fake, { cur: cur }), yr = date.slice(0, 4);
-    var before = taxYear(res, yr, R), after = taxYear(r2, yr, R);
+    var before = taxYear(res, yr, R), after = taxYear(r2, yr, R), extra = taxWithPrev(r2, yr, R) - taxWithPrev(res, yr, R);
     var sims = r2.disposals.filter(function (d) { return d.txId.indexOf("_sim") === 0; });
     var freeBtc = sims.filter(function (d) { return isFree(d.acquired, d.date, R); }).reduce(function (a, d) { return a + d.btc; }, 0);
     return { btc: btc, price: price, proceeds: btc * price, gain: sims.reduce(function (a, d) { return a + d.gain; }, 0), freeBtc: freeBtc, taxableBtc: btc - freeBtc,
-      extraTax: after.tax - before.tax, net: btc * price - (after.tax - before.tax), disposals: sims, yearBefore: before, yearAfter: after };
+      extraTax: extra, net: btc * price - extra, disposals: sims, yearBefore: before, yearAfter: after };
   }
 
   /* Kontostände abgleichen: letzter Check je Wallet vs. Liste zum Check-Datum */
@@ -218,7 +276,7 @@
       while (i < list.length && list[i].date.slice(0, 7) <= key) {
         var t = list[i++], b = Math.abs(+t.btc || 0), pre = t.date.slice(0, 7) < key;   // Vorgeschichte vor dem ersten Monat zählt nur in den Bestand
         var fxk = cur && t.cur && t.cur !== cur && BN.model ? BN.model.fx(cur) / BN.model.fx(t.cur) : 1;
-        if (t.type === "buy" || t.type === "receive" || t.type === "start") {
+        if (t.type === "buy" || t.type === "receive" || t.type === "income" || t.type === "start") {
           btc += b; if (!pre) bought += b;
           if (t.type === "buy" && t.fiat) inv += +t.fiat * fxk; else if (t.type === "start") inv += t.fiat ? +t.fiat * fxk : b * priceAt(t.date, cur || "EUR");
         }
@@ -244,6 +302,6 @@
     saveTaxRules: function (r) { BN.store.set("taxRules", r); }
   };
 
-  BN.ledger = { TYPES: TYPES, KINDS: KINDS, COUNTRIES: COUNTRIES, compute: compute, rules: rules, freeFrom: freeFrom, isFree: isFree, taxYear: taxYear, holdings: holdings,
+  BN.ledger = { TYPES: TYPES, KINDS: KINDS, COUNTRIES: COUNTRIES, compute: compute, rules: rules, freeFrom: freeFrom, isFree: isFree, taxYear: taxYear, taxWithPrev: taxWithPrev, lossChain: lossChain, holdings: holdings,
     simulateSale: simulateSale, isLong: isLong, reconcile: reconcile, provenance: provenance, monthly: monthly, priceAt: priceAt, addYears: addYears, today: today, uid: uid, store: store };
 })(typeof window !== "undefined" ? window : globalThis);
