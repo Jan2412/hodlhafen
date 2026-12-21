@@ -47,7 +47,11 @@
 
     function fld(it, key, def) {
       var id = it.id + "-" + key, o = {}; o[id] = it[key];
-      return h("div", {}, [h("label", { for: "f-" + id }, [def.label]), BN.ui.input(Object.assign({}, def, { id: id }), o, function (k, v) { it[key] = v; save(); })]);
+      return h("div", {}, [h("label", { for: "f-" + id }, [def.label]), BN.ui.input(Object.assign({}, def, { id: id }), o, function (k, v) {
+        it[key] = v;
+        if (key === "isin") { it.isin = String(v || "").replace(/\s+/g, "").toUpperCase(); it.lastPrice = null; it.lastDate = null; it.quoteError = null; fetched[it.id] = false; }
+        save();
+      })]);
     }
     function monthFld(it, key, label) {
       var inp = h("input", { type: "month", id: "f-" + it.id + "-" + key, value: (it[key] || "").slice(0, 7), onchange: function () { it[key] = inp.value || null; save(); } });
@@ -71,9 +75,11 @@
       if (it.type === "konto" || it.type === "sonstiges") { g.push(fld(it, "value", money("Betrag"))); g.push(monthFld(it, "date", "Stand")); }
       if (it.type === "etf") {
         g.push(fld(it, "value", money("Summe (ohne Kursabruf)"))); g.push(monthFld(it, "date", "Stand"));
-        g.push(fld(it, "isin", { type: "text", label: "ISIN (optional)" })); g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
+        g.push(fld(it, "isin", { type: "text", label: "ISIN (optional)" }));
+        if (it.isin && it.isin !== it.isin.replace(/\s+/g, "").toUpperCase()) it.isin = it.isin.replace(/\s+/g, "").toUpperCase(); g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
         if (+it.units > 0 && it.lastPrice) note = "Wert aus " + (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + (it.symbol ? " (" + it.symbol + ")" : "") + " vom " + it.lastDate.split("-").reverse().join(".") + "." + (isNaN(toEur(it.lastCur)) ? " Diese Währung kann Hodlhafen nicht umrechnen, trag die Summe von Hand ein." : "");
         else if (it.isin && +it.units > 0) note = it.quoteError || (BN.server && BN.server.on ? "Kurs wird geholt …" : "Den Kurs holt nur das Home-Assistant-Add-on. Hier zählt die Summe.");
+        else if (it.isin && !(+it.units > 0)) note = "Trag noch die Stückzahl ein, dann rechnet Hodlhafen mit dem aktuellen Kurs" + (it.lastPrice ? " (zuletzt " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + ")" : "") + ". Bis dahin zählt die Summe.";
         else note = "Mit ISIN und Stückzahl holt das Add-on den Kurs selbst. Ohne beides zählt die Summe.";
       }
       if (it.type === "immobilie") {
@@ -149,7 +155,7 @@
 
       // ETF-Kurse einmal am Tag automatisch holen
       var today = new Date().toISOString().slice(0, 10);
-      D.items.forEach(function (it) { if (it.type === "etf" && it.isin && +it.units > 0 && it.lastDate !== today && !fetched[it.id]) fetchQuote(it, true); });
+      D.items.forEach(function (it) { if (it.type === "etf" && it.isin && it.lastDate !== today && !fetched[it.id]) fetchQuote(it, true); });
     }
     BN.onChange(function () { if (el.isConnected) draw(); });
     draw();

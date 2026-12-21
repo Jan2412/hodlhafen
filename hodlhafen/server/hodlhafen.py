@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.17.1"
+VERSION = "1.17.2"
 
 
 def env(name, default=""):
@@ -37,7 +37,22 @@ def env(name, default=""):
 APP_DIR = env("APP", "/app")
 DATA_DIR = env("DATA", "/data")
 PORT = int(env("PORT", "8099"))
-SUP_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
+def supervisor_token():
+    """Unter s6-overlay sieht der Dienst die Container-Umgebung nicht immer; dann liegt das Token in /run/s6/container_environment."""
+    t = os.environ.get("SUPERVISOR_TOKEN", "")
+    if not t:
+        for f in ("/run/s6/container_environment/SUPERVISOR_TOKEN", "/var/run/s6/container_environment/SUPERVISOR_TOKEN"):
+            try:
+                with open(f, "r", encoding="utf-8") as fh:
+                    t = fh.read().strip()
+                if t:
+                    break
+            except OSError:
+                pass
+    return t
+
+
+SUP_TOKEN = supervisor_token()
 INGRESS_IP = "172.30.32.2"
 GENESIS = dt.date(2009, 1, 1)
 UA = {"User-Agent": "Hodlhafen-HA-Addon/" + VERSION, "Accept": "application/json"}
@@ -496,7 +511,20 @@ def quote(q):
         return hit[1]
     sym, name = q, None
     if ISIN_RE.match(q) or "." not in q:
-        found = pick_symbol(search_symbol(q))
+        try:
+            found = pick_symbol(search_symbol(q))
+        except Exception as e:
+            log("Kurssuche für", q, "fehlgeschlagen:", e)
+            found = None
+        if not found and ISIN_RE.match(q):
+            # manche Fonds kennt Yahoo nur unter ISIN.Börse (etwa Stuttgart)
+            for suf in (".SG", ".F", ".DE", ".MU", ".DU"):
+                try:
+                    yahoo("https://query1.finance.yahoo.com/v8/finance/chart/" + q + suf + "?range=5d&interval=1d")["chart"]["result"][0]["meta"]
+                    found = {"symbol": q + suf}
+                    break
+                except Exception:
+                    continue
         if not found and ISIN_RE.match(q):
             raise ValueError("Zu dieser ISIN wurde kein Kurs gefunden")
         if found:
@@ -642,12 +670,21 @@ def ha_states(store=None, today=None):
 def ha_publish():
     """Meldet die Sensoren an Home Assistant (nur als Add-on mit Supervisor-Zugang)."""
     if not SUP_TOKEN:
+        if not HA.get("warned"):
+            HA["warned"] = True
+            log("Sensoren: kein Supervisor-Token gefunden, Home Assistant bekommt keine Werte")
         return False
     try:
         states = ha_states()
+        if not states and not HA.get("warned"):
+            HA["warned"] = True
+            log("Sensoren: noch kein Kurs, nichts zu melden")
         for eid, state, attr in states:
             post_json(HA_URL + eid, {"state": state, "attributes": attr}, {"Authorization": "Bearer " + SUP_TOKEN}, timeout=15)
-        HA.update(last=time.time(), error=None, entities=[e[0] for e in states])
+        if states and HA["last"] is None:
+            log("Sensoren:", len(states), "Werte an Home Assistant gemeldet")
+        if states:
+            HA.update(last=time.time(), error=None, entities=[e[0] for e in states])
         return True
     except Exception as e:
         HA.update(error=str(e)[:200])
@@ -1208,7 +1245,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
                 try:
                     return self.send_json(quote((q.get("q") or [""])[0]))
-                except ValueError:
+                except ValueError as e:
+                    log("Kurs für", (q.get("q") or [""])[0][:20], "nicht gefunden:", e)
                     raise
                 except Exception as e:
                     log("Kurs nicht abrufbar:", e)

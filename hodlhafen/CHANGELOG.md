@@ -1,3 +1,8 @@
+## 1.17.2
+
+- ETF-Kurs: Fonds, die die Yahoo-Suche nicht findet (etwa IE000CNSFAR2), werden direkt über ihre ISIN an deutschen Börsen gesucht. ISIN-Eingaben ohne Leerzeichen und in Großbuchstaben; der Kurs wird auch ohne Stückzahl geholt und angezeigt. Fehlermeldungen des Add-ons erscheinen jetzt im Klartext.
+- Sensoren: Das Add-on findet das Supervisor-Token auch dann, wenn s6-overlay es nicht als Umgebungsvariable weitergibt, und schreibt ins Protokoll, ob die Meldung an Home Assistant klappt.
+
 ## 1.17.1
 
 - ETF-Kurs per ISIN: findet jetzt die Euro-Notierung (meist Xetra), auch wenn die ISIN-Suche nur London oder Amsterdam liefert. Mit echten Abfragen geprüft, etwa MSCI World (EUNL.DE), Apple (APC.DE) und SAP. Unbekannte Kürzel melden „bitte die ISIN angeben“.

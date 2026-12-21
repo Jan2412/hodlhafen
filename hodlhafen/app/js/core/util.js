@@ -46,7 +46,7 @@
     req: function (method, url, body) {
       var o = { method: method, headers: { "Content-Type": "application/json" }, credentials: "same-origin" };
       if (body !== undefined) o.body = JSON.stringify(body);
-      return fetch(url, o).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+      return fetch(url, o).then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j && j.error ? j.error : "HTTP " + r.status); }); return r.json(); });
     },
     put: function (k, v) { // pro Schlüssel kurz bündeln
       var S = BN.server; clearTimeout(S.timers[k]);
