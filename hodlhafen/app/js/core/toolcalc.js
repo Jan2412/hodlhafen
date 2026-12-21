@@ -40,7 +40,7 @@
     };
   }
 
-  /* Power-Law-Werte an einem Datum (Fair, Boden einstellbar, Standard 0,25×, oberes Band 4×) und – falls Vergangenheit/heute – echter Kurs */
+  /* Power-Law-Werte an einem Datum (Fair, Boden einstellbar, Standard 0,30×, oberes Band 4×) und – falls Vergangenheit/heute – echter Kurs */
   function fairOn(iso, cur) {
     var m = M(), d = dayOf(iso), fx = m.fx(cur), fair = m.fairUSD(d) * fx, td = m.todayDay();
     var actual = d <= td + 0.5 ? priceUSDOnDay(d).usd * fx : null;

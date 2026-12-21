@@ -1,3 +1,7 @@
+## 1.12.1
+
+- Unteres Power-Law-Band: Standard jetzt beim 0,30-Fachen des Fair Value (heute rund 41.000 €). Ein selbst eingestellter Faktor bleibt erhalten.
+
 ## 1.12.0
 
 - **Unteres Power-Law-Band** jetzt standardmäßig beim 0,25-Fachen des Fair Value statt beim 0,35-Fachen wie in der Referenz.

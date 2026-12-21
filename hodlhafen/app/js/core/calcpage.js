@@ -11,7 +11,7 @@
       label: "Kursmodell", sub: function (I) { return BN.model.MODELS.find(function (m) { return m.id === I.model; }).label + (I.custom ? " · eigene Annahmen" : ""); },
       items: [{ id: "model", label: "Kursmodell", type: "seg", options: BN.model.MODELS.map(function (m) { return { v: m.id, l: m.label }; }) },
         { id: "plFloor", label: "Unteres Band: Faktor × Fair Value", type: "num", dec: 2, min: 0.05, max: 1, suffix: "×",
-          help: "Gilt für alle Rechner und Diagramme. Original 0,35; Standard hier 0,25, weil der Kurs im Dezember 2026 unter 0,35 gefallen ist." }]
+          help: "Gilt für alle Rechner und Diagramme. Original 0,35; Standard hier 0,30, weil der Kurs im Dezember 2026 unter 0,35 gefallen ist." }]
     };
   };
 

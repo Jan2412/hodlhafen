@@ -2,7 +2,7 @@
 (function (root) {
   var BN = root.BN = root.BN || {};
   var DAY = 864e5, GENESIS = Date.UTC(2009, 0, 1);
-  var FLOOR_DEFAULT = 0.25;  // Original: 0,35 – seit Dezember 2026 liegt der Kurs darunter, deshalb tiefer; einstellbar
+  var FLOOR_DEFAULT = 0.3;   // Original: 0,35 – seit Dezember 2026 liegt der Kurs darunter, deshalb tiefer; einstellbar
   var PL = { a: -16.180, b: 5.592, floor: FLOOR_DEFAULT, cap: 4 };
   function setFloor(v) { v = +v; if (isFinite(v) && v >= 0.05 && v <= 1) PL.floor = Math.round(v * 100) / 100; return PL.floor; }
   function floorTxt() { return PL.floor.toFixed(2).replace(".", ",") + "×"; }
