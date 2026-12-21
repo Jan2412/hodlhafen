@@ -104,6 +104,12 @@ def busy_post(url, body, headers=None, timeout=60):
     return {"choices": [{"message": {"content": "Lite-Text"}, "finish_reason": "stop"}]}
 S.post_json = busy_post; calls.clear(); setopt({"ai_provider": "gemini", "ai_api_key": "k2", "ai_model": ""})
 n = S.news("Hallo"); ok(n.get("text") == "Lite-Text" and calls[-1][1]["model"] == "gemini-flash-lite-latest", "Gemini überlastet: weiter mit Flash-Lite", (n, [c[1]["model"] for c in calls]))
+def slow_post(url, body, headers=None, timeout=60):
+    calls.append((url, body, timeout))
+    if body.get("model") == "gemini-flash-latest": raise TimeoutError("The read operation timed out")
+    return {"choices": [{"message": {"content": "Lite-Text"}, "finish_reason": "stop"}]}
+S.post_json = slow_post; calls.clear()
+n = S.news("Hallo"); ok(n.get("text") == "Lite-Text" and calls[0][2] == 40, "Gemini zu langsam: nach 40 s weiter mit Flash-Lite", (n, calls))
 S.post_json = fake_post
 calls.clear(); setopt({"anthropic_api_key": "alt"})
 o = S.options(); n = S.news("Hallo")

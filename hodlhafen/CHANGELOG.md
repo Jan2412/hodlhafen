@@ -1,3 +1,7 @@
+## 1.7.4
+
+- Live-News mit Gemini: Antwortet das Standardmodell nicht innerhalb von 40 Sekunden, weicht die App ebenfalls auf Gemini Flash-Lite aus (vorher erst nach 90 Sekunden ein Fehler).
+
 ## 1.7.3
 
 - Live-News mit Gemini: Ist das Standardmodell überlastet (Fehler 503), versucht die App es automatisch mit Gemini Flash-Lite. Bleibt es dabei, steht ein Hinweis dabei, es in ein paar Minuten noch einmal zu versuchen.

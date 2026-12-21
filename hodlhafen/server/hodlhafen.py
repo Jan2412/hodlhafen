@@ -25,7 +25,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.7.3"
+VERSION = "1.7.4"
 
 
 def env(name, default=""):
@@ -529,17 +529,17 @@ def headlines(force=False):
 
 
 # ---------------------------------------------------------------- KI-Einordnung
-def openai_compat(url, key, model, prompt):
+def openai_compat(url, key, model, prompt, timeout=90):
     body = {"model": model, "max_tokens": 2000, "reasoning_effort": "low",
             "messages": [{"role": "user", "content": prompt}]}
     hdr = {"Authorization": "Bearer " + key}
     try:
-        r = post_json(url, body, hdr, timeout=90)
+        r = post_json(url, body, hdr, timeout=timeout)
     except urllib.error.HTTPError as e:
         if e.code != 400:
             raise
         body.pop("reasoning_effort")  # Modell kennt den Parameter nicht
-        r = post_json(url, body, hdr, timeout=90)
+        r = post_json(url, body, hdr, timeout=timeout)
     ch = (r.get("choices") or [{}])[0]
     msg = ch.get("message") or {}
     text = msg.get("content") or ""
@@ -563,13 +563,15 @@ def news(prompt):
                           {"x-api-key": o["ai_api_key"], "anthropic-version": "2023-06-01"}, timeout=90)
             text = "".join(c.get("text", "") for c in r.get("content", []) if c.get("type") == "text")
             return {"text": text.strip(), "truncated": r.get("stop_reason") == "max_tokens"}
+        fb = PROVIDERS[prov].get("fallback")
+        fb = fb if fb and fb != o["ai_model"] else None
         try:
-            return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt)
-        except urllib.error.HTTPError as e:
-            fb = PROVIDERS[prov].get("fallback")
-            if e.code not in (500, 503) or not fb or fb == o["ai_model"]:
+            return openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], o["ai_model"], prompt, timeout=40 if fb else 90)
+        except (urllib.error.HTTPError, TimeoutError, OSError) as e:
+            code = getattr(e, "code", None)
+            if not fb or (code is not None and code not in (500, 503)) or (code is None and isinstance(e, urllib.error.URLError) and not isinstance(getattr(e, "reason", None), TimeoutError)):
                 raise
-            log(name, "überlastet (%s), weiter mit %s" % (e.code, fb))  # Spitzenlast beim Standardmodell: kleineres Modell versuchen
+            log(name, "überlastet oder zu langsam (%s), weiter mit %s" % (code or "Zeitüberschreitung", fb))  # Spitzenlast beim Standardmodell: kleineres Modell versuchen
             r = openai_compat(PROVIDERS[prov]["url"], o["ai_api_key"], fb, prompt)
             r["model"] = fb
             return r
