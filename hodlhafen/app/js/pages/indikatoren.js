@@ -319,27 +319,6 @@
       el.appendChild(h("p", { class: "disc" }, ["Rückblicke zeigen, was war – nicht, was kommt. Keine Anlageberatung."]));
     }
 
-    function alarmCard(t) {
-      var all = BN.store.get("alarms", []), al = all.filter(function (a) { return a.kind === "stage"; })[0];
-      var c = h("section", { class: "card" }, [h("h2", {}, ["Alarm bei Stufenwechsel ", null]),
-        h("p", {}, ["Merkt sich die heutige Stufe (" + t.level.label + ") und meldet, sobald das Gesamtsignal in eine andere Stufe wechselt – optional auch, wenn ein einzelner Indikator die Stufe wechselt."])]);
-      if (al) {
-        var changed = al.level !== t.level.label;
-        c.appendChild(h("p", { class: "note" }, ["Aktiv seit " + new Date(al.created).toLocaleDateString("de-DE") + ". Gemerkte Stufe: " + al.level + (al.each ? " (auch einzelne Indikatoren)" : "") + ". " + (changed ? "Seitdem gewechselt zu " + t.level.label + "." : "Bisher kein Wechsel.")]));
-        c.appendChild(h("div", { class: "pr-al" }, [h("button", { class: "btn", onclick: function () { BN.store.set("alarms", BN.store.get("alarms", []).filter(function (a) { return a.kind !== "stage"; })); BN.ui.toast("Alarm entfernt"); draw(); } }, ["Alarm entfernen"])]));
-      } else {
-        var cb = h("input", { type: "checkbox" });
-        c.appendChild(h("div", { class: "pr-al" }, [
-          h("button", { class: "btn pri", onclick: function () {
-            var list = BN.store.get("alarms", []).filter(function (a) { return a.kind !== "stage"; });
-            list.push({ id: "s" + Date.now().toString(36), kind: "stage", level: t.level.label, total: t.total, points: t.pts, each: cb.checked, created: new Date().toISOString() });
-            BN.store.set("alarms", list); BN.ui.toast("Alarm gespeichert"); draw();
-          } }, ["Alarm speichern"]),
-          h("label", { class: "chk" }, [cb, " auch einzelne Indikatoren"])]));
-      }
-      c.appendChild(h("p", { class: "mut sm" }, [BN.pushNote("Der Alarm")]));
-      return c;
-    }
     draw();
   }
 

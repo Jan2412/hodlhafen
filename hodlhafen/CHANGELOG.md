@@ -1,3 +1,17 @@
+## 1.10.0
+
+- **Chart:**
+  - Zoom durch Aufziehen eines Bereichs, schon beim Aufziehen mit der Veränderung.
+  - Rechtsklick (am Handy lange drücken) öffnet ein Menü: „Was war an diesem Tag los?“, „Ab hier messen“, „Hier hineinzoomen“.
+  - Neue Linien: 50-Tage-Schnitt, Pi Cycle Top, Hochs und Tiefs, Mein Einstand und Meine Käufe (wenn Käufe eingetragen sind). Die Ereignisse im Chart kommen jetzt aus der Chronik.
+  - Neue Ansicht „Abstand vom Hoch“.
+  - Im Add-on: Zeiträume 1T und 1W sowie feinere Kurse für 1M (Binance). Dazu „Frag den Chart“ mit Schnellfragen (Größte Abstürze, Corona-Crash, FTX-Pleite, Spot-ETF, Allzeithoch, Halving 2024, Letzte Woche).
+- **Live-News:**
+  - Einen Bereich im Kurschart aufziehen: Darunter stehen dann nur die Ereignisse aus diesem Zeitraum, mit der Veränderung im Ausschnitt.
+  - Beim Darüberfahren zeigt eine Vorschau Bild, Thema, Titel und die ersten Zeilen. Die Bilder kommen aus den Feeds.
+- **Archiv:** Filter nach Thema und eine Suche.
+- Unbenutzte Reste der früheren Alarm-Karten entfernt.
+
 ## 1.9.0
 
 - Archiv der Live-Analyse reicht jetzt bis 2020 zurück: eine Chronik mit 56 großen Ereignissen (Corona-Crash, Halvings, FTX, Spot-ETFs, Zölle, Binance-Hack, Quanten-Sorge im Dezember 2026 u. a.) mit Richtung, Einfluss und kurzer Erklärung.

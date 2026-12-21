@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.9.0"
+VERSION = "1.10.0"
 
 
 def env(name, default=""):
@@ -466,6 +466,9 @@ def local(el):
     return el.tag.rsplit("}", 1)[-1].lower()
 
 
+IMG_RE = re.compile(r"""<img[^>]+src=["'](https://[^"']+)["']""", re.I)
+
+
 def parse_feed(raw, source, only_btc):
     """RSS 2.0 und Atom. Gibt [{title, link, source, date}] zurück."""
     root = ET.fromstring(raw)
@@ -487,15 +490,29 @@ def parse_feed(raw, source, only_btc):
             elif n in ("pubdate", "published", "updated", "date"):
                 f.setdefault("date", c.text)
             elif n in ("description", "summary"):
-                f.setdefault("desc", clean("".join(c.itertext())))
+                txt = "".join(c.itertext())
+                f.setdefault("desc", clean(txt))
+                m = IMG_RE.search(txt)
+                if m:
+                    f.setdefault("img", m.group(1))
+            elif n in ("content", "thumbnail", "enclosure") and c.get("url"):
+                typ, med = c.get("type") or "", c.get("medium") or ""
+                if n == "thumbnail" or med == "image" or typ.startswith("image/") or (not typ and not med and n == "content"):
+                    f.setdefault("img", c.get("url").strip())
+            elif n in ("encoded",):
+                m = IMG_RE.search("".join(c.itertext()))
+                if m:
+                    f.setdefault("img", m.group(1))
         title, link = f.get("title"), f.get("link", "")
         if not title or not link.startswith(("https://", "http://")):
             continue
         if only_btc and not BTC_RE.search(title + " " + f.get("desc", "")[:400]):
             continue
         d = parse_date(f.get("date"))
+        img = f.get("img", "")
         out.append({"title": title[:300], "link": link[:600], "source": source,
-                    "date": d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else None, "desc": f.get("desc", "")[:400]})
+                    "date": d.strftime("%Y-%m-%dT%H:%M:%SZ") if d else None, "desc": f.get("desc", "")[:400],
+                    "img": img[:600] if img.startswith("https://") else ""})
     return out
 
 
@@ -618,7 +635,7 @@ def archive_headlines(items):
             k = re.sub(r"\W+", "", x["title"].lower())
             if k not in seen and x.get("date"):
                 seen.add(k)
-                arc.append({k2: x.get(k2) for k2 in ("title", "link", "source", "date", "desc")})
+                arc.append({k2: x.get(k2) for k2 in ("title", "link", "source", "date", "desc", "img")})
         cut = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=45)).strftime("%Y-%m-%dT%H:%M:%SZ")
         arc = sorted([x for x in arc if (x.get("date") or "") >= cut], key=lambda x: x["date"])
         save_json("live_headlines.json", arc[-3000:])
@@ -743,7 +760,8 @@ def run_live_analysis():
             for n in e.get("quellen") or []:
                 try:
                     x = heads[int(n) - 1]
-                    srcs.append({"source": x["source"], "link": x["link"], "title": x["title"]})
+                    srcs.append({"source": x["source"], "link": x["link"], "title": x["title"], "img": x.get("img") or "",
+                                 "desc": (x.get("desc") or "")[:220]})
                 except Exception:
                     pass
             t = str(e.get("zeit") or "")
@@ -823,6 +841,31 @@ def ask_chart(q, rng):
               "\nLage: %s – %s\n%s\n\nEreignisse (neueste zuerst):\n%s\n\nFrage: %s" % (a.get("lage", "–"), a.get("title", ""), a.get("summary", ""), ev or "keine", q))
     return news(prompt, max_tokens=1200, limit=40000)
 
+def ask_history(q, ctx, day=None):
+    """Frag den Chart auf der Chart-Seite: Kursdaten und Ereignisse liefert die App, das Add-on ergänzt
+    gesammelte Ereignisse und Schlagzeilen rund um einen Tag (Rechtsklick „Was war an diesem Tag los?“)."""
+    q = str(q or "").strip()[:500]
+    if not q:
+        return {"error": "Bitte eine Frage eingeben."}
+    extra = ""
+    if day and re.match(r"^\d{4}-\d{2}-\d{2}$", day):
+        d0 = dt.date.fromisoformat(day)
+        lo, hi = (d0 - dt.timedelta(days=7)).isoformat(), (d0 + dt.timedelta(days=7)).isoformat() + "T23:59"
+        evs = [e for e in load_json("live_events.json", []) if lo <= e.get("time", "") <= hi]
+        lo2, hi2 = (d0 - dt.timedelta(days=1)).isoformat(), (d0 + dt.timedelta(days=1)).isoformat() + "T23:59"
+        hs = [x for x in load_json("live_headlines.json", []) if lo2 <= (x.get("date") or "") <= hi2][-60:]
+        if evs:
+            extra += "\n\nVom Add-on gesammelte Ereignisse rund um den Tag:\n" + "\n".join(
+                "- %s | %s | %s | %s" % (e["time"][:16].replace("T", " "), e["title"], e["dir"], e.get("text", "")[:300]) for e in evs[:30])
+        if hs:
+            extra += "\n\nSchlagzeilen rund um den Tag:\n" + "\n".join(
+                "- %s | %s | %s" % ((x.get("date") or "")[:16].replace("T", " "), x["source"], x["title"]) for x in hs)
+    prompt = ("Beantworte die Frage zum Bitcoin-Kursverlauf kurz (höchstens 6 Sätze), sachlich und auf Deutsch. "
+              "Stütze dich auf die Angaben unten und auf allgemein bekannte, gesicherte Ereignisse. Wenn du etwas nicht sicher weißt, sag das. "
+              "Keine Prognose, keine Anlageberatung.\n\n" + str(ctx or "")[:14000] + extra + "\n\nFrage: " + q)
+    return news(prompt, max_tokens=1200, limit=40000)
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     server_version = "Hodlhafen/" + VERSION
 
@@ -870,7 +913,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if p == "/api/info" and method == "GET":
                 o = options()
                 ready = ai_ready(o)
-                return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True, "live": True,
+                return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True, "live": True, "chartAsk": True,
                                        "news": ready, "backups": True, "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
                                        "ai_model": o["ai_model"] if ready else None, "updated": MARKET.get("updated", {})})
             if p == "/api/market" and method == "GET":
@@ -901,6 +944,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if p == "/api/ask" and method == "POST":
                 b = self.body() or {}
                 return self.send_json(ask_chart(str(b.get("q", "")), str(b.get("range", "7d"))))
+            if p == "/api/chart/ask" and method == "POST":
+                b = self.body() or {}
+                return self.send_json(ask_history(b.get("q"), b.get("ctx"), str(b.get("day") or "") or None))
+            if p == "/api/prices" and method == "GET":
+                q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
+                rng = (q.get("range") or ["7d"])[0]
+                return self.send_json({"prices": prices(rng if rng in RANGES else "7d")})
             if p == "/api/live/archive" and method == "GET":
                 return self.send_json({"events": load_json("live_events.json", [])[-1500:]})
             if p == "/api/headlines" and method == "GET":

@@ -61,6 +61,16 @@ ok(len(r) == 2 and r[0]["title"] == "Bitcoin & Lightning: neues Hoch" and r[0]["
 ok(len(S.parse_feed(RSS, "Q", True)) == 1, "Bitcoin-Filter für allgemeine Seiten")
 a = S.parse_feed(ATOM, "A", True)
 ok(len(a) == 1 and a[0]["link"] == "https://ex.org/c" and a[0]["date"] == "2026-12-20T11:30:00Z", "Atom gelesen", a)
+IMG = """<?xml version="1.0"?><rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+<item><title>Bitcoin A</title><link>https://ex.com/1</link><media:content url="https://img.ex.com/a.jpg" medium="image"/></item>
+<item><title>Bitcoin B</title><link>https://ex.com/2</link><enclosure url="https://img.ex.com/b.png" type="image/png" length="1"/></item>
+<item><title>Bitcoin C</title><link>https://ex.com/3</link><description>&lt;img src="https://img.ex.com/c.webp"&gt; Text</description></item>
+<item><title>Bitcoin D</title><link>https://ex.com/4</link><media:thumbnail url="http://unsicher.ex.com/d.jpg"/></item>
+<item><title>Bitcoin E</title><link>https://ex.com/5</link><enclosure url="https://ex.com/podcast.mp3" type="audio/mpeg"/></item>
+</channel></rss>""".encode("utf-8")
+im = {x["title"]: x["img"] for x in S.parse_feed(IMG, "I", False)}
+ok(im == {"Bitcoin A": "https://img.ex.com/a.jpg", "Bitcoin B": "https://img.ex.com/b.png", "Bitcoin C": "https://img.ex.com/c.webp", "Bitcoin D": "", "Bitcoin E": ""},
+   "Vorschaubilder aus media:content, enclosure und img; nur https, kein Audio", im)
 class FakeResp:
     def __init__(self, b): self.b = b
     def read(self, n=-1): return self.b
@@ -141,6 +151,15 @@ ok(r and r["hours"] == 12 and abs(r["pct"] - (40000 + 10 * 150) / (40000 + 10 * 
 S.run_live_analysis(); ok(len(S.load_json("live_events.json", [])) == 2, "Live: Archiv ohne Dubletten")
 S.news = lambda prompt, max_tokens=2000, limit=30000: {"text": "Kurs fiel wegen der Fed." if "Fed bleibt hart" in prompt and "Frage: Warum" in prompt else "?"}
 ok(S.ask_chart("Warum fiel der Kurs?", "7d").get("text") == "Kurs fiel wegen der Fed.", "Frag den Chart bekommt Ereignisse und Frage")
+
+S.save_json("live_headlines.json", S.load_json("live_headlines.json", []) + [{"title": "Notenbank überrascht", "link": "https://ex.org/nb", "source": "Q", "date": "2026-03-04T08:00:00Z", "desc": ""}])
+S.save_json("live_events.json", S.load_json("live_events.json", []) + [{"time": "2026-03-06T10:00:00Z", "title": "Zinsschock", "dir": "belastend", "impact": "hoch", "text": "…"}])
+seen = {}
+S.news = lambda prompt, max_tokens=2000, limit=30000: seen.update(p=prompt) or {"text": "ok"}
+ok(S.ask_history("Was war los?", "KONTEXT", "2026-03-05").get("text") == "ok" and "KONTEXT" in seen["p"] and "Zinsschock" in seen["p"] and "Notenbank überrascht" in seen["p"] and "Frage: Was war los?" in seen["p"],
+   "Frag den Chart (Chart-Seite): Kontext, Ereignisse und Schlagzeilen rund um den Tag", seen.get("p", "")[-300:])
+S.ask_history("Allgemein?", "K", None); ok("Zinsschock" not in seen["p"], "Frag den Chart ohne Tag: keine Tagesmeldungen")
+ok("error" in S.ask_history("  ", "K", None), "Frag den Chart: leere Frage abgelehnt")
 
 # Tägliche Sicherung von store.json
 S.store_put("plan:a", {"x": 1})

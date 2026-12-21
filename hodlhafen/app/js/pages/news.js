@@ -125,12 +125,26 @@
     var M = BN.market, w = M.weekly(), fx = BN.model.fx(BN.state.cur) / BN.model.fx("USD"), all = archiveEvents(live);
     var years = []; all.forEach(function (e) { var y = e.time.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
     var yr = BN.store.get("live:arcYear", "all"); if (yr !== "all" && years.indexOf(yr) < 0) yr = "all";
-    var imp = BN.store.get("live:arcImp", "all");
-    var sel = all.filter(function (e) { return (yr === "all" || e.time.slice(0, 4) === yr) && (imp === "all" || e.impact === "hoch"); });
+    var imp = BN.store.get("live:arcImp", "all"), topics = [];
+    all.forEach(function (e) { var t = e.topic || "Sonstiges"; if (topics.indexOf(t) < 0) topics.push(t); });
+    topics.sort(function (a, b) { return a === "Sonstiges" ? 1 : b === "Sonstiges" ? -1 : a.localeCompare(b, "de"); });
+    var top = BN.store.get("live:arcTopic", "all"); if (top !== "all" && topics.indexOf(top) < 0) top = "all";
+    var qs = (LV.arcQ || "").trim().toLowerCase();
+    var sel = all.filter(function (e) {
+      return (yr === "all" || e.time.slice(0, 4) === yr) && (imp === "all" || e.impact === "hoch") && (top === "all" || (e.topic || "Sonstiges") === top) &&
+        (!qs || (e.title + " " + (e.text || "") + " " + (e.topic || "") + " " + (e.sources || []).map(function (x) { return x.source + " " + x.title; }).join(" ")).toLowerCase().indexOf(qs) >= 0);
+    });
     var box = h("div", {});
+    var search = h("input", { type: "search", id: "arc-q", placeholder: "Suchen, z. B. ETF, Halving, Fed", "aria-label": "Archiv durchsuchen", value: LV.arcQ || "", style: "flex:1 1 220px;max-width:340px" });
+    var tmr; search.oninput = function () { clearTimeout(tmr); tmr = setTimeout(function () { LV.arcQ = search.value; redraw(); var n = document.getElementById("arc-q"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
     box.appendChild(h("div", { class: "row", style: "margin:6px 0 8px" }, [
       BN.ui.tabs([{ id: "all", label: "Alle Jahre" }].concat(years.map(function (y) { return { id: y, label: y }; })), function (v) { BN.store.set("live:arcYear", v); redraw(); }, yr),
       BN.ui.tabs([{ id: "all", label: "Alle" }, { id: "hoch", label: "Nur hoher Einfluss" }], function (v) { BN.store.set("live:arcImp", v); redraw(); }, imp)]));
+    box.appendChild(h("div", { class: "row", style: "margin:0 0 8px" }, [
+      h("div", { class: "chips", role: "group", "aria-label": "Thema" }, [{ id: "all", label: "Alle Themen" }].concat(topics.map(function (t) { return { id: t, label: t }; })).map(function (t) {
+        return h("button", { type: "button", class: "chip" + (top === t.id ? " on" : ""), "aria-pressed": String(top === t.id), onclick: function () { BN.store.set("live:arcTopic", t.id); redraw(); } }, [t.label]); })),
+      search,
+      h("span", { class: "mut sm" }, [sel.length + " von " + all.length + " Ereignissen"])]));
     var d0 = yr === "all" ? M.dayOf("2020-01-01") : M.dayOf(yr + "-01-01"), d1 = yr === "all" ? Infinity : M.dayOf((+yr + 1) + "-01-01") + 14;
     var pts = w.filter(function (r) { return r.day >= d0 - 7 && r.day <= d1; });
     if (pts.length > 2) {
@@ -195,7 +209,11 @@
     }
     // laufende Analyse: alle 8 Sekunden nachsehen
     if (d.running && !LV.poll) LV.poll = setTimeout(function () { LV.poll = null; if (!wrap.isConnected) return; loadLive(rng, false).then(function () { if (wrap.isConnected) redraw(); }); }, 8000);
-    var a = d.analysis, evs = d.events || [], fx = eurTo(), pts = d.prices || [];
+    var a = d.analysis, evs = d.events || [], fx = eurTo(), allPts = d.prices || [];
+    var zm = LV.zoom && LV.zoom.rng === rng ? LV.zoom : null;
+    var pts = zm ? allPts.filter(function (p, i) { return (p[0] >= zm.a && p[0] <= zm.b) || (allPts[i + 1] && allPts[i + 1][0] >= zm.a && p[0] < zm.a); }) : allPts;
+    if (zm && pts.length < 2) { LV.zoom = null; zm = null; pts = allPts; }
+    var inZoom = function (e) { var t = Date.parse(e.time); return !zm || (t >= zm.a && t <= zm.b); };
     // Nummern wie im Diagramm: älteste = 1
     var byTime = evs.slice().sort(function (x, y) { return x.time < y.time ? -1 : 1; }); byTime.forEach(function (e, i) { e.n = i + 1; });
 
@@ -216,10 +234,13 @@
     // Diagramm mit Ereignissen
     var cardC = h("section", { class: "card" });
     cardC.appendChild(h("div", { class: "row", style: "justify-content:space-between;margin:0 0 6px" }, [h("h2", { style: "margin:0" }, ["Kurs mit den Ereignissen"]),
-      BN.ui.tabs(["24h", "7d", "30d"].map(function (k) { return { id: k, label: RANGE_LBL[k] }; }), function (k) { LV.range = k; BN.store.set("live:range", k); redraw(); }, rng)]));
+      BN.ui.tabs(["24h", "7d", "30d"].map(function (k) { return { id: k, label: RANGE_LBL[k] }; }), function (k) { LV.range = k; LV.zoom = null; BN.store.set("live:range", k); redraw(); }, rng)]));
+    if (zm) cardC.appendChild(h("div", { class: "row lv-zoom", style: "margin:0 0 6px" }, [
+      h("span", {}, ["Ausschnitt " + whenTxt(new Date(zm.a).toISOString()) + " bis " + whenTxt(new Date(zm.b).toISOString())]),
+      h("button", { class: "btn ghost", type: "button", onclick: function () { LV.zoom = null; redraw(); } }, ["Zoom zurücksetzen"])]));
     if (pts.length > 2) {
       var ys = function (t) { var best = pts[0][1]; for (var i = 0; i < pts.length; i++) { if (pts[i][0] <= t) best = pts[i][1]; else break; } return best * fx; };
-      var marks = byTime.filter(function (e) { return Date.parse(e.time) >= pts[0][0]; }).map(function (e) { return { x: Date.parse(e.time), y: ys(Date.parse(e.time)), e: e }; });
+      var marks = byTime.filter(function (e) { return Date.parse(e.time) >= pts[0][0] && Date.parse(e.time) <= pts[pts.length - 1][0] + 36e5; }).map(function (e) { return { x: Date.parse(e.time), y: ys(Date.parse(e.time)), e: e }; });
       var span = pts[pts.length - 1][0] - pts[0][0];
       var tick = function (v) { var dd = new Date(v); return span <= 2 * 864e5 ? dd.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : dd.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }); };
       var numbers = { id: "lvnums", afterDatasetsDraw: function (ch) {
@@ -228,6 +249,21 @@
         meta.data.forEach(function (p, i) { var m = marks[i]; if (!m) return; ctx.fillStyle = m.e.kind === "randnotiz" ? getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#888" : "#fff"; ctx.fillText(String(m.e.n), p.x, p.y); });
         ctx.restore();
       } };
+      var dz = BN.ui.dragZoom(function (x1, x2) { LV.zoom = { rng: rng, a: x1, b: x2 }; setTimeout(redraw, 0); },
+        { label: function (x1, x2) { var p1 = ys(x1), p2 = ys(x2); return p1 ? signPct(p2 / p1 - 1) + " · " + tick(x1) + " – " + tick(x2) : ""; } });
+      var tipFor = function (tt) {
+        var it = (tt.dataPoints || [])[0]; if (!it) return null;
+        if (it.datasetIndex !== 1) { // Punkt eines Ereignisses in Fingernähe hat Vorrang vor der Kurslinie
+          var best = null, bd = 18; (tt.chart.getDatasetMeta(1).data || []).forEach(function (pt, i) { var dd = Math.hypot(pt.x - tt.caretX, pt.y - tt.caretY); if (dd < bd) { bd = dd; best = i; } });
+          if (best != null) it = { datasetIndex: 1, dataIndex: best };
+        }
+        if (it.datasetIndex !== 1) return h("div", {}, [h("small", {}, [whenTxt(new Date(it.parsed.x).toISOString())]), h("b", {}, ["Kurs: " + F().money(it.parsed.y)])]);
+        var e = marks[it.dataIndex].e, img = (e.sources || []).map(function (x) { return x.img; }).filter(Boolean)[0];
+        return h("div", {}, [img ? h("img", { src: img, alt: "", loading: "lazy", referrerpolicy: "no-referrer", onerror: function () { this.remove(); } }) : null,
+          h("small", {}, [e.n + " · " + whenTxt(e.time) + " · " + (e.topic || "Ereignis")]), h("b", {}, [e.title]),
+          h("small", { class: "lv-dir " + dirTone(e.dir) }, [e.dir + ", Einfluss " + e.impact]),
+          e.text ? h("p", {}, [e.text.length > 200 ? e.text.slice(0, 197) + " …" : e.text]) : null]);
+      };
       cardC.appendChild(BN.ui.chart({
         type: "line",
         data: { datasets: [
@@ -235,24 +271,22 @@
           { label: "Ereignisse", type: "scatter", data: marks, pointRadius: marks.map(function (m) { return m.e.kind === "randnotiz" ? 9.5 : 11; }), pointHoverRadius: marks.map(function (m) { return m.e.kind === "randnotiz" ? 10 : 13; }),
             backgroundColor: marks.map(function (m) { return m.e.kind === "randnotiz" ? "transparent" : BN.ui.col(dirTone(m.e.dir)); }), borderColor: marks.map(function (m) { return BN.ui.col(dirTone(m.e.dir)); }), borderWidth: 2 }
         ] },
-        plugins: [numbers],
+        plugins: [numbers, dz],
         options: { parsing: false, interaction: { mode: "nearest", intersect: false },
-          onClick: function (ev, els) { var el2 = els && els.find(function (x) { return x.datasetIndex === 1; }); if (!el2) return; var m = marks[el2.index]; var li = document.getElementById("lv-ev-" + m.e.n); if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.add("hl"); setTimeout(function () { li.classList.remove("hl"); }, 1600); } },
-          plugins: { legend: { display: false }, tooltip: { callbacks: {
-            title: function (it) { var x = it[0]; return x.datasetIndex === 1 ? marks[x.dataIndex].e.n + " · " + whenTxt(marks[x.dataIndex].e.time) : whenTxt(new Date(x.parsed.x).toISOString()); },
-            label: function (c) { return c.datasetIndex === 1 ? marks[c.dataIndex].e.title : "Kurs: " + F().money(c.parsed.y); } } } },
-          scales: { x: { type: "linear", min: pts[0][0], max: pts[pts.length - 1][0], ticks: { callback: tick, maxTicksLimit: 8, maxRotation: 0 } }, y: { ticks: { callback: function (v) { return F().short(v); } } } } }
+          onClick: function (ev, els) { if (dz.justDragged()) return; var el2 = els && els.find(function (x) { return x.datasetIndex === 1; }); if (!el2) return; var m = marks[el2.index]; var li = document.getElementById("lv-ev-" + m.e.n); if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.add("hl"); setTimeout(function () { li.classList.remove("hl"); }, 1600); } },
+          plugins: { legend: { display: false }, tooltip: { enabled: false, external: BN.ui.htmlTip(tipFor) } },
+          scales: { x: { type: "linear", min: zm ? Math.max(zm.a, pts[0][0]) : pts[0][0], max: zm ? Math.min(zm.b, pts[pts.length - 1][0]) : pts[pts.length - 1][0], ticks: { callback: tick, maxTicksLimit: 8, maxRotation: 0 } }, y: { ticks: { callback: function (v) { return this.max - this.min < 12000 ? F().money(v) : F().short(v); } } } } }
       }, 300));
-      cardC.appendChild(h("p", { class: "mut sm" }, ["Auf eine Nummer tippen, um zum Ereignis zu springen. Gefüllt: Ereignis, Ring: Randnotiz. Rot belastend, grün stützend, grau neutral."]));
+      cardC.appendChild(h("p", { class: "mut sm" }, ["Bereich im Diagramm aufziehen, um hineinzuzoomen; darunter stehen dann nur die Ereignisse aus diesem Zeitraum. Auf eine Nummer tippen, um zum Ereignis zu springen. Gefüllt: Ereignis, Ring: Randnotiz. Rot belastend, grün stützend, grau neutral."]));
     } else cardC.appendChild(h("p", { class: "mut" }, ["Kursverlauf gerade nicht abrufbar."]));
     wrap.appendChild(cardC);
 
     // Kennzahlen
-    var f = force(evs.filter(function (e) { return pts.length && Date.parse(e.time) >= pts[0][0]; })), X = TC().newsContext(BN.state.cur);
+    var f = force(evs.filter(function (e) { return pts.length && Date.parse(e.time) >= pts[0][0] && inZoom(e); })), X = TC().newsContext(BN.state.cur);
     var chg = pts.length > 1 ? pts[pts.length - 1][1] / pts[0][1] - 1 : null;
     wrap.appendChild(BN.ui.kpis([
       { label: "Kurs", value: pts.length ? F().money(pts[pts.length - 1][1] * fx) : "–", sub: "Binance, " + (pts.length ? timeAgo(new Date(pts[pts.length - 1][0]).toISOString()) : "") },
-      { label: "Veränderung " + RANGE_LBL[rng], value: signPct(chg), sub: pts.length ? "von " + F().money(pts[0][1] * fx) : "", tone: chg > 0 ? "good" : chg < 0 ? "bad" : null },
+      { label: "Veränderung " + (zm ? "im Ausschnitt" : RANGE_LBL[rng]), value: signPct(chg), sub: pts.length ? "von " + F().money(pts[0][1] * fx) : "", tone: chg > 0 ? "good" : chg < 0 ? "bad" : null },
       { label: "Stimmung", value: X.fng == null ? "–" : X.fng + " · " + X.fngLabel, sub: "Fear & Greed" },
       { label: "Kräfteverhältnis", value: f ? F().num(Math.round(Math.max(f.bad, f.good) * 100)) + " % " + (f.bad >= f.good ? "belastend" : "stützend") : "–", sub: f ? "gewichtet nach Einfluss der Ereignisse" : "noch keine Ereignisse", tone: f ? (f.bad > f.good ? "bad" : f.good > f.bad ? "good" : null) : null }
     ]));
@@ -287,10 +321,10 @@
       var nE = evs.filter(function (e) { return e.kind !== "randnotiz"; }).length;
       tl.appendChild(h("p", { class: "mut sm" }, ["Die KI hat bei der letzten Analyse " + a.read + " Meldungen aus " + a.sources + " Quellen gelesen. Im Zeitraum stehen " + nE + " Ereignisse und " + (evs.length - nE) + " Randnotizen; Unwichtiges und Doppeltes lässt sie weg."]));
     }
-    var list = evs.filter(function (e) { return LV.filter !== "important" || (e.kind !== "randnotiz" && e.impact !== "niedrig"); }).slice();
+    var list = evs.filter(inZoom).filter(function (e) { return LV.filter !== "important" || (e.kind !== "randnotiz" && e.impact !== "niedrig"); }).slice();
     if (LV.sort === "impact") list.sort(function (x, y) { return (IMPACT[y.impact] || 0) - (IMPACT[x.impact] || 0) || (x.time < y.time ? 1 : -1); });
     var ul = h("ol", { class: "lv-tl" });
-    if (pts.length && LV.sort === "time") ul.appendChild(h("li", { class: "now" }, [h("div", { class: "lv-time" }, ["Jetzt"]), h("div", {}, [h("b", {}, [F().money(pts[pts.length - 1][1] * fx) + ", " + signPct(chg) + " in " + RANGE_LBL[rng]]), a && a.summary ? h("p", {}, [a.summary]) : null])]));
+    if (pts.length && LV.sort === "time") ul.appendChild(h("li", { class: "now" }, [h("div", { class: "lv-time" }, [zm ? "Ausschnitt" : "Jetzt"]), h("div", {}, [h("b", {}, [F().money(pts[pts.length - 1][1] * fx) + ", " + signPct(chg) + (zm ? " im Ausschnitt" : " in " + RANGE_LBL[rng])]), a && a.summary ? h("p", {}, [a.summary]) : null])]));
     list.forEach(function (e) {
       var r = e.reaction, rx = r ? (Math.abs(r.pct) < 0.003 ? "Ohne messbare Kursreaktion" : signPct(r.pct) + " in " + r.hours + " Std.") : "";
       ul.appendChild(h("li", { id: "lv-ev-" + e.n, class: (e.kind === "randnotiz" ? "small " : "") + dirTone(e.dir) }, [

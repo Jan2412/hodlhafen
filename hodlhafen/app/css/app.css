@@ -78,6 +78,10 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .tabs button{font:inherit;font-size:15px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:38px}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chartbox{position:relative;width:100%}
+.htip{position:absolute;pointer-events:none;z-index:5;max-width:300px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .12s;opacity:0}
+.htip img{display:block;width:100%;max-height:140px;object-fit:cover;border-radius:6px;margin:0 0 6px}.htip b{display:block;font-size:13.5px;margin-bottom:2px}.htip small{color:var(--mut)}.htip p{margin:4px 0 0}
+.popmenu{position:fixed;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 28px rgba(0,0,0,.3);display:flex;flex-direction:column;min-width:210px}
+.popmenu button{font:inherit;font-size:14px;text-align:left;background:none;border:0;color:var(--ink);padding:9px 12px;border-radius:7px;cursor:pointer}.popmenu button:hover,.popmenu button:focus{background:var(--bg2);outline:none}
 .planbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;background:var(--bg2);border-radius:var(--r);padding:12px 14px}
 .planpick{display:flex;flex-direction:column;gap:4px}.pbtns{display:flex;flex-wrap:wrap;gap:8px}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:18px 0}
@@ -85,6 +89,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .tile b{font:500 22px Spectral,serif}.tile:hover{border-color:var(--acc)}.tile.off{opacity:.55}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:36px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .chip:hover{border-color:var(--acc)}
 .confirm{flex-basis:100%;background:var(--acc2);padding:10px;border-radius:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 

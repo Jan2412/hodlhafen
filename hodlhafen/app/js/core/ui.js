@@ -199,5 +199,80 @@
     catch (e) { toast("Download hier nicht möglich – nutze Kopieren."); }
   }
 
-  BN.ui = { h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  /* Bereich im Diagramm aufziehen (Maus oder Finger, waagrecht). onRange(von, bis) in Werten der x-Achse.
+     opts.label(von, bis) → Text, der schon beim Aufziehen erscheint; opts.off() → true schaltet das Aufziehen ab;
+     opts.menu(wert, clientX, clientY) → Rechtsklick bzw. langes Drücken. Rückgabe: Chart.js-Plugin mit .justDragged(). */
+  function dragZoom(onRange, opts) {
+    opts = opts || {};
+    var st = { a: null, b: null, t: 0 }, lp = null;
+    return {
+      id: "dragzoom",
+      justDragged: function () { return Date.now() - st.t < 350; },
+      afterInit: function (ch) {
+        var cv = ch.canvas, xv = function (e) { var r = cv.getBoundingClientRect(); return e.clientX - r.left; };
+        cv.style.touchAction = "pan-y";
+        var clamp = function (x) { var a = ch.chartArea; return Math.max(a.left, Math.min(a.right, x)); };
+        cv.addEventListener("pointerdown", function (e) {
+          if (e.button !== 0 || (opts.off && opts.off())) return;
+          var x = xv(e), a = ch.chartArea; if (x < a.left || x > a.right) return;
+          st.a = st.b = x;
+          if (opts.menu && e.pointerType !== "mouse") { var cx = e.clientX, cy = e.clientY; clearTimeout(lp); lp = setTimeout(function () { if (st.a != null && Math.abs(st.b - st.a) < 6) { st.a = st.b = null; ch.draw(); st.t = Date.now(); opts.menu(ch.scales.x.getValueForPixel(x), cx, cy); } }, 550); }
+        });
+        cv.addEventListener("pointermove", function (e) { if (st.a == null) return; st.b = clamp(xv(e)); if (Math.abs(st.b - st.a) > 6) clearTimeout(lp); ch.draw(); });
+        var end = function () {
+          clearTimeout(lp); if (st.a == null) return;
+          var a = Math.min(st.a, st.b), b = Math.max(st.a, st.b); st.a = st.b = null; ch.draw();
+          if (b - a < 8) return;
+          st.t = Date.now(); var s = ch.scales.x; onRange(s.getValueForPixel(a), s.getValueForPixel(b));
+        };
+        cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", function () { clearTimeout(lp); st.a = st.b = null; ch.draw(); });
+        cv.addEventListener("pointerleave", end);
+        if (opts.menu) cv.addEventListener("contextmenu", function (e) {
+          var x = xv(e), a = ch.chartArea; if (x < a.left || x > a.right) return;
+          e.preventDefault(); clearTimeout(lp); st.a = st.b = null; opts.menu(ch.scales.x.getValueForPixel(x), e.clientX, e.clientY);
+        });
+      },
+      afterDatasetsDraw: function (ch) {
+        if (st.a == null || Math.abs(st.b - st.a) < 3) return;
+        var c = ch.ctx, ca = ch.chartArea, x = Math.min(st.a, st.b), w = Math.abs(st.b - st.a), acc = css("--acc");
+        c.save(); c.globalAlpha = 0.16; c.fillStyle = acc; c.fillRect(x, ca.top, w, ca.bottom - ca.top);
+        c.globalAlpha = 0.8; c.strokeStyle = acc; c.lineWidth = 1; c.strokeRect(x + 0.5, ca.top + 0.5, w - 1, ca.bottom - ca.top - 1); c.globalAlpha = 1;
+        if (opts.label) {
+          var s = ch.scales.x, txt = opts.label(s.getValueForPixel(x), s.getValueForPixel(x + w));
+          if (txt) { c.font = "600 12px Inter, system-ui, sans-serif"; var tw = c.measureText(txt).width + 14, tx = Math.min(ca.right - tw, Math.max(ca.left, x + w / 2 - tw / 2));
+            c.fillStyle = css("--card"); c.fillRect(tx, ca.top + 4, tw, 22); c.strokeStyle = acc; c.strokeRect(tx + 0.5, ca.top + 4.5, tw - 1, 21);
+            c.fillStyle = css("--ink"); c.textBaseline = "middle"; c.textAlign = "left"; c.fillText(txt, tx + 7, ca.top + 15); }
+        }
+        c.restore();
+      }
+    };
+  }
+  /* Kleines Menü an einer Bildschirmposition: items [{label, run}] */
+  function popMenu(items, x, y) {
+    var old = document.querySelector(".popmenu"); if (old) old.remove();
+    var m = h("div", { class: "popmenu", role: "menu" }, items.filter(Boolean).map(function (it) {
+      return h("button", { type: "button", role: "menuitem", onclick: function () { close(); it.run(); } }, [it.label]); }));
+    var close = function () { m.remove(); document.removeEventListener("pointerdown", out, true); document.removeEventListener("keydown", esc); };
+    var out = function (e) { if (!m.contains(e.target)) close(); }, esc = function (e) { if (e.key === "Escape") close(); };
+    document.body.appendChild(m);
+    var r = m.getBoundingClientRect();
+    m.style.left = Math.max(6, Math.min(window.innerWidth - r.width - 6, x)) + "px"; m.style.top = Math.max(6, Math.min(window.innerHeight - r.height - 6, y)) + "px";
+    setTimeout(function () { document.addEventListener("pointerdown", out, true); document.addEventListener("keydown", esc); var b = m.querySelector("button"); if (b) b.focus(); }, 0);
+    return close;
+  }
+  /* HTML-Tooltip für Chart.js: render(tooltip) → Element oder null (dann Standardtext aus title/body) */
+  function htmlTip(render) {
+    return function (ctx) {
+      var ch = ctx.chart, tt = ctx.tooltip, box = ch.canvas.parentNode, tip = box.querySelector(".htip");
+      if (!tip) { tip = h("div", { class: "htip", role: "tooltip" }); box.appendChild(tip); }
+      if (!tt.opacity) { tip.style.opacity = 0; return; }
+      tip.innerHTML = "";
+      var el = render(tt);
+      if (!el) el = h("div", {}, [h("b", {}, [(tt.title || []).join(" ")]), h("div", {}, (tt.body || []).map(function (b) { return h("div", {}, [b.lines.join(" ")]); }))]);
+      tip.appendChild(el); tip.style.opacity = 1;
+      var bw = box.clientWidth, tw = tip.offsetWidth, x = tt.caretX + 14; if (x + tw > bw) x = Math.max(0, tt.caretX - tw - 14);
+      tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
+    };
+  }
+  BN.ui = { dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

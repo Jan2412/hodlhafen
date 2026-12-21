@@ -22,13 +22,13 @@ Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), e
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Analyse und Werkzeuge
-- Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten, Halvings und Messfunktion
+- Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten (auch 50 Tage und Pi Cycle Top), Hochs und Tiefs, Abstand vom Hoch, Halvings, Ereignissen, deinem Einstand und deinen Käufen; Zoom durch Aufziehen, Rechtsklick-Menü, Messfunktion und im Add-on 1-Tages- und 1-Wochen-Ansicht sowie „Frag den Chart“
 - Power-Law-Seite mit Zonen, Zeitreise, Fächerdiagramm und Zielkurs-Wahrscheinlichkeit
 - Markt-Indikatoren (200-Wochen- und 200-Tage-Schnitt, MVRV, Fear & Greed, RSI, Miner) mit Gesamtsignal und Rückblick
 - Altersvorsorge-Vergleich (ETF, Gold, Immobilie, bAV, Rürup, Altersvorsorgedepot, Säule 3a, 401(k) u. a.)
 - Bitcoin im Vergleich zum Weltvermögen
 - Kursrechner, Break-even, Sats-Rechner
-- Live-News mit Bitcoin-Schlagzeilen aus offenen Feeds (ohne Schlüssel) und optionaler KI über Gemini, Groq (beide mit Gratis-Kontingent) oder Claude: Live-Analyse mit Lage, Kurschart mit Ereignissen, Kräfteverhältnis, Zeitleiste, „Frag den Chart“ und einem Archiv mit einer Chronik der großen Ereignisse seit 2020
+- Live-News mit Bitcoin-Schlagzeilen aus offenen Feeds (ohne Schlüssel) und optionaler KI über Gemini, Groq (beide mit Gratis-Kontingent) oder Claude: Live-Analyse mit Lage, Kurschart mit Ereignissen (Zoom durch Aufziehen, Vorschau mit Bild), Kräfteverhältnis, Zeitleiste, „Frag den Chart“ und einem Archiv mit einer Chronik der großen Ereignisse seit 2020 (Filter nach Jahr, Thema und Einfluss, Suche)
 
 ## Installation
 
