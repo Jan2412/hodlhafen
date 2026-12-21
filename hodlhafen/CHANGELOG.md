@@ -1,3 +1,9 @@
+## 1.14.0
+
+- **Gemeinsame Annahmen für alle Rechner.** Kursmodell, eigene Kursannahmen, Inflation, Steuer-Land und Steuersatz gelten jetzt in DCA-Plan, FIRE, Buy-Borrow-Die, Entnahme- und Haushaltsplan gleich. Änderst du einen dieser Werte in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen.
+  - Übersicht, Schalter zum Abschalten und „Gemeinsame Werte vergessen“ unter „Meine Daten“.
+  - Solange ein Wert noch nie geändert wurde, behält jeder Rechner seinen eigenen Standard.
+
 ## 1.13.0
 
 - **Sensoren in Home Assistant.** Das Add-on meldet alle paar Minuten (Einstellung „check_minutes“) Werte als Entitäten an Home Assistant, für Dashboards und eigene Automationen:

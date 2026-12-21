@@ -14,7 +14,7 @@ Hodlhafen rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entne
 - **Haushaltsplan:** Bitcoin, ETF, Rente, Miete und Partner in einem Plan
 - **Plan-Assistent:** führt mit wenigen Fragen zum passenden Rechner
 
-Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
+Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle Rechner. Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
 
 ### Mein Bitcoin
 - **Meine Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.

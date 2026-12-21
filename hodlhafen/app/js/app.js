@@ -108,6 +108,27 @@
   });
 
   // Meine Daten: Sicherung, Import
+  // Gemeinsame Annahmen aller Rechner (BN.shared aus calcpage.js)
+  function sharedCard() {
+    var SH = BN.shared, g = SH.get(), v = g.v || {}, F = BN.fmt;
+    var show = {
+      model: function (x) { var m = BN.model.MODELS.find(function (m) { return m.id === x; }); return m ? m.label : x; },
+      custom: function (x) { return x ? "an (Faktor " + F.num(x.factor || 1, 2) + ")" : "aus"; },
+      inflation: function (x) { return F.num(+x, 1) + " % im Jahr"; },
+      taxCountry: function (x) { var t = BN.calc.fire.TAX[x]; return t ? t.label : x; },
+      taxRate: function (x) { return F.num(+x, 1) + " %"; }
+    };
+    var on = h("input", { type: "checkbox", id: "shared-on", checked: SH.on(), onchange: function () { SH.setOn(on.checked); BN.route(true); } });
+    var rows = Object.keys(SH.FIELDS).map(function (k) {
+      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, [k in v ? show[k](v[k]) : h("span", { class: "mut" }, ["noch nicht festgelegt, jeder Rechner nutzt seinen Wert"])])]);
+    });
+    return h("section", { class: "card", id: "gemeinsam" }, [h("h2", {}, ["Gemeinsame Annahmen"]),
+      h("p", { class: "mut sm" }, ["Kursmodell, eigene Kursannahmen, Inflation und Steuer gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Der Faktor fürs untere Band gilt ohnehin überall."]),
+      h("label", { class: "chk" }, [on, " Annahmen in allen Rechnern gemeinsam verwenden"]),
+      SH.on() ? h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("tbody", {}, rows)])])]) : null,
+      SH.on() ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); } }, ["Gemeinsame Werte vergessen"]) : null]);
+  }
+
   BN.page("daten", {
     title: "Meine Daten", group: "", nav: false,
     render: function (el) {
@@ -119,6 +140,7 @@
             h("small", { class: "mut" }, [" " + ((pages[p.type] || {}).title || p.type) + " · " + new Date(p.updated).toLocaleDateString("de-DE")]),
             h("button", { class: "lnk", onclick: function () { BN.plans.remove(p.id); BN.route(true); } }, ["Löschen"])]);
         })) : h("p", { class: "mut" }, ["Noch keine Pläne gespeichert."])]));
+      el.appendChild(sharedCard());
       var S = BN.server;
       if (S.on) el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Home-Assistant-Add-on"]),
         h("p", {}, ["Deine Daten liegen im Add-on (Version " + S.info.version + ") und sind Teil der Home-Assistant-Backups. Kurse kommen live. KI-Einordnung in Live-News: " + (S.info.news ? "an" : "aus (kein API-Schlüssel)") + "."])]));

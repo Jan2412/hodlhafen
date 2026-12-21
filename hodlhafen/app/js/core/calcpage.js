@@ -22,8 +22,39 @@
     });
   };
 
+  /* Gemeinsame Annahmen: Kursmodell, Inflation und Steuer gelten (wenn eingeschaltet) in allen Rechnern.
+     Ändert man sie in einem Rechner, übernehmen die anderen sie beim nächsten Öffnen. */
+  var SHARED = {
+    model: { label: "Kursmodell", ids: { dca: "model", fire: "model", bbd: "model", entnahme: "model", haushalt: "model" } },
+    custom: { label: "Eigene Kursannahmen", ids: { dca: "custom", fire: "custom", bbd: "custom", entnahme: "custom", haushalt: "custom" } },
+    inflation: { label: "Inflation", ids: { fire: "inflation", bbd: "inflation", entnahme: "inflation", haushalt: "inflation" } },
+    taxCountry: { label: "Steuer-Land", ids: { fire: "tax", entnahme: "country" } },
+    taxRate: { label: "Steuersatz", ids: { fire: "taxRate", entnahme: "taxRate" } }
+  };
+  BN.shared = {
+    FIELDS: SHARED,
+    get: function () { return BN.store.get("shared:assumptions", { on: true, v: {} }); },
+    on: function () { return this.get().on !== false; },
+    setOn: function (on) { var g = this.get(); g.on = !!on; BN.store.set("shared:assumptions", g); },
+    reset: function () { BN.store.set("shared:assumptions", { on: this.on(), v: {} }); },
+    keyOf: function (calcId, fieldId) { for (var k in SHARED) if (SHARED[k].ids[calcId] === fieldId) return k; return null; },
+    apply: function (calcId, I) {             // gemeinsame Werte in die Eingaben eines Rechners übernehmen
+      if (!this.on()) return I;
+      var v = this.get().v || {};
+      for (var k in SHARED) { var f = SHARED[k].ids[calcId]; if (f && f in I && k in v) I[f] = v[k] && typeof v[k] === "object" ? JSON.parse(JSON.stringify(v[k])) : v[k]; }
+      return I;
+    },
+    push: function (calcId, fieldId, I) {     // eine Änderung im Rechner für alle merken
+      var k = this.keyOf(calcId, fieldId); if (!k || !this.on()) return;
+      var g = this.get(); g.v = g.v || {}; g.v[k] = I[fieldId];
+      if (k === "custom") g.v.model = I[SHARED.model.ids[calcId]];
+      if (k === "taxCountry") g.v.taxRate = I[SHARED.taxRate.ids[calcId]];   // das Land setzt den üblichen Satz mit
+      BN.store.set("shared:assumptions", g);
+    }
+  };
+
   function load(cfg) {
-    var I = Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, BN.store.get("in:" + cfg.id, {}));
+    var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, BN.store.get("in:" + cfg.id, {})));
     var pre = BN.store.get("prefill:" + cfg.id, null);
     if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); }
     if ("startYear" in I && I.startYear == null) I.startYear = BN.model.currentYear() + 1;
@@ -43,6 +74,7 @@
       if (id === "plFloor") { BN.model.setFloor(v); BN.store.set("pl:floor", BN.model.PL.floor); draw(); return; }
       S.I[id] = v;
       if (cfg.onInput) S.I = cfg.onInput(S.I, id) || S.I;
+      BN.shared.push(cfg.id, id, S.I);
       BN.store.set("in:" + cfg.id, S.I); draw();
     }
     BN.onChange(function () { if (el.isConnected) draw(); });
@@ -132,7 +164,10 @@
     function inputsBlock(I) {
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Deine Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
-        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { S.I = Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
+        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { S.I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {})); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
+      var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom"; });
+      if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return SHARED[k].label; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
+        " gelten gemeinsam für alle Rechner. Änderst du sie hier, übernehmen die anderen Rechner sie. ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
       var fields = cfg.fields(S.I); S.I.plFloor = BN.model.PL.floor;
       if (S.mode === "simple") {
         box.appendChild(BN.ui.sentence(cfg.sentence(S.I), fields, S.I, set));
