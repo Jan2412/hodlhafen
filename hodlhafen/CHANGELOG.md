@@ -1,3 +1,9 @@
+## 1.9.0
+
+- Archiv der Live-Analyse reicht jetzt bis 2020 zurück: eine Chronik mit 56 großen Ereignissen (Corona-Crash, Halvings, FTX, Spot-ETFs, Zölle, Binance-Hack, Quanten-Sorge im Dezember 2026 u. a.) mit Richtung, Einfluss und kurzer Erklärung.
+- Mehrjahres-Chart mit den Wochenkursen (logarithmisch) und allen Ereignissen als Punkte, filterbar nach Jahr und nach hohem Einfluss. Ein Tipp auf einen Punkt springt zum Ereignis.
+- Kursreaktion der Chronik-Ereignisse aus echten Wochenkursen (Veränderung in der Woche danach). Die Ereignisse, die die Live-Analyse seit der Installation sammelt, stehen in derselben Liste.
+
 ## 1.8.0
 
 - Live-Analyse unter Live-News (im Add-on mit KI-Anbieter):

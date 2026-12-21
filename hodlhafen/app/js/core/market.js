@@ -55,5 +55,14 @@
     var b = sxy / sxx, a = my - b * mx, r2 = sxy * sxy / (sxx * syy);
     return { a: a, b: b, r2: r2, n: n };
   }
-  BN.market = { raw: M, HALVINGS: HALVINGS, dayOf: dayOf, dateOf: dateOf, weekly: weekly, sma: sma, rsi: rsi, supply: supply, nextHalving: nextHalving, zone: zone, fngAt: fngAt, whenPrice: whenPrice, fit: fit, now: M.now || {} };
+  // Kurs an Tag d, log-linear zwischen den Wochenwerten (null außerhalb der Reihe)
+  function priceAt(day, w) {
+    w = w || weekly(); if (!w.length || day < w[0].day || day > w[w.length - 1].day) return null;
+    var lo = 0, hi = w.length - 1; while (hi - lo > 1) { var m = (lo + hi) >> 1; if (w[m].day <= day) lo = m; else hi = m; }
+    var a = w[lo], b = w[hi]; if (b.day === a.day) return a.usd;
+    var t = Math.max(0, Math.min(1, (day - a.day) / (b.day - a.day))); return Math.exp(Math.log(a.usd) + t * (Math.log(b.usd) - Math.log(a.usd)));
+  }
+  // Kursreaktion: Veränderung von Tag d bis d + days (null, wenn noch nicht so viel Zeit vergangen ist)
+  function reaction(day, days, w) { var p0 = priceAt(day, w), p1 = priceAt(day + days, w); return p0 && p1 ? p1 / p0 - 1 : null; }
+  BN.market = { raw: M, priceAt: priceAt, reaction: reaction, HALVINGS: HALVINGS, dayOf: dayOf, dateOf: dateOf, weekly: weekly, sma: sma, rsi: rsi, supply: supply, nextHalving: nextHalving, zone: zone, fngAt: fngAt, whenPrice: whenPrice, fit: fit, now: M.now || {} };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -6,7 +6,7 @@
 const vm = require("vm"), fs = require("fs"), path = require("path");
 
 const APP = path.join(__dirname, "..", "app");
-const FILES = ["data/prices.js", "data/market.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
+const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
   "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/core/plantarget.js"];
 
@@ -189,6 +189,17 @@ const inc2 = L.compute([TX("s1", "income", "2026-02-01", 0.001, 100), TX("s2", "
 near(L.taxYear(inc2, 2026, DE).tax, 78, 1e-9, "Ertrag: 300 € ganz steuerpflichtig");
 ok(inc2.lots.length === 2 && inc2.lots[0].cost === 100 && L.isFree("2026-02-01", "2027-02-02", DE), "Ertrag: neuer Posten mit Wert als Einstand, 1 Jahr Haltefrist");
 ok(C.normalizeType ? C.normalizeType("Staking reward") === "income" && C.normalizeType("Gift") === "receive" : true, "Import: Staking als Ertrag, Geschenk als Erhalten");
+
+// ---------------------------------------------------------------- Chronik (Archiv der Live-Analyse)
+const CH = BN.CHRONIK, MK = BN.market;
+ok(Array.isArray(CH) && CH.length >= 50, "Chronik: mindestens 50 Ereignisse", CH && CH.length);
+ok(CH.every((e, i) => /^20(2[0-6])-\d\d-\d\dT/.test(e.time) && ["belastend", "stützend", "neutral"].includes(e.dir) && ["hoch", "mittel", "niedrig"].includes(e.impact) && e.title && e.text && (i === 0 || CH[i - 1].time <= e.time)),
+  "Chronik: Felder gültig und nach Datum sortiert");
+ok(!JSON.stringify(CH).toLowerCase().includes("nest"), "Chronik: keine Verweise auf die Referenz");
+const covid = MK.reaction(MK.dayOf("2020-03-08"), 14), etf = MK.priceAt(MK.dayOf("2024-01-10"));
+ok(covid < -0.2, "Chronik: Corona-Crash in den Wochenkursen sichtbar", covid);
+ok(etf > 35000 && etf < 55000, "Chronik: Kurs am ETF-Tag aus den Wochenkursen", etf);
+ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) === null, "Kurs außerhalb der Reihe: null");
 
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

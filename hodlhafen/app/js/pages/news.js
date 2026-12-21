@@ -113,6 +113,76 @@
     return LV.loading[rng];
   }
 
+  // Chronik + Live-Archiv: Mehrjahres-Chart (Wochenkurse, logarithmisch) mit Markern und Liste nach Jahren
+  function archiveEvents(live) {
+    var all = (BN.CHRONIK || []).map(function (e) { return Object.assign({}, e, { src: "chronik" }); })
+      .concat((live || []).map(function (e) { return Object.assign({}, e, { src: "live" }); }));
+    all.sort(function (x, y) { return x.time < y.time ? -1 : x.time > y.time ? 1 : 0; });
+    all.forEach(function (e, i) { e.n = i + 1; e.day = BN.market.dayOf(e.time.slice(0, 10)); });
+    return all;
+  }
+  function archiveView(live, redraw) {
+    var M = BN.market, w = M.weekly(), fx = BN.model.fx(BN.state.cur) / BN.model.fx("USD"), all = archiveEvents(live);
+    var years = []; all.forEach(function (e) { var y = e.time.slice(0, 4); if (years.indexOf(y) < 0) years.push(y); });
+    var yr = BN.store.get("live:arcYear", "all"); if (yr !== "all" && years.indexOf(yr) < 0) yr = "all";
+    var imp = BN.store.get("live:arcImp", "all");
+    var sel = all.filter(function (e) { return (yr === "all" || e.time.slice(0, 4) === yr) && (imp === "all" || e.impact === "hoch"); });
+    var box = h("div", {});
+    box.appendChild(h("div", { class: "row", style: "margin:6px 0 8px" }, [
+      BN.ui.tabs([{ id: "all", label: "Alle Jahre" }].concat(years.map(function (y) { return { id: y, label: y }; })), function (v) { BN.store.set("live:arcYear", v); redraw(); }, yr),
+      BN.ui.tabs([{ id: "all", label: "Alle" }, { id: "hoch", label: "Nur hoher Einfluss" }], function (v) { BN.store.set("live:arcImp", v); redraw(); }, imp)]));
+    var d0 = yr === "all" ? M.dayOf("2020-01-01") : M.dayOf(yr + "-01-01"), d1 = yr === "all" ? Infinity : M.dayOf((+yr + 1) + "-01-01") + 14;
+    var pts = w.filter(function (r) { return r.day >= d0 - 7 && r.day <= d1; });
+    if (pts.length > 2) {
+      var marks = sel.map(function (e) { var p = M.priceAt(e.day, w); return p ? { x: e.day, y: p * fx, e: e } : null; }).filter(Boolean);
+      var numbers = { id: "arcnums", afterDatasetsDraw: function (ch) {
+        if (marks.length > 40) return;
+        var meta = ch.getDatasetMeta(1), ctx = ch.ctx; if (!meta || meta.hidden) return;
+        ctx.save(); ctx.font = "600 10px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff";
+        meta.data.forEach(function (p, i) { if (marks[i]) ctx.fillText(String(marks[i].e.n), p.x, p.y); }); ctx.restore();
+      } };
+      var big = marks.length <= 40;
+      box.appendChild(BN.ui.chart({
+        type: "line",
+        data: { datasets: [
+          { label: "Kurs", data: pts.map(function (r) { return { x: r.day, y: r.usd * fx }; }), borderColor: BN.ui.col("btc"), borderWidth: 2, pointRadius: 0, fill: false, tension: 0.1 },
+          { label: "Ereignisse", type: "scatter", data: marks, pointRadius: marks.map(function (m) { return big ? (m.e.impact === "hoch" ? 10 : 8.5) : (m.e.impact === "hoch" ? 5 : 3.5); }), pointHoverRadius: big ? 12 : 7,
+            backgroundColor: marks.map(function (m) { return BN.ui.col(dirTone(m.e.dir)); }), borderColor: marks.map(function (m) { return BN.ui.col(dirTone(m.e.dir)); }), borderWidth: 1 }
+        ] },
+        plugins: [numbers],
+        options: { parsing: false, interaction: { mode: "nearest", intersect: false },
+          onClick: function (ev, els) { var el2 = els && els.find(function (x) { return x.datasetIndex === 1; }); if (!el2) return; var li = document.getElementById("arc-ev-" + marks[el2.index].e.n); if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.add("hl"); setTimeout(function () { li.classList.remove("hl"); }, 1600); } },
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            title: function (it) { var x = it[0]; return x.datasetIndex === 1 ? marks[x.dataIndex].e.n + " · " + dateTxt(marks[x.dataIndex].e) : new Date(M.dateOf(x.parsed.x) + "T00:00:00Z").toLocaleDateString("de-DE"); },
+            label: function (c) { return c.datasetIndex === 1 ? marks[c.dataIndex].e.title : "Kurs: " + F().money(c.parsed.y); } } } },
+          scales: { x: { type: "linear", min: pts[0].day, max: pts[pts.length - 1].day, ticks: { maxTicksLimit: 8, maxRotation: 0, callback: function (v) { var dd = new Date(M.dateOf(v) + "T00:00:00Z"); return yr === "all" ? dd.toLocaleDateString("de-DE", { month: "short", year: "numeric" }) : dd.toLocaleDateString("de-DE", { month: "short" }); } } },
+            y: yr === "all" ? { type: "logarithmic", ticks: { callback: function (v) { return /^[125]/.test(String(v)) ? F().short(v) : ""; } } } : { ticks: { callback: function (v) { return F().short(v); } } } } }
+      }, 320));
+      box.appendChild(h("p", { class: "mut sm" }, [(yr === "all" ? "Wochenkurse, logarithmisch. " : "Wochenkurse. ") + "Auf einen Punkt tippen, um zum Ereignis zu springen. Rot belastend, grün stützend, grau neutral" + (big ? "." : "; größere Punkte: hoher Einfluss.")]));
+    }
+    var groups = {}; sel.slice().reverse().forEach(function (e) { var k = e.time.slice(0, 7); (groups[k] = groups[k] || []).push(e); });
+    if (!sel.length) box.appendChild(h("p", { class: "mut" }, ["Keine Ereignisse in dieser Auswahl."]));
+    Object.keys(groups).sort().reverse().forEach(function (k) {
+      box.appendChild(h("h3", {}, [new Date(k + "-01T00:00:00Z").toLocaleDateString("de-DE", { month: "long", year: "numeric" })]));
+      var ol = h("ol", { class: "lv-tl" });
+      groups[k].forEach(function (e) {
+        var rx = e.src === "chronik" ? M.reaction(e.day, 7, w) : null, rl = e.src === "live" && e.reaction ? signPct(e.reaction.pct) + " in " + e.reaction.hours + " Std." : rx == null ? "" : signPct(rx) + " in der Woche danach";
+        ol.appendChild(h("li", { id: "arc-ev-" + e.n, class: dirTone(e.dir) }, [
+          h("div", { class: "lv-time" }, [dateTxt(e)]),
+          h("div", {}, [
+            h("div", { class: "lv-head" }, [h("span", { class: "lv-n " + dirTone(e.dir) }, [String(e.n)]), h("span", { class: "lv-tag" }, [e.topic || "Ereignis"]), h("b", {}, [e.title])]),
+            e.text ? h("p", {}, [e.text]) : null,
+            h("div", { class: "lv-meta" }, [h("span", { class: "lv-dir " + dirTone(e.dir) }, [e.dir]), h("span", {}, ["Einfluss " + e.impact]), rl ? h("span", {}, [rl]) : null, h("span", { class: "mut" }, [e.src === "chronik" ? "Chronik" : "Live-Analyse"])].filter(Boolean)
+              .concat((e.sources || []).map(function (s) { return h("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", title: s.title }, [s.source + " ↗"]); })))
+          ])]));
+      });
+      box.appendChild(ol);
+    });
+    box.appendChild(h("p", { class: "mut sm" }, ["Chronik: von Hand zusammengestellte große Ereignisse seit 2020, Stand Dezember 2026. Die Kursreaktion rechnet die App aus den Wochenkursen (Veränderung in den sieben Tagen nach dem Ereignis, daher nur ungefähr). Ereignisse der Live-Analyse sammelt das Add-on ab der Installation dazu."]));
+    return box;
+  }
+  function dateTxt(e) { return e.src === "chronik" ? new Date(e.time).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : whenTxt(e.time); }
+
   function liveSection(redraw) {
     if (!LV.range) LV.range = BN.store.get("live:range", "7d");
     if (!LV.filter) LV.filter = BN.store.get("live:filter", "all");
@@ -236,23 +306,14 @@
     tl.appendChild(ul);
     wrap.appendChild(tl);
 
-    // Archiv
-    var arcBox = h("details", { class: "card" }, [h("summary", { style: "cursor:pointer" }, [h("b", {}, ["Archiv"]), h("span", { class: "mut" }, [" " + (d.archive || 0) + " Ereignisse, seit der Installation gesammelt"])])]);
+    // Archiv: Chronik seit 2020 + gesammelte Ereignisse der Live-Analyse
+    var arcBox = h("details", { class: "card" }, [h("summary", { style: "cursor:pointer" }, [h("b", {}, ["Archiv seit 2020"]),
+      h("span", { class: "mut" }, [" " + (BN.CHRONIK || []).length + " große Ereignisse der Chronik" + (d.archive ? " und " + d.archive + " Ereignisse der Live-Analyse" : "")])])]);
     arcBox.addEventListener("toggle", function () {
       if (!arcBox.open || arcBox.dataset.done) return; arcBox.dataset.done = "1";
       var body = h("div", {}, [h("p", { class: "mut" }, ["Lade …"])]); arcBox.appendChild(body);
-      fetch("api/live/archive").then(function (r) { return r.json(); }).then(function (j) {
-        var all = (j.events || []).slice().reverse(), groups = {};
-        all.forEach(function (e) { var k = e.time.slice(0, 7); (groups[k] = groups[k] || []).push(e); });
-        body.innerHTML = "";
-        if (!all.length) { body.appendChild(h("p", { class: "mut" }, ["Noch leer."])); return; }
-        Object.keys(groups).sort().reverse().forEach(function (k) {
-          body.appendChild(h("h3", {}, [new Date(k + "-01T00:00:00Z").toLocaleDateString("de-DE", { month: "long", year: "numeric" })]));
-          body.appendChild(h("ul", { class: "nw-hl" }, groups[k].map(function (e) {
-            return h("li", {}, [h("span", { class: "lv-dir " + dirTone(e.dir) }, [e.dir]), " ", h("b", {}, [e.title]), h("small", {}, [whenTxt(e.time) + " · Einfluss " + e.impact + (e.sources && e.sources.length ? " · " + e.sources.map(function (s) { return s.source; }).join(", ") : "")])]);
-          })));
-        });
-      }, function () { body.innerHTML = ""; body.appendChild(h("p", { class: "mut" }, ["Archiv gerade nicht erreichbar."])); });
+      var done = function (live) { var re = function () { var y = window.scrollY; body.innerHTML = ""; body.appendChild(archiveView(live, re)); window.scrollTo(0, y); }; re(); };
+      fetch("api/live/archive").then(function (r) { return r.json(); }).then(function (j) { done(j.events || []); }, function () { done([]); });
     });
     wrap.appendChild(arcBox);
     return wrap;
