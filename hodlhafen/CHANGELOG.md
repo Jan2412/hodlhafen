@@ -1,3 +1,7 @@
+## 1.17.3
+
+- Gesamtvermögen, Immobilie: Ohne eigenen Marktwert rechnet Hodlhafen jetzt ab Kaufpreis und Kaufdatum mit der jährlichen Wertänderung (bisher zählte nur der Kaufpreis). Mit Marktwert gilt dieser ab seinem Datum. Der Hinweis unter der Immobilie sagt, wovon gerechnet wird.
+
 ## 1.17.2
 
 - ETF-Kurs: Fonds, die die Yahoo-Suche nicht findet (etwa IE000CNSFAR2), werden direkt über ihre ISIN an deutschen Börsen gesucht. ISIN-Eingaben ohne Leerzeichen und in Großbuchstaben; der Kurs wird auch ohne Stückzahl geholt und angezeigt. Fehlermeldungen des Add-ons erscheinen jetzt im Klartext.

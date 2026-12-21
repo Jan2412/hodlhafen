@@ -84,9 +84,10 @@
       }
       if (it.type === "immobilie") {
         g.push(fld(it, "buyPrice", money("Kaufpreis"))); g.push(monthFld(it, "buyDate", "Gekauft"));
-        g.push(fld(it, "value", money("Marktwert (geschätzt)"))); g.push(monthFld(it, "date", "Marktwert vom"));
+        g.push(fld(it, "value", money("Marktwert (optional)"))); g.push(monthFld(it, "date", "Marktwert vom"));
         g.push(fld(it, "growth", { type: "pct", label: "Wertänderung pro Jahr", dec: 1, min: -20, max: 20 }));
-        note = "Der Marktwert ist deine Schätzung, etwa aus Vergleichsangeboten oder einem Gutachten. Hodlhafen schreibt ihn mit der Wertänderung pro Jahr fort (Standard 0 %, also unverändert)." + (+it.buyPrice > 0 ? " Seit dem Kauf: " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + " %." : "");
+        note = (+it.value > 0 ? "Gerechnet ab deinem Marktwert" + (it.date ? " vom " + mTxt(it.date) : "") + ", fortgeschrieben mit der Wertänderung pro Jahr. Ohne Marktwert rechnet Hodlhafen ab Kaufpreis und Kaufdatum." :
+          "Gerechnet ab Kaufpreis" + (it.buyDate ? " und Kaufdatum " + mTxt(it.buyDate) : " (ohne Kaufdatum ohne Wertänderung)") + ", fortgeschrieben mit der Wertänderung pro Jahr. Kennst du einen aktuellen Marktwert, etwa aus Vergleichsangeboten oder einem Gutachten, trag ihn ein, dann rechnet Hodlhafen ab dort.") + (+it.buyPrice > 0 ? " Seit dem Kauf: " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + " %." : "");
       }
       if (it.type === "kredit") {
         g.push(fld(it, "balance", money("Restschuld"))); g.push(monthFld(it, "date", "Restschuld vom"));
@@ -148,7 +149,7 @@
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Deine Posten"]),
         D.items.length ? box : h("p", { class: "mut" }, ["Noch nichts eingetragen. Leg los mit einem Konto, deinem Depot, einer Immobilie oder einem Kredit."]),
         h("div", { class: "vm-add" }, Object.keys(V().TYPES).map(function (k) {
-          return h("button", { class: "btn", onclick: function () { D.items.push({ id: uid(), type: k, name: V().TYPES[k].label, date: thisMonth(), value: 0, growth: k === "immobilie" ? 0 : undefined }); save(); } }, ["+ " + V().TYPES[k].label]);
+          return h("button", { class: "btn", onclick: function () { D.items.push(k === "immobilie" ? { id: uid(), type: k, name: V().TYPES[k].label, growth: 0 } : { id: uid(), type: k, name: V().TYPES[k].label, date: thisMonth(), value: 0 }); save(); } }, ["+ " + V().TYPES[k].label]);
         })),
         h("p", { class: "mut sm" }, ["Alle Beträge in Euro. Kredite werden ab dem eingetragenen Stand mit Zins und Monatsrate fortgerechnet, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]));
       el.appendChild(h("p", { class: "disc" }, ["Deine eigene Aufstellung, keine Bewertung durch Dritte. Keine Anlageberatung."]));

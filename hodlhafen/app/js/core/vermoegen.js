@@ -23,7 +23,8 @@
   }
   // Immobilie: zuletzt eingetragener Marktwert, optional mit fester jährlicher Wertänderung fortgeschrieben
   function property(it, today) {
-    var v = +it.value || +it.buyPrice || 0, g = (+it.growth || 0) / 100, d = it.date || it.buyDate;
+    // Basis: der zuletzt geschätzte Marktwert mit seinem Datum, sonst der Kaufpreis ab dem Kaufdatum
+    var own = +it.value > 0, v = own ? +it.value : +it.buyPrice || 0, g = (+it.growth || 0) / 100, d = own ? it.date || it.buyDate : it.buyDate;
     if (!g || !d) return v;
     var yrs = (today - Date.parse(d.length === 7 ? d + "-01" : d)) / (365.25 * 864e5);
     return yrs > 0 ? v * Math.pow(1 + g, yrs) : v;

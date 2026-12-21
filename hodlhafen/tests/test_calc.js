@@ -235,6 +235,7 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(L2.never && L2.now === 100000, "Vermögen: Rate unter den Zinsen", L2);
   near(VM.property({ value: 300000, date: "2024-12", growth: 2 }, T), 300000 * 1.02 ** 2, 0.002, "Vermögen: Immobilie mit 2 % im Jahr");
   ok(VM.property({ value: 300000, date: "2020-01", growth: 0 }, T) === 300000, "Vermögen: Immobilie ohne Wertänderung bleibt");
+  near(VM.property({ buyPrice: 300000, buyDate: "2016-12", value: 0, date: "2026-12", growth: 3 }, T), 300000 * 1.03 ** 10, 0.003, "Vermögen: ohne Marktwert ab Kaufpreis und Kaufdatum");
   const S = VM.summary({ target: 25, items: [{ type: "konto", value: 10000 }, { type: "etf", value: 5000, units: 10, lastPrice: 100, lastCur: "EUR" }, { type: "kredit", balance: 4000, date: "2026-12", rate: 0, payment: 100 }] }, 9000, T, () => 1);
   ok(S.assets === 11000 && S.debt === 4000 && S.net === 16000 && Math.abs(S.share - 0.45) < 1e-9 && Math.abs(S.offTarget - 4000) < 1e-9, "Vermögen: Summe, Anteil, Abweichung vom Ziel", S);
   const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
