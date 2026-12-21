@@ -22,6 +22,9 @@ FIX = {
   "coingecko": {"bitcoin": {"usd": 46479, "eur": 43566, "chf": 40455}},
   "blockchain": {"values": [{"x": int((dt.datetime(2020, 1, 1) + dt.timedelta(days=4 * i)).timestamp()), "y": 7000 + i} for i in range(300)]},
   "coinmetrics": cmd, "alternative": fng,
+  "fees/recommended": {"fastestFee": 6, "halfHourFee": 4, "hourFee": 3, "economyFee": 2, "minimumFee": 1},
+  "tip/height": 925000, "api/mempool": {"count": 4210, "vsize": 2100000},
+  "difficulty-adjustment": {"progressPercent": 40.5, "difficultyChange": -1.2, "remainingBlocks": 1200, "estimatedRetargetDate": 1767000000000, "timeAvg": 590000},
   "premiumIndex": {"lastFundingRate": "0.000083"}, "fundingRate": [{"fundingRate": "0.000035"}] * 21,
 }
 def fake_get(url, timeout=25):
@@ -190,6 +193,14 @@ for bad in ["../store.json", "store.json", "store-2020-01-01.json/../../x", ""]:
         S.backup_restore(bad); ok(False, "ungültiger Name abgelehnt", bad)
     except ValueError:
         pass
+
+# Netzwerk
+n = S.market_payload()["net"]
+ok(n["fees"]["fast"] == 6 and n["height"] == 925000 and n["mempool"]["count"] == 4210 and n["diff"]["change"] == -1.2, "Netz: Gebühren, Höhe, Mempool", n)
+ok(n["halving"]["height"] == 1050000 and n["halving"]["blocks"] == 125000 and n["halving"]["subsidy"] == 3.125, "Netz: Halving", n["halving"])
+hi = S.halving_info(1049999, 600, now=0); ok(hi["blocks"] == 1 and hi["eta"] == 600, "Netz: Halving-Schätzung", hi)
+st = {e: (v, a) for e, v, a in S.ha_states({}, dt.date(2026, 12, 21))}
+ok(st["sensor.hodlhafen_gebuehr_schnell"][0] == 6 and st["sensor.hodlhafen_halving_bloecke"][0] == 125000 and st["sensor.hodlhafen_halving_datum"][0].startswith("2029"), "HA: Netzwerk-Sensoren", [st.get("sensor.hodlhafen_halving_datum")])
 
 # Sensoren für Home Assistant
 st = {e: (v, a) for e, v, a in S.ha_states({}, dt.date(2026, 12, 21))}

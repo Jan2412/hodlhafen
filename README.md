@@ -23,13 +23,14 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Home Assistant
-- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.hodlhafen_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
+- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage, Gebühren, Blockhöhe, Halving-Countdown sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.hodlhafen_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
 
 ### Analyse und Werkzeuge
 - Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten (auch 50 Tage und Pi Cycle Top), Hochs und Tiefs, Abstand vom Hoch, Halvings, Ereignissen, deinem Einstand und deinen Käufen; Zoom durch Aufziehen, Rechtsklick-Menü, Messfunktion und im Add-on 1-Tages- und 1-Wochen-Ansicht sowie „Frag den Chart“
 - Power-Law-Seite mit Zonen, Zeitreise, Fächerdiagramm und Zielkurs-Wahrscheinlichkeit
 - Markt-Indikatoren (200-Wochen- und 200-Tage-Schnitt, MVRV, Fear & Greed, RSI, Miner) mit Gesamtsignal und Rückblick
 - Altersvorsorge-Vergleich (ETF, Gold, Immobilie, bAV, Rürup, Altersvorsorgedepot, Säule 3a, 401(k) u. a.)
+- Netzwerk: Gebühren mit Kosten je Überweisung, Blockhöhe, Mempool, Difficulty und Halving-Countdown
 - Bitcoin im Vergleich zum Weltvermögen
 - Kursrechner, Break-even, Sats-Rechner
 - Live-News mit Bitcoin-Schlagzeilen aus offenen Feeds (ohne Schlüssel) und optionaler KI über Gemini, Groq (beide mit Gratis-Kontingent) oder Claude: Live-Analyse mit Lage, Kurschart mit Ereignissen (Zoom durch Aufziehen, Vorschau mit Bild), Kräfteverhältnis, Zeitleiste, „Frag den Chart“ und einem Archiv mit einer Chronik der großen Ereignisse seit 2020 (Filter nach Jahr, Thema und Einfluss, Suche)

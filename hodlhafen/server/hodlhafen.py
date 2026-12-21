@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.15.0"
+VERSION = "1.16.0"
 
 
 def env(name, default=""):
@@ -221,9 +221,54 @@ def refresh_funding():
         mark("funding")
 
 
+# Netzwerk: Gebühren, Blockhöhe, Mempool, Difficulty, Halving (mempool.space, Ersatz: blockstream.info)
+HALVING_EVERY = 210000
+
+
+def halving_info(height, avg_sec=600, now=None):
+    nxt = (height // HALVING_EVERY + 1) * HALVING_EVERY
+    left = nxt - height
+    now = time.time() if now is None else now
+    return {"height": nxt, "blocks": left, "eta": int(now + left * avg_sec), "subsidy": 50 / 2 ** (height // HALVING_EVERY),
+            "progress": round((height % HALVING_EVERY) / HALVING_EVERY * 100, 2)}
+
+
+def refresh_network():
+    net = {"t": time.time()}
+    try:
+        f = get_json("https://mempool.space/api/v1/fees/recommended", timeout=15)
+        net["fees"] = {"fast": f["fastestFee"], "half": f["halfHourFee"], "hour": f["hourFee"], "eco": f["economyFee"], "min": f["minimumFee"]}
+        net["height"] = int(get_json("https://mempool.space/api/blocks/tip/height", timeout=15))
+        try:
+            m = get_json("https://mempool.space/api/mempool", timeout=15)
+            net["mempool"] = {"count": m.get("count"), "vsize": m.get("vsize")}
+        except Exception:
+            pass
+        try:
+            d = get_json("https://mempool.space/api/v1/difficulty-adjustment", timeout=15)
+            net["diff"] = {"progress": d.get("progressPercent"), "change": d.get("difficultyChange"), "remaining": d.get("remainingBlocks"),
+                           "date": int(d["estimatedRetargetDate"] / 1000) if d.get("estimatedRetargetDate") else None}
+            if d.get("timeAvg"):
+                net["avgBlock"] = d["timeAvg"] / 1000
+        except Exception:
+            pass
+        net["source"] = "mempool.space"
+    except Exception as e:
+        log("mempool.space nicht erreichbar:", e, "– versuche blockstream.info")
+        f = get_json("https://blockstream.info/api/fee-estimates", timeout=15)
+        pick = lambda k: max(1, round(float(f.get(k) or f.get("144") or 1)))
+        net["fees"] = {"fast": pick("1"), "half": pick("3"), "hour": pick("6"), "eco": pick("144"), "min": 1}
+        net["height"] = int(get_json("https://blockstream.info/api/blocks/tip/height", timeout=15))
+        net["source"] = "blockstream.info"
+    net["halving"] = halving_info(net["height"], net.get("avgBlock") or 600)
+    with LOCK:
+        MARKET["net"] = net
+        mark("net")
+
+
 def refresh_market(force=False):
     jobs = [("spot", 0.05, refresh_spot), ("history", 12, refresh_history), ("weekly", 12, refresh_weekly),
-            ("fng", 6, refresh_fng), ("funding", 1, refresh_funding)]
+            ("fng", 6, refresh_fng), ("funding", 1, refresh_funding), ("net", 0.08, refresh_network)]
     changed = False
     for kind, hours, fn in jobs:
         if force or due(kind, hours):
@@ -247,7 +292,7 @@ def market_payload():
             if hist[-1][0] < today:
                 hist.append([today, spot["USD"]])
         return {"spot": spot, "spotTime": m.get("spotTime"), "history": hist, "weekly": m.get("weekly") or [],
-                "fng": m.get("fng") or [], "now": m.get("now") or {}, "updated": m.get("updated") or {}}
+                "fng": m.get("fng") or [], "now": m.get("now") or {}, "net": m.get("net"), "updated": m.get("updated") or {}}
 
 
 # ---------------------------------------------------------------- Indikatoren (wie js/core/indicators.js)
@@ -458,6 +503,25 @@ def ha_states(store=None, today=None):
         pass
     if lv:
         out.append(("sensor.hodlhafen_marktlage", lv["label"], {"friendly_name": "Marktlage (Indikatoren)", "icon": "mdi:gauge", "punkte": lv["total"]}))
+    with LOCK:
+        net = MARKET.get("net")
+    if net and net.get("fees"):
+        fee = {"unit_of_measurement": "sat/vB", "state_class": "measurement", "icon": "mdi:speedometer"}
+        hv = net.get("halving") or {}
+        out += [
+            ("sensor.hodlhafen_gebuehr_schnell", net["fees"]["fast"], dict(fee, friendly_name="Bitcoin-Gebühr schnell (nächster Block)")),
+            ("sensor.hodlhafen_gebuehr_stunde", net["fees"]["hour"], dict(fee, friendly_name="Bitcoin-Gebühr in etwa 1 Stunde")),
+            ("sensor.hodlhafen_gebuehr_sparsam", net["fees"]["eco"], dict(fee, friendly_name="Bitcoin-Gebühr sparsam", icon="mdi:speedometer-slow")),
+            ("sensor.hodlhafen_blockhoehe", net["height"], {"friendly_name": "Blockhöhe", "icon": "mdi:cube-outline", "state_class": "measurement", "quelle": net.get("source")}),
+        ]
+        if hv:
+            out.append(("sensor.hodlhafen_halving_bloecke", hv["blocks"], {"friendly_name": "Blöcke bis zum Halving", "icon": "mdi:timer-sand", "state_class": "measurement",
+                                                                         "halving_block": hv["height"], "belohnung_jetzt": hv["subsidy"]}))
+            out.append(("sensor.hodlhafen_halving_datum", dt.datetime.fromtimestamp(hv["eta"], dt.timezone.utc).date().isoformat(),
+                        {"friendly_name": "Nächstes Halving (geschätzt)", "device_class": "date", "icon": "mdi:calendar-star"}))
+        if (net.get("mempool") or {}).get("count") is not None:
+            out.append(("sensor.hodlhafen_mempool", net["mempool"]["count"], {"friendly_name": "Unbestätigte Transaktionen", "icon": "mdi:tray-full",
+                                                                            "state_class": "measurement", "unit_of_measurement": "Tx"}))
     snap = store.get("ha:snapshot")
     if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)):
         btc, cost = float(snap["btc"]), float(snap.get("cost") or 0)

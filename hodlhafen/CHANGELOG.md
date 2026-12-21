@@ -1,3 +1,8 @@
+## 1.16.0
+
+- **Netzwerk** (Analyse): Gebühren in sat/vB mit Kosten einer typischen Überweisung in €, Blockhöhe, Mempool, nächste Difficulty-Anpassung und Halving-Countdown mit geschätztem Datum. Quelle mempool.space (ohne Schlüssel), Ersatz blockstream.info.
+- Neue Sensoren in Home Assistant: `sensor.hodlhafen_gebuehr_schnell`, `_gebuehr_stunde`, `_gebuehr_sparsam`, `_blockhoehe`, `_halving_bloecke`, `_halving_datum`, `_mempool`.
+
 ## 1.15.0
 
 - **Sparplan nach Bewertung** (Strategien): Rückblick mit echten Kursen seit 2013. Ein fester Sparplan tritt gegen einen Plan an, der unter dem Power-Law-Fair-Value mehr und darüber weniger kauft (Stärke sanft, normal oder stark). Beide bekommen jeden Monat denselben Betrag; nicht Ausgegebenes bleibt als Reserve und wird später nachgekauft, ohne Blick in die Zukunft. Mit Bestandsverlauf, monatlichen Käufen und Jahrestabelle.
