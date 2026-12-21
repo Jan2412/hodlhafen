@@ -864,7 +864,8 @@ def ask_history(q, ctx, day=None):
                 "- %s | %s | %s" % ((x.get("date") or "")[:16].replace("T", " "), x["source"], x["title"]) for x in hs)
     prompt = ("Beantworte die Frage zum Bitcoin-Kursverlauf kurz (höchstens 6 Sätze), sachlich und auf Deutsch. "
               "Stütze dich auf die Angaben unten und auf allgemein bekannte, gesicherte Ereignisse. Wenn du etwas nicht sicher weißt, sag das. "
-              "Keine Prognose, keine Anlageberatung.\n\n" + str(ctx or "")[:14000] + extra + "\n\nFrage: " + q)
+              "Keine Prognose, keine Anlageberatung. Heute ist der " + dt.date.today().strftime("%d.%m.%Y") +
+              "; alle Daten bis heute sind echte Kursdaten.\n\n" + str(ctx or "")[:14000] + extra + "\n\nFrage: " + q)
     return news(prompt, max_tokens=1200, limit=40000)
 
 

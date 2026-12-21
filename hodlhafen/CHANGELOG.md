@@ -1,6 +1,7 @@
 ## 1.10.1
 
 - Live-News: Die Vorschaubilder erscheinen jetzt auch bei Meldungen, die schon vor dem Update gesammelt wurden.
+- Frag den Chart: Die KI kennt das heutige Datum und hält Kurse aus 2026 nicht mehr für ausgedacht.
 
 ## 1.10.0
 
