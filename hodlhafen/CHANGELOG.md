@@ -1,3 +1,10 @@
+## 1.5.0
+
+- Plan-Check prüft jetzt auch Entnahme- und Buy-Borrow-Die-Pläne: Start mit dem Bestand aus dem Plan, deine Käufe und Verkäufe seit dem Speichern verschieben das Ist. „Entnahme im Rahmen“ zählt Monate, in denen du nicht mehr verkauft hast als geplant.
+- Neu im Plan-Check: „Was heißt das für mein Ziel?“. Ansparpläne zeigen, wann du den Endbestand des Plans mit deinem Ist-Stand erreichst (früher oder später als geplant). Entnahmeplan: wie lange das Geld reicht. BBD: höchster LTV und Margin-Call-Jahr.
+- Weitere Kennzahlen: Wert heute, Eingezahlt bzw. Entnommen jeweils gegen den Plan, durchschnittlicher Kaufkurs.
+- Abgleich mit einem echten Bitvavo-Export 2025: Bestand, Einstand, steuerfreie Menge, nächste Freiwerdung und Verlustposten stimmen mit der Referenz überein. Einziger Unterschied: Hodlhafen zieht die Netzwerkgebühr bei Auszahlungen ab (0,0000316 BTC), so wie sie tatsächlich anfällt.
+
 ## 1.4.0
 
 - Stress-Test wie in der Referenz: Ein Crash „im Jahr X“ senkt den Kurs dieses Jahres; danach erholt sich der Kurs log-linear vom Tief zum Modellkurs. „Crash nächstes Jahr“ im BBD-Beispiel jetzt 242 % statt 123 % höchster LTV (Referenz 241 %). Gespeicherte eigene Crashs wirken damit ein Jahr früher als bisher.

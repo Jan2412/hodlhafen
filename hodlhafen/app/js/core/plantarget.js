@@ -5,7 +5,8 @@
    Kurse je Monat wie im DCA-Rechner: vergangene Monate echter Kurs am Monatsanfang, künftige Monate Modellkurs des Jahres (1.1.). */
 (function (root) {
   var BN = root.BN = root.BN || {};
-  var TYPES = { dca: "DCA-Plan", fire: "FIRE-Rechner", haushalt: "Haushaltsplan" };
+  var TYPES = { dca: "DCA-Plan", fire: "FIRE-Rechner", haushalt: "Haushaltsplan", entnahme: "Entnahmeplan", bbd: "Buy. Borrow. Die." };
+  var WITHDRAW = { entnahme: 1, bbd: 1 };   // Pläne ohne Ansparphase: Soll = Bestand aus dem Plan, Ist = Planbestand + eigene Bewegungen seit Start
   var MAXM = 720;
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -74,6 +75,28 @@
       }
       if (out.months.length && !(base > 0)) out.warn = "Laut diesem Plan brauchst du keine Sparrate mehr – der Soll-Bestand bleibt beim Startbestand aus dem Plan.";
       if (!out.months.length) out.note = "Dieser Plan hat ab dem gewählten Start keine Ansparphase mehr.";
+    } else if (WITHDRAW[type]) {
+      // Entnahme- und BBD-Plan: Bestand laut Plan Jahr für Jahr, innerhalb eines Jahres gleichmäßig verteilt.
+      // Verglichen wird ab Start mit dem Bestand aus dem Plan; deine Käufe und Verkäufe seit Start verschieben das Ist.
+      var cr = BN.calc[type].run(I), cyw = BN.model.currentYear(), y0w = cr.startYear || (cyw + 1);
+      var btcIn = type === "entnahme" ? cr.btcStart : (+I.btc || 0), byYear = {};
+      cr.rows.forEach(function (r, i) {
+        var s0 = type === "entnahme" ? r.btcStart : (i ? cr.rows[i - 1].btc : btcIn);
+        byYear[r.year] = { s0: s0, s1: r.btc, wd: type === "entnahme" ? r.net : r.withdrawal, price: r.price };
+      });
+      out.startBtc = btcIn; out.anchor = true; out.withdraw = true; out.rate = 0; out.planStartYear = y0w; out.endYear = cr.endYear;
+      out.reachYear = cr.reachYear != null ? cr.reachYear : null; out.planOk = cr.ok;
+      if (type === "bbd") { out.maxLtv = cr.maxLtv; out.marginCallYear = cr.marginCallYear; }
+      var prevW = btcIn;
+      for (var t2 = 0; t2 < MAXM; t2++) {
+        var key2 = addMonths(start, t2), q2 = parse(key2);
+        if (q2.y > cr.endYear) break;
+        var Y = byYear[q2.y], b2 = Y ? Y.s0 + (Y.s1 - Y.s0) * (q2.mo + 1) / 12 : btcIn;
+        var wdm = Y ? (Y.wd || 0) / 12 : 0;
+        out.months.push({ month: key2, btc: b2, deposit: 0, bought: 0, withdraw: wdm, sold: Math.max(0, prevW - b2), price: Y ? Y.price : null });
+        prevW = b2;
+      }
+      if (!out.months.length) out.note = "Dieser Plan ist ab dem gewählten Start schon zu Ende.";
     } else {
       out.note = "Dieser Plantyp hat keine Bitcoin-Ansparphase.";
       out.startBtc = 0;
@@ -88,17 +111,17 @@
     var base = BN.ledger.monthly(txs || [], from, to || todayKey(), cur), per = {};
     (txs || []).forEach(function (t) {
       var k = t.date.slice(0, 7); if (k < from) return;
-      var o = per[k] || (per[k] = { invested: 0, bought: 0, sold: 0, sales: [] }), b = Math.abs(+t.btc || 0);
+      var o = per[k] || (per[k] = { invested: 0, bought: 0, sold: 0, soldFiat: 0, sales: [] }), b = Math.abs(+t.btc || 0);
       var fx = t.cur && t.cur !== cur ? BN.model.fx(cur) / BN.model.fx(t.cur) : 1;
       if (t.type === "buy") { o.bought += b; if (t.fiat != null && t.fiat !== "") o.invested += +t.fiat * fx; }
       else if (t.type === "receive" || t.type === "start") o.bought += b;
-      else if (t.type === "sell" || t.type === "spend") { o.sold += b; o.sales.push({ id: t.id, date: t.date, btc: b, type: t.type, fiat: t.fiat != null ? +t.fiat * fx : null }); }
+      else if (t.type === "sell" || t.type === "spend") { o.sold += b; if (t.fiat != null && t.fiat !== "") o.soldFiat += +t.fiat * fx; o.sales.push({ id: t.id, date: t.date, btc: b, type: t.type, fiat: t.fiat != null ? +t.fiat * fx : null }); }
       else if (t.type === "fee") o.sold += b;
     });
     return base.map(function (r, i) {
-      var o = per[r.month] || { invested: 0, bought: 0, sold: 0, sales: [] };
+      var o = per[r.month] || { invested: 0, bought: 0, sold: 0, soldFiat: 0, sales: [] };
       // erster Monat: monthly() sammelt dort die ganze Vorgeschichte – Monatswerte nur aus eigener Zählung
-      return { month: r.month, btc: r.btc, invested: o.invested, bought: o.bought, sold: o.sold, sales: o.sales, dense: true };
+      return { month: r.month, btc: r.btc, invested: o.invested, bought: o.bought, sold: o.sold, soldFiat: o.soldFiat, sales: o.sales, dense: true };
     });
   }
   // Manuelle Einträge [{month, btc}] → sortiert, ein Eintrag je Monat (letzter gewinnt)
@@ -117,6 +140,8 @@
     var sollAt = function (k) { if (k < T.start) return T.startBtc; var i = tm[k]; return i == null ? null : T.months[i].btc; };
     var depBetween = function (a, b) { var s = 0, sb = 0; T.months.forEach(function (x) { if (x.month > a && x.month <= b) { s += x.deposit; sb += x.bought; } }); return { dep: s, btc: sb }; };
     var act = (actual || []).filter(function (a) { return a.month <= upTo; });
+    if (T.anchor && !(act.length && act[0].realBtc != null)) act = anchorActual(T, act);
+    var wdBetween = function (a, b) { var s = 0, sb = 0; T.months.forEach(function (x) { if (x.month > a && x.month <= b) { s += x.withdraw || 0; sb += x.sold || 0; } }); return { wd: s, btc: sb }; };
     var pts = [], prev = null, kept = 0, total = 0, skipped = [], spans = [], sales = [];
     act.forEach(function (a) {
       if (a.month < T.start) { prev = a; return; }
@@ -127,7 +152,15 @@
       // Sparrate eingehalten? Spanne seit dem letzten Ist-Punkt (dicht: 1 Monat)
       if (!prev) prev = { month: addMonths(T.start, -1), btc: T.startBtc };   // Ausgangspunkt: Startbestand des Plans
       var from = prev.month, n = diffMonths(from, a.month);
-      if (n > 0) {
+      if (n > 0 && T.withdraw) {
+        // Entnahme im Rahmen: nicht mehr verkauft als geplant (Betrag mit 5 % Spielraum, sonst Menge mit 10 %)
+        var pw = wdBetween(from, a.month), okW, howW;
+        if (a.dense && a.soldFiat > 0) { okW = a.soldFiat <= pw.wd * 1.05 + 1; howW = "fiat"; }
+        else if (a.dense) { okW = a.sold <= pw.btc * 1.1 + 1e-8; howW = "btc"; }
+        else { okW = prev.btc - a.btc <= pw.btc * 1.1 + 1e-8; howW = "delta"; }
+        total += n; if (okW) kept += n;
+        spans.push({ from: from, to: a.month, months: n, planWd: pw.wd, planBtc: pw.btc, ok: okW, how: howW, withdrawn: a.dense ? a.soldFiat : null, sold: a.dense ? a.sold : prev.btc - a.btc });
+      } else if (n > 0) {
         var plan = depBetween(from, a.month);
         if (plan.dep > 0) {
           var ok, how;
@@ -152,6 +185,45 @@
       status: status(pct, !!last), months: pts.length
     };
   }
+  // Entnahme/BBD: Ist = Bestand aus dem Plan + eigene Bewegungen seit Start (der Plan rechnet mit seinem eigenen Bestand)
+  function anchorActual(T, act) {
+    if (!act.length) return act;
+    var base = null;
+    act.forEach(function (a) { if (a.month < T.start) base = a; });
+    var shift = T.startBtc - (base ? base.btc : act[0].btc - (act[0].bought || 0) + (act[0].sold || 0));
+    return act.map(function (a) { return Object.assign({}, a, { btc: a.btc + shift, realBtc: a.btc }); });
+  }
+
+  /* Was heißt die Abweichung für das Ziel? Weiterrechnen ab dem letzten Ist-Stand mit den Plan-Käufen bzw. -Entnahmen.
+     Ansparpläne: wann wird der Endbestand des Plans erreicht (bei Rückstand mit der Plan-Rate über das Planende hinaus)?
+     Entnahmeplan: wie lange reicht der Bestand? BBD: höchster LTV und Margin-Call-Jahr mit dem Ist-Bestand. */
+  function goal(plan, T, C) {
+    if (!C || !C.last || !T.months.length) return null;
+    var I = Object.assign({}, BN.calc && BN.calc[plan.type] ? BN.calc[plan.type].DEFAULTS : {}, plan.inputs || {});
+    var diff = C.ist - C.soll;
+    if (plan.type === "entnahme") {
+      var r = BN.calc.entnahme.run(Object.assign({}, I, { btc: Math.max(0, (+I.btc || 0) + diff), tranchesOn: false }));
+      return { kind: "reach", planReach: T.reachYear, planOk: T.planOk, reach: r.reachYear, ok: r.ok, endYear: r.endYear, delayYears: (r.ok && T.planOk) ? 0 : (r.reachYear || r.startYear - 1) - (T.reachYear || r.startYear - 1) };
+    }
+    if (plan.type === "bbd") {
+      var b = BN.calc.bbd.run(Object.assign({}, I, { btc: Math.max(0, (+I.btc || 0) + diff) }));
+      return { kind: "ltv", planMaxLtv: T.maxLtv, planMc: T.marginCallYear, maxLtv: b.maxLtv, mc: b.marginCallYear, ok: b.ok };
+    }
+    var target = T.months[T.months.length - 1].btc, planMonth = T.end, idx = -1;
+    T.months.forEach(function (x, i) { if (x.month <= C.last.month) idx = i; });
+    var btc = C.ist, month = C.last.month, reach = btc >= target ? month : null;
+    for (var i = idx + 1; i < T.months.length && !reach; i++) { btc += T.months[i].bought; month = T.months[i].month; if (btc >= target - 1e-9) reach = month; }
+    if (!reach) {
+      // über das Planende hinaus mit der letzten Plan-Rate und dem Kursmodell des Plans weiter kaufen
+      var lastM = T.months[T.months.length - 1], rate = lastM.deposit > 0 ? lastM.deposit : (T.rate || 0), p0 = parse(T.end);
+      if (rate > 0) {
+        var Pf = pricer(I, p0.y, p0.y + 51);
+        for (var k = 1; k <= 600 && !reach; k++) { month = addMonths(T.end, k); var q = parse(month), pr = Pf(q.y, q.mo); if (pr > 0) btc += rate / pr; if (btc >= target - 1e-9) reach = month; }
+      }
+    }
+    return { kind: "accumulate", target: target, planMonth: planMonth, reach: reach, delay: reach ? diffMonths(planMonth, reach) : null };
+  }
+
   function status(pct, has) {
     if (!has) return "none";
     if (pct >= 0.03) return "ahead";
@@ -214,5 +286,5 @@
   };
 
   BN.plantarget = { TYPES: TYPES, ym: ym, addMonths: addMonths, diffMonths: diffMonths, todayKey: todayKey, defaultStart: defaultStart,
-    target: target, actualFromTxs: actualFromTxs, actualFromEntries: actualFromEntries, compare: compare, status: status, gaugeAngle: gaugeAngle, demo: demo };
+    target: target, goal: goal, anchorActual: anchorActual, WITHDRAW: WITHDRAW, actualFromTxs: actualFromTxs, actualFromEntries: actualFromEntries, compare: compare, status: status, gaugeAngle: gaugeAngle, demo: demo };
 })(typeof window !== "undefined" ? window : globalThis);

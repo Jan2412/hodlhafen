@@ -54,7 +54,7 @@
     injectCss();
     BN.onChange(function () { if (el.isConnected) draw(); });
 
-    function allPlans() { return ["dca", "fire", "haushalt"].reduce(function (a, t) { return a.concat(BN.plans.list(t)); }, []); }
+    function allPlans() { return ["dca", "fire", "haushalt", "entnahme", "bbd"].reduce(function (a, t) { return a.concat(BN.plans.list(t)); }, []); }
 
     function draw() {
       BN.ui.clearCharts();
@@ -87,7 +87,8 @@
         if (!startOv && plan.type === "dca") {
           var I = plan.inputs || {}, own = P().ym(+(I.startYear || BN.model.currentYear() + 1), (+I.startMonth || 1) - 1);
           if (own > P().todayKey()) el.appendChild(h("p", { class: "note" }, ["Dein Plan beginnt erst im " + mLong(own) + ". Damit du ihn schon prüfen kannst, rechnet der Plan-Check ab " + mLong(defStart) + " (Monat der Speicherung). Den Start kannst du oben ändern."]));
-        } else if (!startOv && plan.type !== "dca") el.appendChild(h("p", { class: "mut sm" }, ["FIRE- und Haushaltspläne rechnen ab heute. Der Plan-Check setzt den Start deshalb auf den Monat, in dem du den Plan gespeichert hast (" + mLong(defStart) + "), mit dem Bestand aus dem Plan als Ausgangspunkt."]));
+        } else if (!startOv && P().WITHDRAW[plan.type]) el.appendChild(h("p", { class: "mut sm" }, ["Entnahme- und BBD-Pläne rechnen mit ihrem eigenen Bestand (" + btcF(T.startBtc) + "). Der Plan-Check startet im Monat der Speicherung (" + mLong(defStart) + ") mit diesem Bestand und rechnet deine Käufe und Verkäufe seit dann dazu. So siehst du, ob du mehr entnimmst als geplant."]));
+        else if (!startOv && plan.type !== "dca") el.appendChild(h("p", { class: "mut sm" }, ["FIRE- und Haushaltspläne rechnen ab heute. Der Plan-Check setzt den Start deshalb auf den Monat, in dem du den Plan gespeichert hast (" + mLong(defStart) + "), mit dem Bestand aus dem Plan als Ausgangspunkt."]));
       }
       if (T.warn) el.appendChild(h("p", { class: "note" }, [T.warn]));
       if (T.note) { el.appendChild(h("p", { class: "note" }, [T.note])); el.appendChild(disc()); return; }
@@ -105,6 +106,7 @@
         }
         actual = P().actualFromTxs(txs, P().addMonths(T.start, -1), null, T.cur);
       }
+      if (T.anchor) actual = P().anchorActual(T, actual);
       if (source === "ledger" && !inventedIst && P().demo.has()) el.appendChild(h("div", { class: "pc-demo", role: "note" }, [h("b", {}, ["Beispieldaten aktiv"]), "Deine Buchungsliste enthält erfundene Beispielbuchungen. ",
         h("button", { class: "lnk", onclick: function () { P().demo.remove(); BN.ui.toast("Beispieldaten entfernt"); draw(); } }, ["Entfernen"])]));
 
@@ -115,6 +117,7 @@
           h("p", {}, [source === "manual" ? "Trage deinen Bestand für mindestens einen Monat ab " + mLong(T.start) + " ein." : T.start > P().todayKey() ? "Der Plan beginnt erst im " + mLong(T.start) + "." : "Für den Zeitraum ab " + mLong(T.start) + " gibt es noch keine Werte."])]));
       } else {
         el.appendChild(result(ctx));
+        var gc = goalCard(ctx); if (gc) el.appendChild(gc);
         el.appendChild(chartCard(ctx));
         el.appendChild(monthTable(ctx));
       }
@@ -152,6 +155,12 @@
         out.push("Seit Planstart hast du " + btcF(C.soldTotal) + " verkauft oder ausgegeben. Der größte Abgang war am " + fmtDate(b.date) + " mit " + btcF(b.btc) + (b.fiat != null ? " (" + money(b.fiat, ctx) + ")" : "") + ".");
       }
       if (C.skipped.length) out.push("In " + C.skipped.length + (C.skipped.length === 1 ? " Monat" : " Monaten") + " hast du nichts gekauft: " + C.skipped.slice(0, 8).map(mLong).join(", ") + (C.skipped.length > 8 ? " …" : "") + ".");
+      if (T.withdraw) {
+        var over = C.spans.filter(function (s) { return !s.ok; });
+        if (over.length) out.push("In " + over.length + (over.length === 1 ? " Monat" : " Monaten") + " hast du mehr entnommen als geplant.");
+        if (!out.length) out.push("Du entnimmst so, wie es der Plan vorsieht.");
+        return out;
+      }
       var lessMonths = C.spans.filter(function (s) { return !s.ok && C.skipped.indexOf(s.to) < 0; });
       if (lessMonths.length) out.push("In " + lessMonths.length + (lessMonths.length === 1 ? " Monat" : " Monaten") + " lag dein Kauf unter der geplanten Rate.");
       var extra = C.spans.filter(function (s) { return s.how === "fiat" && s.invested > 1.2 * s.planDep; });
@@ -176,11 +185,44 @@
         { label: "Soll laut Plan", value: btcF(C.soll), sub: ctx.plan.name },
         { label: "Ist", value: btcF(C.ist), sub: ctx.source === "manual" ? "eingetragen" : "aus Meine Käufe" },
         { label: "Abweichung", value: sbtc(C.diffBtc), sub: spct(C.diffPct) + " · Wert heute " + money(C.diffBtc * BN.model.spot(ctx.cur), ctx), tone: STAT[C.status].tone },
-        { label: "Sparrate eingehalten", value: C.total ? C.kept + " von " + C.total : "–", sub: C.total ? "Monaten seit " + mLong(ctx.T.start) : "noch kein Monat auswertbar", tone: C.total && C.kept / C.total >= 0.9 ? "good" : C.total ? "warn" : null }
+        { label: ctx.T.withdraw ? "Entnahme im Rahmen" : "Sparrate eingehalten", value: C.total ? C.kept + " von " + C.total : "–", sub: C.total ? "Monaten seit " + mLong(ctx.T.start) : "noch kein Monat auswertbar", tone: C.total && C.kept / C.total >= 0.9 ? "good" : C.total ? "warn" : null }
+      ]));
+      var spot = BN.model.spot(ctx.cur), fl = flows(ctx);
+      box.appendChild(BN.ui.kpis([
+        { label: "Wert heute", value: money(C.ist * spot, ctx), sub: "Plan: " + money(C.soll * spot, ctx) },
+        ctx.T.withdraw ? { label: "Entnommen", value: money(fl.withdrawn, ctx), sub: "Plan: " + money(fl.planWd, ctx) } : { label: "Eingezahlt", value: money(fl.invested, ctx), sub: "Plan: " + money(fl.planDep, ctx) },
+        { label: "Durchschnittlicher Kaufkurs", value: fl.avg > 0 ? money(fl.avg, ctx) : "–", sub: "Kurs heute " + money(spot, ctx) }
       ]));
       box.appendChild(h("div", { class: "row" }, [h("button", { class: "btn pri", onclick: function () { openReport(ctx, C.last.month); } }, ["Monatsbericht"]),
         ctx.source === "manual" ? h("a", { class: "btn", href: "#pc-entries" }, ["Monat eintragen"]) : h("a", { class: "btn", href: "#kaeufe" }, ["Käufe bearbeiten"])]));
       return box;
+    }
+
+    // Summen seit Planstart bis zum letzten Vergleichsmonat
+    function flows(ctx) {
+      var last = ctx.C.last.month, o = { invested: 0, planDep: 0, withdrawn: 0, planWd: 0, avg: 0 };
+      ctx.actual.forEach(function (a) { if (a.month >= ctx.T.start && a.month <= last) { o.invested += a.invested || 0; o.withdrawn += a.soldFiat || 0; } });
+      ctx.T.months.forEach(function (x) { if (x.month <= last) { o.planDep += x.deposit || 0; o.planWd += x.withdraw || 0; } });
+      if (ctx.source !== "manual") { var r = BN.ledger.compute(BN.ledger.store.txs().length ? BN.ledger.store.txs() : (ctx.example ? P().demo.txs() : []), { cur: ctx.cur }); o.avg = r.avgPrice; }
+      return o;
+    }
+
+    function goalCard(ctx) {
+      var G = P().goal(ctx.plan, ctx.T, ctx.C); if (!G) return null;
+      var txt, tone;
+      if (G.kind === "accumulate") {
+        if (!G.reach) { txt = "Mit der Rate aus dem Plan erreichst du " + btcF(G.target) + " in den nächsten 50 Jahren nicht."; tone = "bad"; }
+        else if (G.delay <= 0) { txt = "Du erreichst " + btcF(G.target) + (G.delay < 0 ? " schon im " + mLong(G.reach) + ", " + (-G.delay) + (G.delay === -1 ? " Monat" : " Monate") + " früher als geplant (" + mLong(G.planMonth) + ")." : " wie geplant im " + mLong(G.planMonth) + "."); tone = "good"; }
+        else { txt = "Du erreichst " + btcF(G.target) + " erst im " + mLong(G.reach) + " statt im " + mLong(G.planMonth) + ", also " + G.delay + (G.delay === 1 ? " Monat" : " Monate") + " später, wenn du ab jetzt wie geplant weiter kaufst."; tone = "warn"; }
+      } else if (G.kind === "reach") {
+        var pl = G.planOk ? "über " + G.endYear + " hinaus" : "bis " + (G.planReach || "–");
+        var is = G.ok ? "über " + G.endYear + " hinaus" : "bis " + (G.reach || "–");
+        txt = "Mit deinem Ist-Bestand reicht das Geld " + is + ". Laut Plan: " + pl + "."; tone = G.ok ? "good" : G.delayYears < 0 ? "warn" : "good";
+      } else {
+        txt = "Mit deinem Ist-Bestand liegt der höchste LTV bei " + F().num(G.maxLtv.v * 100, 1) + " % (" + G.maxLtv.year + "), laut Plan bei " + F().num(G.planMaxLtv.v * 100, 1) + " %." + (G.mc ? " Margin Call droht " + G.mc + "." : " Kein Margin Call in der Laufzeit."); tone = G.ok ? "good" : "bad";
+      }
+      return h("section", { class: "card" }, [h("h2", {}, ["Was heißt das für mein Ziel?"]), h("p", { class: "pc-why c-" + tone }, [txt]),
+        h("p", { class: "mut sm" }, ["Gerechnet ab deinem Stand " + mLong(ctx.C.last.month) + " mit dem Kursmodell deines Plans. Projektion, keine Prognose."])]);
     }
 
     function chartCard(ctx) {

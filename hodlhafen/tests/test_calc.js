@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/core/plantarget.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -132,6 +132,25 @@ const bw = bres.txs.find(t => t.type === "transfer");
 ok(bw && Math.abs(bw.btc - 0.0059787) < 1e-9 && bw.feeBtc === 0.0000063, "Bitvavo: Auszahlung = Menge − Netzwerkgebühr", bw);
 const bl = L.compute(bres.txs, { cur: "EUR" });
 ok(bl.warnings.length === 0 && Math.abs((bl.balances.bv || 0)) < 1e-9, "Bitvavo: Börse nach Auszahlung leer, keine Warnung", [bl.balances, bl.warnings.length]);
+
+// ---------------------------------------------------------------- Plan-Check: Entnahme/BBD und Ziel
+const PT = BN.plantarget;
+const ePlan = { id: "e", type: "entnahme", name: "e", created: "2026-12-01", inputs: {} };
+const eT = PT.target(ePlan, {});
+ok(eT.anchor && eT.withdraw && eT.startBtc === 1, "Plan-Check: Entnahmeplan vergleicht ab Planbestand", [eT.anchor, eT.startBtc]);
+const eTx = [{ id: "a", type: "buy", date: "2026-10-02", wallet: "w", btc: 0.2, fiat: 15000, cur: "EUR" }, { id: "b", type: "sell", date: "2026-12-05", wallet: "w", btc: 0.05, fiat: 2000, cur: "EUR" }];
+const eC = PT.compare(eT, PT.actualFromTxs(eTx, PT.addMonths(eT.start, -1), "2026-12", "EUR"), { upTo: "2026-12" });
+ok(Math.abs(eC.ist - 0.95) < 1e-9, "Plan-Check: Ist = Planbestand + Bewegungen seit Start", eC.ist);
+ok(eC.total === 1 && eC.kept === 0, "Plan-Check: Verkauf über der geplanten Entnahme wird erkannt", [eC.kept, eC.total]);
+const eG = PT.goal(ePlan, eT, eC);
+ok(eG && eG.kind === "reach", "Plan-Check: Entnahme-Ziel = wie lange es reicht", eG);
+const bT = PT.target({ id: "b", type: "bbd", name: "b", created: "2026-12-01", inputs: {} }, {});
+ok(bT.months.length > 0 && bT.startBtc === 2, "Plan-Check: BBD-Plan hat eine Soll-Reihe", bT.months.length);
+const dPlan = PT.demo.plan(), dT = PT.target(dPlan, {}), dC = PT.compare(dT, PT.actualFromTxs(PT.demo.txs("2026-12-20"), PT.addMonths(dT.start, -1), "2026-12", "EUR"), { upTo: "2026-12" });
+const dG = PT.goal(dPlan, dT, dC);
+ok(dC.diffBtc < 0 && dG.kind === "accumulate" && dG.delay > 0, "Plan-Check: Rückstand verschiebt das Ziel nach hinten", dG);
+const aG = PT.goal(dPlan, dT, Object.assign({}, dC, { ist: dC.soll + 0.2 }));
+ok(aG.delay < 0, "Plan-Check: Vorsprung erreicht das Ziel früher", aG);
 
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

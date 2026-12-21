@@ -19,7 +19,7 @@ Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), e
 ### Mein Bitcoin
 - **Meine Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
-- **Plan-Check:** vergleicht deinen gespeicherten Plan mit dem tatsächlichen Bestand
+- **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Analyse und Werkzeuge
 - Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten, Halvings und Messfunktion
