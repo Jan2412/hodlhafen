@@ -8,10 +8,44 @@
     if (attrs) Object.keys(attrs).forEach(function (k) {
       var v = attrs[k]; if (v == null || v === false) return;
       if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k === "html") e.innerHTML = v;
+      else if (k === "onchange") e.addEventListener("change", function (ev) { var self = this; deferChange(function () { v.call(self, ev); }); });  // Fokus und Aufklappzustand überleben das Neuzeichnen
       else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
     });
     (kids || []).forEach(function (c) { if (c == null) return; e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    if (tag === "details") keepOpen(e);
     return e;
+  }
+
+  /* Auf- und zugeklappte Bereiche bleiben so, wie du sie gelassen hast, auch wenn die Seite nach einer Eingabe neu zeichnet.
+     Schlüssel: Seite + data-k oder der feste Teil der Überschrift (erstes Element in <summary>). */
+  var OPEN = {};
+  function detailsKey(e) {
+    var s = e.querySelector("summary"); if (!s) return null;
+    var k = e.getAttribute("data-k") || (s.firstElementChild ? s.firstElementChild.textContent : s.textContent);
+    return (root.location ? root.location.hash.split("?")[0] : "") + "|" + String(k || "").trim().slice(0, 60);
+  }
+  function keepOpen(e) {
+    var k = detailsKey(e); if (!k) return;
+    if (OPEN.hasOwnProperty(k)) { if (OPEN[k]) e.setAttribute("open", ""); else e.removeAttribute("open"); }
+    e.addEventListener("toggle", function () { OPEN[k] = e.open; });
+  }
+  /* Eingaben: Neu rechnen erst, nachdem der Fokus (Tab, Klick) weitergewandert ist; danach Fokus und Scrollposition zurückholen. */
+  function focusables() {
+    var m = document.getElementById("main") || document.querySelector("main") || document.body;
+    return Array.prototype.filter.call(m.querySelectorAll("input,select,textarea,button,summary,a[href],[tabindex]"), function (e) { return !e.disabled && e.tabIndex >= 0 && e.offsetParent !== null; });
+  }
+  function deferChange(fn) {
+    setTimeout(function () {
+      var a = document.activeElement, has = a && a !== document.body, id = has ? a.id : null, y = root.scrollY;
+      var sel = has && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null;
+      var idx = has && !id ? focusables().indexOf(a) : -1;
+      fn();
+      if (has && !a.isConnected) {
+        var n = id ? document.getElementById(id) : idx >= 0 ? focusables()[idx] : null;
+        if (n) { try { n.focus({ preventScroll: true }); if (sel && n.setSelectionRange && n.value != null) n.setSelectionRange(sel[0], sel[1]); } catch (e) { } }
+      }
+      if (Math.abs(root.scrollY - y) > 2) root.scrollTo(0, y);
+    }, 0);
   }
 
   /* Feld-Definition: {id,label,type:'num'|'money'|'btc'|'pct'|'year'|'select'|'check'|'seg', options:[{v,l}], min,max,step,suffix,help,show(I)} */
@@ -43,7 +77,7 @@
     }
     if (fd.type === "seg") {
       return h("div", { class: "seg", role: "group", "aria-label": fd.label }, fd.options.map(function (o) {
-        return h("button", { type: "button", class: String(o.v) === String(v) ? "on" : "", onclick: function () { onChange(fd.id, o.v); } }, [o.l]);
+        return h("button", { type: "button", class: String(o.v) === String(v) ? "on" : "", onclick: function () { deferChange(function () { onChange(fd.id, o.v); }); } }, [o.l]);
       }));
     }
     if (fd.type === "check") {
@@ -89,7 +123,7 @@
     return h("div", { class: "groups" }, fields.map(function (g) {
       var items = g.items.filter(function (x) { return !x.show || x.show(I); });
       if (!items.length) return null;
-      return h("details", { class: "grp", open: g.open !== false }, [
+      return h("details", { class: "grp", open: g.open !== false, "data-k": "grp:" + g.label }, [
         h("summary", {}, [h("b", {}, [g.label]), g.sub ? h("span", { class: "mut" }, [" " + g.sub(I)]) : null, g.pro ? null : null]),
         h("div", { class: "grid" }, items.map(function (x) {
           return h("div", { class: "fld" + (x.type === "check" || x.type === "seg" ? " wide" : "") }, [
@@ -116,7 +150,7 @@
     var wrap = h("div", { class: "tblw" });
     function draw() {
       wrap.innerHTML = "";
-      var menu = h("details", { class: "colmenu" }, [h("summary", {}, ["Spalten"]), h("div", {}, cols.map(function (c) {
+      var menu = h("details", { class: "colmenu", "data-k": "cols:" + key }, [h("summary", {}, ["Spalten"]), h("div", {}, cols.map(function (c) {
         var cb = h("input", { type: "checkbox", checked: vis.indexOf(c.id) >= 0, onchange: function () {
           vis = cb.checked ? vis.concat(c.id) : vis.filter(function (x) { return x !== c.id; });
           vis = cols.map(function (x) { return x.id; }).filter(function (id) { return vis.indexOf(id) >= 0; });
@@ -285,5 +319,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,3 +1,11 @@
+## 1.11.1
+
+- Eingaben fühlen sich ruhiger an:
+  - Auf- und zugeklappte Gruppen bleiben so, wie du sie gelassen hast. Das gilt auch für die Spaltenauswahl der Tabellen, die bleibt beim Anhaken offen.
+  - Mit Tab springst du ins nächste Feld, auch wenn die Seite danach neu rechnet. Die Scrollposition bleibt dabei stehen.
+  - Das gilt für alle Rechner, Chart, Power Law, Tools und Mein Bitcoin.
+- Datei-Auswahl unter „Meine Daten“ passt auf schmale Handys.
+
 ## 1.11.0
 
 - Rechner übernehmen deinen Bestand: Unter dem Bitcoin-Feld in DCA-Plan, FIRE-Rechner, Buy Borrow Die, Entnahmeplan und Haushaltsplan steht „Meinen Bestand übernehmen“ mit der Summe aus Meine Käufe über alle Wallets. Ein Klick setzt den Wert, ein Haken zeigt danach, dass der Rechner mit deinem Bestand rechnet. In der Ansicht „Einfach“ steht der Knopf unter dem Satz.

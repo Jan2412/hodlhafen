@@ -281,7 +281,7 @@
         if (a != null && b != null && b < a) { var z = a; a = b; b = z; }
         S.a = a; S.b = a != null ? b : null; save(); draw();
       }
-      inA.addEventListener("change", fromInputs); inB.addEventListener("change", fromInputs);
+      var fi = function () { BN.ui.deferChange(fromInputs); }; inA.addEventListener("change", fi); inB.addEventListener("change", fi);
       mc.appendChild(h("div", { class: "ch-dates" }, [
         h("button", { class: "btn" + (S.measuring ? " pri" : ""), onclick: function () { S.measuring = !S.measuring; if (S.measuring) { S.a = null; S.b = null; } draw(); } }, [S.measuring ? (S.a == null ? "Ersten Zeitpunkt im Chart klicken …" : "Zweiten Zeitpunkt klicken …") : "Im Chart wählen (zwei Klicks)"]),
         h("label", {}, ["Von", inA]), h("label", {}, ["Bis", inB]),
@@ -322,7 +322,7 @@
     function whenCard(cur, fx, spot) {
       var c = h("section", { class: "card" }, [h("h2", {}, ["Wann kostet ein Bitcoin X?"])]);
       var inp = h("input", { inputmode: "decimal", value: BN.fmt.num(S.x, 0), style: "max-width:12ch", "aria-label": "Zielkurs" });
-      inp.addEventListener("change", function () { var n = BN.ui.parseNum(inp.value); if (isFinite(n) && n > 0) { S.x = n; save(); } draw(); });
+      inp.addEventListener("change", function () { var n = BN.ui.parseNum(inp.value); if (isFinite(n) && n > 0) { S.x = n; save(); } BN.ui.deferChange(draw); });
       inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
       c.appendChild(h("div", { class: "row" }, [h("label", {}, ["Zielkurs "]), h("span", { class: "fw" }, [inp, h("span", { class: "sx" }, [BN.fmt.sym(cur)])]),
         h("div", { class: "chips" }, [100000, 250000, 500000, 1000000].map(function (v) { return h("button", { class: "chip", onclick: function () { S.x = v; save(); draw(); } }, [BN.fmt.short(v)]); }))]));
