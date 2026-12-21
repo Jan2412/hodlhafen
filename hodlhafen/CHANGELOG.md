@@ -1,3 +1,7 @@
+## 1.7.1
+
+- Farben wie Home Assistant: Der Dunkelmodus nutzt die neutralen Grautöne von HA statt Blau, Akzentfarbe ist Orange. Im Add-on übernimmt die App automatisch Hell/Dunkel und die Grundfarben deines aktiven HA-Themes und wechselt mit, wenn du das Theme in HA umstellst.
+
 ## 1.7.0
 
 - Steuerplaner, Verluste über mehrere Jahre (Deutschland): Ein steuerpflichtiger Verlust geht zuerst ins Vorjahr zurück (abwählbar) und dann als Verlustvortrag in die Folgejahre. Die 1.000-€-Freigrenze wird vorher je Jahr geprüft: Bleibt ein Jahr darunter, ist es frei und der Vortrag bleibt stehen. Einen Vortrag aus Jahren vor deinen Buchungen trägst du unter „Steuerland und Regeln“ ein. Steuerjahr, Steuer-Anhang und „Verkauf durchspielen“ zeigen Vortrag, Rücktrag und Nutzung.

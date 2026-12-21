@@ -1,7 +1,8 @@
 :root{color-scheme:light dark;
---bg:light-dark(#ffffff,#0d0e18);--bg2:light-dark(#f4f5fb,#151729);--card:light-dark(#ffffff,#121426);
---ink:light-dark(#14110f,#ecebf5);--mut:light-dark(#5d6070,#a3a6bd);--line:light-dark(#e3e5ef,#272a44);
---acc:light-dark(#1d2bd8,#7d86ff);--acc2:light-dark(#e9ebff,#1c2050);--btc:#f2a900;
+/* Farben wie Home Assistant (Standard-Theme hell/dunkel); im Add-on übernimmt die App zusätzlich das aktive HA-Theme */
+--bg:light-dark(#fafafa,#111111);--bg2:light-dark(#f1f1f1,#282828);--card:light-dark(#ffffff,#1c1c1c);--nav:light-dark(#ffffff,#1c1c1c);
+--ink:light-dark(#212121,#e1e1e1);--mut:light-dark(#727272,#9b9b9b);--line:light-dark(#e0e0e0,#2f2f2f);
+--acc:light-dark(#b85c00,#ff9800);--acc2:light-dark(#fff1e0,#33291c);--on-acc:light-dark(#ffffff,#1a1200);--btc:#f2a900;
 --good:light-dark(#2b8a3e,#51cf66);--warn:light-dark(#b07b00,#fcc419);--bad:light-dark(#c2255c,#ff6b9a);
 --r:12px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -15,7 +16,7 @@ pre,.scroll{overflow-x:auto}
 
 /* Gerüst */
 .app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
-#nav{background:var(--bg2);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
+#nav{background:var(--nav);border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:6px}
 .brand{display:flex;align-items:center;gap:10px;font:600 21px Spectral,serif;color:var(--ink);text-decoration:none;padding:2px 6px 12px}
 .logo{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--btc);color:#1a1200;font:700 19px Inter,sans-serif}
 .ng{display:flex;flex-direction:column}
@@ -50,14 +51,14 @@ pre,.scroll{overflow-x:auto}
 
 /* Bausteine */
 .btn{font:inherit;font-size:15px;min-height:40px;padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.btn:hover{border-color:var(--acc)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.ghost{background:transparent}
+.btn:hover{border-color:var(--acc)}.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}.btn.ghost{background:transparent}
 .btn:disabled{opacity:.6}
 .lnk{font:inherit;background:none;border:0;color:var(--acc);cursor:pointer;padding:6px;text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:3px solid var(--btc);outline-offset:2px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
 .seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);padding:9px 14px;cursor:pointer;min-height:42px}
-.seg button.on{background:var(--acc);color:#fff}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
 .seg.small button{padding:6px 10px;min-height:34px;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:16px 0}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:12px 0}

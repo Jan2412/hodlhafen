@@ -8,7 +8,7 @@
     ".vg-in{display:grid;gap:14px}",
     ".vg-line{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}",
     ".vg-line>label,.vg-line>span.l{font-size:14px;color:var(--mut)}",
-    ".vg-chip.on{background:var(--acc);border-color:var(--acc);color:#fff}",
+    ".vg-chip.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}",
     ".vg-chip .pro{margin-left:6px}",
     ".vg-head{font:500 clamp(22px,3vw,30px)/1.25 Spectral,serif;margin:6px 0 4px}",
     ".vg-rank{display:grid;gap:8px;margin:8px 0}",

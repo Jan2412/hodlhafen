@@ -158,7 +158,31 @@
     }
   });
 
+  /* Im Home-Assistant-Add-on (Ingress, gleiche Herkunft) Hell/Dunkel und die Grundfarben des aktiven HA-Themes übernehmen */
+  var HA_VARS = { "--bg": "--primary-background-color", "--card": "--card-background-color", "--nav": "--sidebar-background-color",
+    "--bg2": "--secondary-background-color", "--ink": "--primary-text-color", "--mut": "--secondary-text-color", "--line": "--divider-color" };
+  BN.syncHaTheme = function () {
+    try {
+      if (window.parent === window) return false;
+      var pd = window.parent.document, ha = pd.querySelector("home-assistant"), root = document.documentElement;
+      var dark = ha && ha.hass && ha.hass.themes ? !!ha.hass.themes.darkMode : null;
+      var before = root.dataset.theme + "|" + root.getAttribute("style");
+      if (dark != null) root.dataset.theme = dark ? "dark" : "light";
+      var cs = window.parent.getComputedStyle(pd.documentElement);
+      Object.keys(HA_VARS).forEach(function (k) { var v = cs.getPropertyValue(HA_VARS[k]).trim(); if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); });
+      return before !== root.dataset.theme + "|" + root.getAttribute("style");
+    } catch (e) { return false; }  // nicht eingebettet oder fremde Herkunft: eigene Farben nach Systemeinstellung
+  };
+
   BN.start = function () {
+    BN.syncHaTheme();
+    try {
+      if (window.parent !== window) {
+        var resync = function () { if (BN.syncHaTheme()) BN.route(true); };   // Diagramme lesen die Farben beim Zeichnen
+        new window.parent.MutationObserver(resync).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+        document.addEventListener("visibilitychange", resync);
+      }
+    } catch (e) { }
     window.addEventListener("hashchange", function () { BN.route(); });
     BN.server.init(function () {
       BN.route(true);
