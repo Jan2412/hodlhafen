@@ -13,6 +13,8 @@ Datensicherheit:
 Berechnung und Anzeige:
 
 - Steuer: Für Jahre bis 2023 gilt in Deutschland die Freigrenze von 600 € statt 1.000 €. Ein selbst eingestellter Wert gilt weiter für alle Jahre.
+- Steuer: Neue Option „Zusammenveranlagung“ unter „Steuerland und Regeln“. Die Freigrenze gilt dann je Person, zusammen bis zu 2.000 € (bis 2023: 1.200 €). Weil ein ungenutzter Rest nicht übertragbar ist, ordnest du jede Wallet dir, deinem Partner oder beiden je zur Hälfte zu.
+- Steuer: Die Warnung beim Durchspielen eines Verkaufs, dass du über die Freigrenze rutschst, erscheint jetzt auch.
 - Fehlt der aktuelle MVRV-Wert, zählt er nicht mehr als 0 und damit als „Kaufzone“.
 - Der Kurs oben aktualisiert sich alle fünf Minuten mit, und auf einem neuen Gerät stimmt die Währung sofort.
 - Plan-Check: „Monat eintragen“ springt zum Formular statt zur Startseite.
