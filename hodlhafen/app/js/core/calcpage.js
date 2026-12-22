@@ -131,7 +131,7 @@
     function savePlan() {
       var cur = BN.plans.list(cfg.id).find(function (p) { return p.id === S.planId; });
       var inp = h("input", { value: cur ? cur.name : cfg.title + " " + new Date().toLocaleDateString("de-DE"), style: "width:100%" });
-      var m = BN.ui.modal("Plan speichern", h("div", {}, [h("label", {}, ["Name"]), inp, h("p", { class: "mut" }, ["Gespeichert wird nur in diesem Browser. Sichere deine Pläne ab und zu unter „Meine Daten“."])]), {
+      var m = BN.ui.modal("Plan speichern", h("div", {}, [h("label", {}, ["Name"]), inp, h("p", { class: "mut" }, ["Gespeichert wird " + (BN.server.on ? "im Add-on" : "nur in diesem Browser") + ". Sichere deine Pläne ab und zu unter „Meine Daten“."])]), {
         buttons: [h("button", { class: "btn pri", onclick: function () {
           var r = BN.plans.save(cfg.id, inp.value || cfg.title, S.I, S.planId);
           if (r.error) { BN.ui.toast(r.error); return; }

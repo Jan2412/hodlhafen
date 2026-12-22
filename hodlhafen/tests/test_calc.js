@@ -241,5 +241,36 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
 }
 
+// ---------------------------------------------------------------- Zusammenveranlagung: Freigrenze je Person
+{
+  const L = BN.ledger, D = (wallet, gain, y = 2025) => ({ date: y + "-06-01", acquired: y + "-01-05", wallet, btc: 1, cost: 0, proceeds: gain, gain });
+  const J = (owners, x) => Object.assign({ country: "DE", rate: 25, joint: true, owners }, x);
+  const T = (ds, R, y = 2025) => L.taxYear({ disposals: ds, incomes: [] }, y, R);
+  ok(T([D("w", 1900)], J({})).tax === 475, "Gemeinsam: Coins einer Person, nur eine Freigrenze");
+  ok(T([D("w", 1900)], J({ w: "ab" })).tax === 0 && T([D("w", 1900)], J({ w: "ab" })).freigrenzeApplied, "Gemeinsam: je zur Hälfte, 1.900 € frei");
+  ok(T([D("w", 2000)], J({ w: "ab" })).tax === 500, "Gemeinsam: ab 2.000 € zählt alles");
+  ok(T([D("w", 900), D("p", 1500)], J({ p: "b" })).tax === 375, "Gemeinsam: eine Person frei, die andere voll");
+  ok(T([D("w", 1190, 2023)], J({ w: "ab" }), 2023).tax === 0 && T([D("w", 1200, 2023)], J({ w: "ab" }), 2023).tax === 300, "Gemeinsam: bis 2023 zweimal 600 €");
+  ok(T([D("w", 1900)], J({ w: "ab" }, { joint: false })).tax === 475 && T([D("w", 1900)], J({ w: "ab" }, { country: "XX", rate: 25 })).tax === 475, "Gemeinsam: abgewählt oder anderes Land ohne Wirkung");
+  ok(T([D("w", -400), D("p", 1500)], J({ p: "b" })).taxBase === 1100, "Gemeinsam: Verlust im selben Jahr mindert den Gewinn der anderen Person");
+  const f = T([D("w", -400), D("p", 900)], J({ p: "b" }));
+  ok(f.tax === 0 && f.loss.carryOut === 400, "Gemeinsam: freier Gewinn verbraucht keinen Verlust", f.loss);
+  ok(T([D("p", 1500)], J({ p: "b" }, { lossCarry: 5000 })).taxBase === 1500 && T([D("p", 1500)], J({ p: "b" }, { lossCarryB: 500 })).taxBase === 1000, "Gemeinsam: Verlustvortrag nur für eigene Gewinne");
+  const I = R => L.taxYear({ disposals: [], incomes: [{ date: "2025-02-01", wallet: "w", value: 500 }] }, 2025, R).tax;
+  ok(I(J({ w: "ab" })) === 0 && I(J({})) === 125, "Gemeinsam: Freigrenze für Erträge je Person");
+}
+
+// ---------------------------------------------------------------- Freigrenze und Marktdaten
+{
+  const L = BN.ledger, DE = { country: "DE", freigrenze: 1000 };
+  ok(L.freigrenze(DE, 2023) === 600 && L.freigrenze(DE, 2024) === 1000, "Freigrenze: 600 € bis 2023, 1.000 € seit 2024");
+  ok(L.freigrenze({ country: "DE", freigrenze: 800 }, 2023) === 800, "Freigrenze: eigener Wert gilt für alle Jahre");
+  const MM = ctx.BN_MARKET, keep = MM.weekly;
+  MM.weekly = keep.slice(0, -1).concat([keep[keep.length - 1].slice(0, 2).concat([null], keep[keep.length - 1].slice(3))]);
+  const now = BN.market.weekly().slice(-1)[0];
+  ok(now.mvrv === null, "Markt: fehlender MVRV bleibt leer statt 0", now);
+  MM.weekly = keep;
+}
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

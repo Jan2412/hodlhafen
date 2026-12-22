@@ -194,7 +194,7 @@
       var R = L().rules(L().store.taxRules()), cur = BN.state.cur, price = BN.model.spot(cur), today = L().today();
       var A = analyze(txs, R, price, today, cur);
       var W = {}; L().store.wallets().forEach(function (w) { W[w.id] = w.name; });
-      var ctx = { txs: txs, R: R, cur: cur, price: price, today: today, A: A, wname: function (id) { return W[id] || id || "–"; }, wallets: L().store.wallets() };
+      var ctx = { txs: txs, R: R, cur: cur, price: price, today: today, A: A, wname: function (id) { return (W[id] || id || "–") + ({ b: " (Partner)", ab: " (beide)" }[L().ownerOf(R, id)] || ""); }, wallets: L().store.wallets() };
       if (BN.plantarget && BN.plantarget.demo.has()) el.appendChild(demoBar());
       if (A.warnings.length) el.appendChild(h("p", { class: "note" }, [A.warnings.length + " Buchung(en) buchen mehr ab, als in der Wallet liegt. Die Rechnung kann deshalb unvollständig sein. ", h("a", { href: "#kaeufe" }, ["In Meine Käufe prüfen →"])]));
       el.appendChild(h("div", { class: "row" }, [BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "detail", label: "Ausführlich" }], function (v) { S.mode = v; BN.store.set("mode:steuer", v); draw(); }, S.mode),
@@ -220,7 +220,7 @@
         h("p", { class: "lead" }, ["Welche Bitcoin sind schon steuerfrei, was kostet ein Verkauf heute – und wann lohnt sich Warten?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Steuerplaner"]), h("div", { html:
           "<p>Grundlage sind deine Buchungen aus <a href=\"#kaeufe\">Meine Käufe</a>. Verkäufe werden je Wallet nach FIFO zugeordnet: zuerst gehen die ältesten Bitcoin raus. Umbuchungen zwischen eigenen Wallets behalten das ursprüngliche Kaufdatum.</p>" +
-          "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 €. Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
+          "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 € (bis 2023: 600 €). Bei Zusammenveranlagung gilt die Freigrenze für jede Person einzeln, zusammen also bis zu 2.000 €, wenn beide eigene Gewinne haben. Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
           "<p><b>Verluste:</b> Ein steuerpflichtiger Verlust mindert zuerst die Gewinne desselben Jahres. Was übrig bleibt, geht ins Vorjahr zurück und danach als Verlustvortrag in die Folgejahre. Die Freigrenze prüft der Steuerplaner vorher: Bleibt ein Jahr darunter, ist es frei und der Vortrag bleibt stehen. Einen Vortrag aus Jahren vor deinen Buchungen trägst du unter „Steuerland und Regeln“ ein.</p>" +
           "<p><b>Staking, Zinsen, Mining:</b> Buche solche Eingänge als „Ertrag“. Ihr Wert am Tag des Zuflusses zählt als sonstige Einkünfte. Unter 256 € im Jahr bleiben sie frei, darüber zählt alles. Die erhaltenen Bitcoin starten eine eigene Haltefrist von einem Jahr.</p>" +
           "<p>Alle Werte sind vereinfacht gerechnet (ohne Kirchensteuer, Soli-Details und ohne andere private Veräußerungen oder sonstige Einkünfte außerhalb deiner Buchungen) – eine Rechenhilfe, keine Steuerberatung.</p>" })])
@@ -355,7 +355,8 @@
     }
     function yearKpis(ty, ctx) {
       var R = ctx.R, L0 = ty.loss, de = R.country === "DE";
-      var gainSub = de ? (ty.freigrenzeApplied ? "unter der Freigrenze von " + money(R.freigrenze || 0) + " – bleibt frei" : "Freigrenze " + money(R.freigrenze || 0)) : null;
+      var fgT = money(L().freigrenze(R, ty.year)) + (L().isJoint(R) ? " je Person" : "");
+      var gainSub = de ? (ty.freigrenzeApplied ? "unter der Freigrenze von " + fgT + " – bleibt frei" : "Freigrenze " + fgT) : null;
       if (de && L0 && (L0.used > 0 || L0.fromNext > 0)) gainSub = "nach Verlustverrechnung " + money(ty.taxBase);
       var list = [
         { label: "Erlöse", value: money(ty.proceeds), sub: ty.rows.length + " Veräußerung(en)" },
@@ -374,6 +375,17 @@
       if (ty.incomeValue > 0) list.push({ label: "Erträge (Staking, Zinsen)", value: money(ty.incomeValue), sub: !ty.incomeCounted ? "in " + R.label + " hier nicht gerechnet" : de ? (ty.incomeFree ? "unter der Freigrenze von " + money(R.incomeFreigrenze || 0) + " – bleibt frei" : "über der Freigrenze von " + money(R.incomeFreigrenze || 0) + " – Steuer " + money(ty.incomeTax)) : "Steuer " + money(ty.incomeTax), tone: ty.incomeFree ? "good" : ty.incomeTax > 0 ? "bad" : null });
       return BN.ui.kpis(list);
     }
+    // Zusammenveranlagung: Gewinn und Freigrenze je Person
+    var WHO = { a: "Ich", b: "Partner" };
+    function personText(p, ctx, year) {
+      var fg = money(L().freigrenze(ctx.R, year)), t = WHO[p.person] + ": steuerpflichtiger Gewinn " + money(p.gain);
+      if (p.freigrenze) return t + ", unter der Freigrenze von " + fg + ", bleibt frei";
+      if (p.gain <= 0) return t;
+      return t + ", Freigrenze von " + fg + " erreicht" + (p.fromPartner > 0 ? ", Verlust der anderen Person verrechnet " + money(p.fromPartner) : "") + ", zu versteuern " + money(p.base);
+    }
+    function personList(ty, ctx) {
+      return ty.persons ? h("ul", { class: "st-list" }, ty.persons.map(function (p) { return h("li", {}, [personText(p, ctx, ty.year)]); })) : null;
+    }
     function incomeTable(rows, ctx) {
       return h("div", { class: "scroll" }, [h("table", { class: "data" }, [
         h("thead", {}, [h("tr", {}, ["Zufluss", "Wallet", "Menge", "Wert am Tag", "Notiz"].map(function (x) { return h("th", {}, [x]); }))]),
@@ -383,12 +395,13 @@
       var box = h("section", { class: "card", style: "margin-top:0" }, [h("h2", {}, ["Steuerjahr"]), yearPick(ctx)]);
       var ty = L().taxYear(ctx.A.res, S.year, ctx.R), rows = annexRows(ty);
       box.appendChild(yearKpis(ty, ctx));
+      if (ty.persons) box.appendChild(personList(ty, ctx));
       if (rows.length) box.appendChild(annexTable(rows, ctx));
       else box.appendChild(h("p", { class: "mut" }, ["In " + S.year + " hast du keine Bitcoin verkauft oder ausgegeben."]));
       box.appendChild(h("p", { class: "mut sm" }, ["Zuordnung nach FIFO je Wallet. Umbuchungen gelten nicht als Verkauf; Netzwerkgebühren werden hier nicht als Veräußerung gezählt."]));
       var inc = incomeRows(ty);
       if (inc.length) { box.appendChild(h("h3", {}, ["Erträge " + S.year + " (Staking, Zinsen, Mining)"])); box.appendChild(incomeTable(inc, ctx));
-        box.appendChild(h("p", { class: "mut sm" }, [ctx.R.country === "DE" ? "Sonstige Einkünfte nach § 22 Nr. 3 EStG, bewertet am Tag des Zuflusses. Die Freigrenze von " + money(ctx.R.incomeFreigrenze || 0) + " gilt für alle solchen Einkünfte zusammen, auch außerhalb von Bitcoin." : "Bewertet am Tag des Zuflusses."])); }
+        box.appendChild(h("p", { class: "mut sm" }, [ctx.R.country === "DE" ? "Sonstige Einkünfte nach § 22 Nr. 3 EStG, bewertet am Tag des Zuflusses. Die Freigrenze von " + money(ctx.R.incomeFreigrenze || 0) + " gilt " + (L().isJoint(ctx.R) ? "je Person " : "") + "für alle solchen Einkünfte zusammen, auch außerhalb von Bitcoin." : "Bewertet am Tag des Zuflusses."])); }
       box.appendChild(h("div", { class: "row" }, [h("button", { class: "btn pri", onclick: function () { openAnnex(ctx, S.year); } }, ["Steuer-Anhang öffnen"]), csvButtons(ctx, S.year)]));
       main.appendChild(box);
     }
@@ -438,7 +451,7 @@
       ]));
       var yb = r.yearBefore, ya = r.yearAfter;
       box.appendChild(h("p", { class: "sm" }, ["Steuerjahr " + o.date.slice(0, 4) + ": steuerpflichtiger Gewinn vorher " + money(yb.taxableGain) + ", nachher " + money(ya.taxableGain) + "; Steuer vorher " + money(yb.tax) + ", nachher " + money(ya.tax) + "." +
-        (ctx.R.country === "DE" && ya.loss && ya.loss.carryOut > yb.loss.carryOut ? " Der Verlust geht als Vortrag in die Folgejahre (" + money(ya.loss.carryOut - yb.loss.carryOut) + ") und mindert dort spätere steuerpflichtige Gewinne." : "") + (ctx.R.country === "DE" && ya.loss && ya.loss.back > yb.loss.back ? " " + money(ya.loss.back - yb.loss.back) + " Verlust gehen ins Vorjahr zurück – das ist in der zusätzlichen Steuer schon eingerechnet." : "") + (ctx.R.country === "DE" && ya.freigrenzeApplied ? " Du bleibst unter der Freigrenze." : ctx.R.country === "DE" && !yb.freigrenzeApplied && yb.taxableGain > 0 && yb.taxableGain < (ctx.R.freigrenze || 0) ? " Achtung: Mit diesem Verkauf rutschst du über die Freigrenze – dann zählt der ganze Gewinn des Jahres." : "")]));
+        (ctx.R.country === "DE" && ya.loss && ya.loss.carryOut > yb.loss.carryOut ? " Der Verlust geht als Vortrag in die Folgejahre (" + money(ya.loss.carryOut - yb.loss.carryOut) + ") und mindert dort spätere steuerpflichtige Gewinne." : "") + (ctx.R.country === "DE" && ya.loss && ya.loss.back > yb.loss.back ? " " + money(ya.loss.back - yb.loss.back) + " Verlust gehen ins Vorjahr zurück – das ist in der zusätzlichen Steuer schon eingerechnet." : "") + (ctx.R.country === "DE" && ya.freigrenzeApplied ? " Du bleibst unter der Freigrenze." : ctx.R.country === "DE" && yb.freigrenzeApplied && ya.taxableGain > yb.taxableGain ? " Achtung: Mit diesem Verkauf rutschst du über die Freigrenze – dann zählt der ganze Gewinn des Jahres." : "")]));
       box.appendChild(h("h3", {}, ["Welche Posten verkauft würden"]));
       box.appendChild(annexTable(r.disposals.map(function (d) { return Object.assign({ free: L().isFree(d.acquired, d.date, ctx.R) }, d); }), ctx));
       var wl = ctx.A.wait.filter(function (w) { return r.disposals.some(function (d) { return d.acquired === w.lot.acquired && !L().isFree(d.acquired, d.date, ctx.R); }); });
@@ -467,6 +480,18 @@
       if (c === "US") return bar([["r", 1, "bis 1 Jahr: short-term " + pctR(R.shortRate / 100)], ["y", 1, "danach long-term " + rate]], ["Kauf", "+1 Jahr", "später"]);
       return R.holdYears ? bar([["r", 1, "bis " + R.holdYears + " Jahr(e): " + rate], ["g", 1, "danach steuerfrei"]], ["Kauf", "+" + R.holdYears + " J.", "später"]) : bar([["r", 1, "immer " + rate]]);
     }
+    // Zusammenveranlagung: Welche Wallet gehört wem?
+    function ownersBox(ctx, save) {
+      var R = ctx.R, both = ctx.wallets.some(function (w) { return L().ownerOf(R, w.id) !== "a"; });
+      return h("div", {}, [h("h3", {}, ["Wem gehören die Bitcoin?"]),
+        h("p", { class: "sm" }, ["Die Freigrenze steht jeder Person nur für eigene Gewinne zu, ein ungenutzter Rest geht nicht auf die andere über. Ordne deshalb jede Wallet zu. Eine Umbuchung in eine Wallet der anderen Person zählt hier als Schenkung, das Kaufdatum bleibt erhalten."]),
+        both ? null : h("p", { class: "note" }, ["Bisher gehören alle Wallets dir. Damit zählt nur deine eigene Freigrenze von " + money(+R.freigrenze || 0) + "."]),
+        h("div", { class: "st-form" }, ctx.wallets.map(function (w) {
+          var s = h("select", { "aria-label": "Eigentümer von " + w.name, onchange: function () { var o = Object.assign({}, R.owners); o[w.id] = s.value; save({ owners: o }); } },
+            [["a", "Ich"], ["b", "Partner"], ["ab", "beide je zur Hälfte"]].map(function (x) { return h("option", { value: x[0], selected: x[0] === L().ownerOf(R, w.id) }, [x[1]]); }));
+          return h("div", { class: "fld" }, [h("label", {}, [w.name]), s]);
+        }))]);
+    }
     function secRules(main, ctx) {
       var stored = L().store.taxRules(), R = ctx.R;
       var save = function (patch) { var n = Object.assign({}, stored, patch); L().store.saveTaxRules(n); draw(); };
@@ -478,13 +503,15 @@
       if (R.country !== "CH") f.push(num("rate", R.country === "US" ? "Long-term-Satz" : "Steuersatz", R.country === "DE" ? "persönlicher Satz inkl. Soli/Kirchensteuer, vereinfacht" : null));
       if (R.country === "US") f.push(num("shortRate", "Short-term-Satz", "persönlicher Einkommensteuersatz"));
       if (R.country === "DE") {
-        f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €", "money", { max: 1e6 }));
+        f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €; für Jahre bis 2023 rechnet Hodlhafen dann mit 600 €", "money", { max: 1e6 }));
+        f.push(h("div", { class: "fld" }, [h("label", {}, ["Veranlagung"]), BN.ui.input({ id: "joint", type: "check", label: "Zusammenveranlagung", text: "gemeinsam mit Ehe- oder Lebenspartner" }, { joint: !!R.joint }, function (k, v) { save({ joint: v }); }), h("small", {}, ["Freigrenze je Person, zusammen bis zu " + money(2 * (+R.freigrenze || 0))])]));
         f.push(num("incomeFreigrenze", "Freigrenze Erträge pro Jahr", "Staking, Zinsen, Mining: 256 €", "money", { max: 1e6 }));
         f.push(num("lossCarry", "Verlustvortrag aus früheren Jahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
+        if (L().isJoint(R)) f.push(num("lossCarryB", "Verlustvortrag des Partners", "aus früheren Jahren, zählt nur für eigene Gewinne des Partners", "money", { max: 1e9 }));
         f.push(h("div", { class: "fld" }, [h("label", {}, ["Verlustrücktrag"]), BN.ui.input({ id: "lossBack", type: "check", label: "Verlustrücktrag", text: "Verluste zuerst ins Vorjahr zurücktragen" }, { lossBack: R.lossBack !== false }, function (k, v) { save({ lossBack: v }); }), h("small", {}, ["gesetzlicher Normalfall; abwählen, wenn du darauf verzichtest"])]));
       }
       if (R.country === "XX") f.push(num("holdYears", "Haltefrist", "0 = keine Haltefrist", "num", { suffix: "Jahre", max: 50, dec: 0 }));
-      main.appendChild(h("section", { class: "card", style: "margin-top:0" }, [h("h2", {}, ["Steuerland und Regeln"]), h("div", { class: "st-form" }, f), h("h3", {}, ["So gilt die Regel"]), ruleGraphic(R),
+      main.appendChild(h("section", { class: "card", style: "margin-top:0" }, [h("h2", {}, ["Steuerland und Regeln"]), h("div", { class: "st-form" }, f), L().isJoint(R) ? ownersBox(ctx, save) : null, h("h3", {}, ["So gilt die Regel"]), ruleGraphic(R),
         h("p", { class: "sm" }, [R.note]), h("p", { class: "mut sm" }, ["Die Einstellung gilt für alle Seiten unter „Mein Bitcoin“. Vereinfacht gerechnet – keine Steuerberatung."])]));
     }
     function csvButtons(ctx, year) {
@@ -504,6 +531,7 @@
       var body = h("div", { class: "report" }, [
         h("p", { class: "mut" }, ["Erstellt am " + fmtDate(ctx.today) + " · Steuerland " + R.label + " · Beträge in " + ctx.cur + " · Zuordnung FIFO je Wallet"]),
         yearKpis(ty, ctx),
+        personList(ty, ctx),
         rows.length ? annexTable(rows, ctx) : h("p", {}, ["Keine Veräußerungen im Jahr " + year + "."]),
         incomeRows(ty).length ? h("h3", {}, ["Erträge (Staking, Zinsen, Mining)"]) : null,
         incomeRows(ty).length ? incomeTable(incomeRows(ty), ctx) : null,
@@ -512,6 +540,7 @@
       var text = function () {
         return ["Steuer-Anhang Bitcoin " + year, "Steuerland: " + R.label + ", Beträge in " + ctx.cur, "Erlöse: " + money(ty.proceeds), "Gewinn steuerfrei: " + money(ty.freeGain),
           "Gewinn steuerpflichtig: " + money(ty.taxableGain) + (ty.freigrenzeApplied ? " (unter Freigrenze)" : ""),
+          ty.persons ? ty.persons.map(function (p) { return personText(p, ctx, year); }).join("\n") : null,
           ty.loss && (ty.loss.carryIn > 0 || ty.loss.carryOut > 0 || ty.loss.back > 0 || ty.loss.fromNext > 0) ? "Verluste: Vortrag zu Jahresbeginn " + money(ty.loss.carryIn) + ", genutzt " + money(ty.loss.used) + ", Rücktrag ins Vorjahr " + money(ty.loss.back) + ", Rücktrag aus dem Folgejahr " + money(ty.loss.fromNext) + ", Vortrag zum Jahresende " + money(ty.loss.carryOut) : null,
           ty.incomeValue > 0 ? "Erträge (Staking, Zinsen, Mining): " + money(ty.incomeValue) + (ty.incomeFree ? " (unter Freigrenze)" : "") : null,
           "Steuer (geschätzt): " + money(ty.tax), "", tsv(rows.concat(incomeRows(ty)), ctx.cur, ctx.wname), "", "Rechenhilfe, keine Steuerberatung."].filter(function (x) { return x != null; }).join("\n");

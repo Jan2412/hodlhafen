@@ -78,10 +78,11 @@
       if (!it.isin || !BN.server || !BN.server.on) return;
       fetched[it.id] = true;
       BN.server.req("GET", "api/quote?q=" + encodeURIComponent(it.isin)).then(function (q) {
+        if (!el.isConnected) return;   // Seite inzwischen verlassen oder neu gezeichnet: dort nichts überschreiben
         if (q.error) throw new Error(q.error);
         it.lastPrice = q.price; it.lastCur = q.cur; it.lastDate = new Date(q.time * 1000).toISOString().slice(0, 10); it.symbol = q.symbol; if (!it.name || it.name === "ETF") it.name = q.name;
         it.quoteError = null; save();
-      }).catch(function (e) { it.quoteError = "Kurs nicht abrufbar" + (e && e.message && e.message.indexOf("HTTP") < 0 ? ": " + e.message : ""); save(); if (!silent) BN.ui.toast(it.quoteError); });
+      }).catch(function (e) { if (!el.isConnected) return; it.quoteError = "Kurs nicht abrufbar" + (e && e.message && e.message.indexOf("HTTP") < 0 ? ": " + e.message : ""); save(); if (!silent) BN.ui.toast(it.quoteError); });
     }
 
     function fields(it, v) {

@@ -1,0 +1,118 @@
+/* Tests für den Speicher der App: Abgleich zwischen Browser und Add-on, Sicherungsdatei (mit nachgebildetem Browser, ohne Netz).
+   Aufruf: node hodlhafen/tests/test_store.js */
+"use strict";
+const vm = require("vm"), fs = require("fs"), path = require("path");
+const CODE = fs.readFileSync(path.join(__dirname, "..", "app", "js", "core", "util.js"), "utf8");
+
+let fails = 0, count = 0;
+function ok(cond, msg, val) { count++; if (!cond) { fails++; console.log("✗", msg, val === undefined ? "" : "→ " + JSON.stringify(val)); } }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const clone = v => JSON.parse(JSON.stringify(v));
+
+function addon(store) { return { store: store || {}, down: false, refuse: false, puts: 0 }; }
+// Ein Gerät: eigener localStorage („disk“ überlebt das Neuladen), gemeinsames Add-on
+async function open(srv, disk) {
+  const toasts = [];
+  const localStorage = {
+    getItem: k => k in disk ? disk[k] : null, setItem: (k, v) => { disk[k] = String(v); }, removeItem: k => { delete disk[k]; },
+    key: i => Object.keys(disk)[i], get length() { return Object.keys(disk).length; }
+  };
+  const ctx = { console, Math, Date, JSON, Object, Promise, setTimeout, clearTimeout, localStorage, location: { pathname: "/", search: "", hash: "" }, document: { getElementById: () => null } };
+  ctx.window = ctx; ctx.self = ctx;
+  let closed = false;
+  ctx.fetch = async (url, o) => {
+    if (closed || srv.down) throw new Error("Netz weg");
+    const method = (o && o.method) || "GET", answer = (j, status) => ({ ok: !status, status: status || 200, json: async () => (j === null ? null : clone(j)) });
+    const key = (url.match(/api\/store\/(.+)$/) || [])[1];
+    if (/api\/info/.test(url)) return answer({ addon: true });
+    if (/api\/market/.test(url)) return answer(null);
+    if (key) {
+      if (srv.refuse) return answer({ error: "voll" }, 400);
+      srv.puts++;
+      if (method === "DELETE") delete srv.store[decodeURIComponent(key)]; else srv.store[decodeURIComponent(key)] = JSON.parse(o.body);
+      return answer({ ok: true });
+    }
+    if (/api\/store/.test(url)) return answer(srv.store);
+    throw new Error("unerwartet " + url);
+  };
+  vm.createContext(ctx); vm.runInContext(CODE, ctx, { filename: "util.js" });
+  ctx.BN.ui = { toast: t => toasts.push(t) };
+  await new Promise(r => ctx.BN.server.init(r));
+  return { BN: ctx.BN, toasts, close: () => { closed = true; } };
+}
+const ids = l => (l || []).map(x => x.id).join();
+
+(async function () {
+  // Normales Speichern und Löschen
+  let srv = addon({ purchases: [{ id: "a" }] }), disk = { "stapel:alt": "1" }, p = await open(srv, disk);
+  ok(p.BN.server.on, "Add-on erkannt");
+  ok(ids(p.BN.store.get("purchases", [])) === "a" && !("stapel:alt" in disk), "Stand des Add-ons übernommen, Altes entfernt", disk);
+  p.BN.store.set("purchases", [{ id: "a" }, { id: "b" }]); p.BN.store.set("cur", "CHF"); await wait(350);
+  ok(ids(srv.store.purchases) === "a,b" && srv.store.cur === "CHF" && !("stapel-offen" in disk), "gespeichert und bestätigt", srv.store);
+  p.BN.store.del("cur"); await wait(350); ok(!("cur" in srv.store), "gelöscht");
+
+  // Seite geschlossen, bevor das Add-on die Änderung hatte
+  p.BN.store.set("purchases", [{ id: "a" }, { id: "b" }, { id: "c" }]); p.close(); await wait(350);
+  ok(ids(srv.store.purchases) === "a,b", "Änderung kam nicht an");
+  p = await open(srv, disk); ok(ids(p.BN.store.get("purchases")) === "a,b,c", "nach dem Neuladen noch da");
+  await wait(350); ok(ids(srv.store.purchases) === "a,b,c", "und nachgeholt", srv.store);
+
+  // Ebenso, wenn inzwischen ein anderes Gerät gespeichert hat: dann gilt dessen Stand
+  p.BN.store.set("purchases", [{ id: "x" }]); p.close(); await wait(350);
+  srv.store.purchases = [{ id: "pc" }];
+  p = await open(srv, disk); await wait(350);
+  ok(ids(p.BN.store.get("purchases")) === "pc" && ids(srv.store.purchases) === "pc" && p.toasts.length === 1, "neuerer Stand gewinnt, mit Hinweis", p.toasts);
+
+  // Verlassen der Seite schickt sofort
+  p.BN.store.set("purchases", [{ id: "y" }]); p.BN.server.flush(true); await wait(20);
+  ok(ids(srv.store.purchases) === "y", "beim Verlassen sofort geschickt");
+  await wait(350);
+
+  // Zwei Geräte im Wechsel
+  const phone = await open(srv, {});
+  phone.BN.store.set("purchases", [{ id: "y" }, { id: "handy" }]); await wait(350);
+  const keys = await p.BN.server.refresh();
+  ok(keys.join() === "purchases" && ids(p.BN.store.get("purchases")) === "y,handy", "Änderung vom Handy geholt", keys);
+  ok((await p.BN.server.refresh()).length === 0, "ohne Änderung nichts zu tun");
+
+  // Add-on weg: bleibt offen, ein Hinweis; danach nachgeholt
+  srv.down = true; p.BN.store.set("purchases", [{ id: "z" }]); p.BN.store.set("wallets", [{ id: "w" }]); await wait(350);
+  ok(p.toasts.length === 2 && ids(srv.store.purchases) === "y,handy", "Ausfall: genau ein weiterer Hinweis", p.toasts);
+  srv.down = false; await p.BN.server.refresh(); await wait(50);
+  ok(ids(srv.store.purchases) === "z" && ids(srv.store.wallets) === "w" && !("stapel-offen" in disk), "nach dem Ausfall nachgeholt", srv.store);
+
+  // Abgelehnt: nicht endlos wiederholen
+  srv.refuse = true; p.BN.store.set("wallets", []); await wait(350);
+  ok(/voll/.test(p.toasts[2]) && !Object.keys(p.BN.server.timers).length, "Ablehnung im Klartext, keine Wiederholung", p.toasts);
+  srv.refuse = false;
+
+  // Zurückspielen einer Sicherung: offene Änderungen dürfen sie nicht überschreiben
+  p.BN.store.set("purchases", [{ id: "falsch" }]); srv.store = { purchases: [{ id: "sicherung" }] }; p.BN.store.clearLocal(); await wait(350);
+  ok(ids(srv.store.purchases) === "sicherung" && !("stapel-offen" in disk), "zurückgespielter Stand bleibt", srv.store);
+  p.close(); p = await open(srv, disk); ok(ids(p.BN.store.get("purchases")) === "sicherung", "und wird geladen");
+  p.close();
+
+  // Erstes Öffnen: Browserdaten ins leere Add-on
+  srv = addon(); p = await open(srv, { "stapel:purchases": '[{"id":"alt"}]' }); await wait(350);
+  ok(ids(srv.store.purchases) === "alt", "Browserdaten übernommen", srv.store); p.close();
+
+  // Sicherungsdatei
+  const T = (id, wallet) => ({ id, type: "buy", date: "2024-01-01", btc: 0.01, wallet });
+  const full = { purchases: [T("k1", "w1")], wallets: [{ id: "w1", name: "Tresor" }], taxRules: { country: "AT" }, "plancheck:entries": [{ month: "2026-01", btc: 1 }],
+    vermoegen: { items: [{ id: "h", type: "konto", value: 5 }], history: { "2026-01": { net: 5 } }, target: 20 } };
+  const text = (await open(addon(clone(full)), {})).BN.plans.exportAll();
+  let q = (await open(addon({ wallets: [{ id: "w1", name: "Meine Wallet" }] }), {})).BN; q.plans.importAll(text, "merge");
+  ok(Object.keys(full).every(k => JSON.stringify(q.store.get(k)) === JSON.stringify(full[k])), "Sicherung: vollständig zurück", Object.keys(full).map(k => q.store.get(k)));
+  q = (await open(addon({ purchases: [T("k0", "w1")], wallets: [{ id: "w1", name: "Eigene" }], taxRules: { country: "DE" }, "plancheck:entries": [{ month: "2026-01", btc: 9 }], vermoegen: { items: [{ id: "g" }], history: {}, target: 30 } }), {})).BN;
+  q.plans.importAll(text, "merge");
+  ok(ids(q.store.get("purchases")) === "k0,k1" && q.store.get("wallets")[0].name === "Eigene" && q.store.get("taxRules").country === "DE" && q.store.get("plancheck:entries")[0].btc === 9, "Ergänzen behält Vorhandenes");
+  ok(ids(q.store.get("vermoegen").items) === "g,h" && q.store.get("vermoegen").target === 30 && q.store.get("vermoegen").history["2026-01"].net === 5, "Ergänzen: Gesamtvermögen", q.store.get("vermoegen"));
+  q.plans.importAll(text, "replace");
+  ok(ids(q.store.get("purchases")) === "k1" && q.store.get("taxRules").country === "AT" && ids(q.store.get("vermoegen").items) === "h", "Ersetzen überschreibt");
+  const odd = JSON.stringify({ purchases: [null, { type: "buy", date: "gestern" }, { type: "buy", date: "2024-02-02", btc: 1 }] });
+  q.plans.importAll(odd, "merge"); q.plans.importAll(odd, "merge");
+  ok(q.store.get("purchases").length === 2 && q.store.get("purchases")[1].id, "ungültige Einträge ausgelassen, fehlende ID ergänzt, nichts doppelt", q.store.get("purchases"));
+
+  console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

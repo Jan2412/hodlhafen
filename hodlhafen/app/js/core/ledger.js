@@ -107,14 +107,17 @@
 
   /* Steuerregeln (vereinfacht) */
   var COUNTRIES = {
-    DE: { label: "Deutschland", holdYears: 1, rate: 26, freigrenze: 1000, incomeFreigrenze: 256, lossCarry: 0, lossBack: true,
-      note: "Gewinne nach mehr als einem Jahr Haltedauer steuerfrei. Darunter: persönlicher Satz; Freigrenze 1.000 € im Jahr (darüber zählt der ganze Gewinn). Verluste aus steuerpflichtigen Verkäufen gehen ins Vorjahr zurück und dann in die Folgejahre. Erträge aus Staking, Zinsen oder Mining zählen beim Zufluss als sonstige Einkünfte (Freigrenze 256 € im Jahr); die erhaltenen Bitcoin sind nach einem Jahr steuerfrei." },
+    DE: { label: "Deutschland", holdYears: 1, rate: 26, freigrenze: 1000, incomeFreigrenze: 256, lossCarry: 0, lossCarryB: 0, lossBack: true,
+      note: "Gewinne nach mehr als einem Jahr Haltedauer steuerfrei. Darunter: persönlicher Satz; Freigrenze 1.000 € im Jahr, bis 2023 600 € (ab dieser Grenze zählt der ganze Gewinn). Bei Zusammenveranlagung gilt sie für jede Person einzeln. Verluste aus steuerpflichtigen Verkäufen gehen ins Vorjahr zurück und dann in die Folgejahre. Erträge aus Staking, Zinsen oder Mining zählen beim Zufluss als sonstige Einkünfte (Freigrenze 256 € im Jahr); die erhaltenen Bitcoin sind nach einem Jahr steuerfrei." },
     AT: { label: "Österreich", holdYears: null, rate: 27.5, altCutoff: "2021-03-01", note: "Altbestand (gekauft vor dem 1.3.2021) nach einem Jahr steuerfrei; Neubestand 27,5 % ohne Haltefrist." },
     CH: { label: "Schweiz", holdYears: 0, rate: 0, note: "Private Kapitalgewinne sind grundsätzlich steuerfrei (Ausnahme: gewerbsmäßiger Handel). Vermögenssteuer separat." },
     US: { label: "USA", holdYears: 1, rate: 15, shortRate: 24, note: "Long-term (über 1 Jahr) vereinfacht 15 %, short-term mit persönlichem Satz." },
     XX: { label: "Anderes Land", holdYears: 0, rate: 25, note: "Eigener Satz, optional eigene Haltefrist." }
   };
   function rules(r) { var b = COUNTRIES[(r && r.country) || "DE"] || COUNTRIES.DE; return Object.assign({ country: (r && r.country) || "DE" }, b, r || {}); }
+
+  // DE: Die Freigrenze für private Veräußerungen lag bis 2023 bei 600 € und liegt seit 2024 bei 1.000 €. Ein selbst eingestellter Wert gilt für alle Jahre.
+  function freigrenze(R, year) { var v = +R.freigrenze || 0; return R.country === "DE" && +year < 2024 && v === COUNTRIES.DE.freigrenze ? 600 : v; }
 
   // Ab wann ist ein Posten steuerfrei? null = nie
   function freeFrom(acquired, R) {
@@ -146,32 +149,55 @@
     return { rows: rows, freeGain: freeGain, taxableGain: taxableGain, proceeds: ds.reduce(function (a, d) { return a + d.proceeds; }, 0) };
   }
 
-  /* DE: Verluste aus privaten Veräußerungsgeschäften (§ 23 Abs. 3 EStG) über die Jahre verrechnen.
+  /* DE, Zusammenveranlagung: Jede Person hat ihre eigene Freigrenze, ein ungenutzter Rest geht nicht auf die andere über.
+     Deshalb rechnen wir je Person. R.owners ordnet Wallets zu: 'a' = ich (Standard), 'b' = Partner, 'ab' = beide je zur Hälfte. */
+  function isJoint(R) { return R.country === "DE" && !!R.joint; }
+  function persons(R) { return isJoint(R) ? ["a", "b"] : ["a"]; }
+  function ownerOf(R, wallet) { var o = isJoint(R) && R.owners && R.owners[wallet]; return o === "b" || o === "ab" ? o : "a"; }
+  function shareOf(R, wallet, p) { var o = ownerOf(R, wallet); return o === "ab" ? 0.5 : o === p ? 1 : 0; }
+
+  /* DE: Verluste aus privaten Veräußerungsgeschäften (§ 23 Abs. 3 EStG) über die Jahre verrechnen, je Person.
      Je Jahr zuerst die Freigrenze auf den Gewinn des Jahres prüfen (darunter bleibt alles frei und der Vortrag unangetastet),
-     dann Verlustrücktrag aus dem Folgejahr und Verlustvortrag aus früheren Jahren abziehen. Ein Verlust geht zuerst ins Vorjahr
-     zurück (gesetzlicher Normalfall, abwählbar), der Rest in die Folgejahre. */
+     bei Zusammenveranlagung dann Verluste des einen mit steuerpflichtigen Gewinnen des anderen im selben Jahr ausgleichen,
+     dann Verlustrücktrag aus dem Folgejahr und Verlustvortrag aus früheren Jahren abziehen (nur eigene). Ein Verlust geht zuerst
+     ins Vorjahr zurück (gesetzlicher Normalfall, abwählbar), der Rest in die Folgejahre. */
   function lossChain(result, R) {
     var ys = {}; result.disposals.forEach(function (d) { ys[+d.date.slice(0, 4)] = 1; });
-    var list = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
-    var out = {}, carry = Math.max(0, +R.lossCarry || 0), fg = R.freigrenze || 0;
-    if (!list.length) return { years: out, carry: carry, first: null };
-    for (var y = list[0]; y <= list[list.length - 1]; y++) {
-      var g = ys[y] ? yearGains(result, y, R).taxableGain : 0;
-      out[y] = { gain: g, carryIn: carry, used: 0, back: 0, fromNext: 0, base: 0, freigrenze: g > 0 && g < fg };
+    var list = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; }), P = persons(R);
+    var out = {}, carry = { a: Math.max(0, +R.lossCarry || 0), b: Math.max(0, +R.lossCarryB || 0) };
+    var all = function () { return P.reduce(function (s, p) { return s + carry[p]; }, 0); };
+    if (!list.length) return { years: out, carry: all(), first: null };
+    var last = list[list.length - 1], per = {}, y;
+    for (y = list[0]; y <= last; y++) {
+      var rows = ys[y] ? yearGains(result, y, R).rows : [], o = per[y] = {};
+      P.forEach(function (p) {
+        var g = rows.reduce(function (s, d) { return d.free ? s : s + d.gain * shareOf(R, d.wallet, p); }, 0);
+        o[p] = { person: p, gain: g, rest: g, carryIn: 0, used: 0, back: 0, fromNext: 0, fromPartner: 0, base: 0, freigrenze: g > 0 && g < freigrenze(R, y) };
+      });
+      if (P.length > 1) [[o.a, o.b], [o.b, o.a]].forEach(function (q) {
+        if (q[0].rest < 0 && q[1].rest > 0 && !q[1].freigrenze) { var x = Math.min(-q[0].rest, q[1].rest); q[0].rest += x; q[1].rest -= x; q[1].fromPartner = x; }
+      });
     }
-    for (y = list[0]; y <= list[list.length - 1]; y++) {
-      var o = out[y];
-      o.carryIn = carry;
-      if (o.gain < 0) {
-        var loss = -o.gain, prev = out[y - 1];
-        if (R.lossBack !== false && prev && prev.base > 0) { var b = Math.min(loss, prev.base); prev.base -= b; prev.fromNext += b; o.back = b; loss -= b; }
-        carry += loss;
-      } else if (o.gain > 0 && !o.freigrenze) {
-        o.used = Math.min(carry, o.gain); carry -= o.used; o.base = o.gain - o.used;
-      }
-      o.carryOut = carry;
+    for (y = list[0]; y <= last; y++) {
+      P.forEach(function (p) {
+        var o = per[y][p], prev = per[y - 1] && per[y - 1][p];
+        o.carryIn = carry[p];
+        if (o.rest < 0) {
+          var loss = -o.rest;
+          if (R.lossBack !== false && prev && prev.base > 0) { var b = Math.min(loss, prev.base); prev.base -= b; prev.fromNext += b; o.back = b; loss -= b; }
+          carry[p] += loss;
+        } else if (o.rest > 0 && !o.freigrenze) {
+          o.used = Math.min(carry[p], o.rest); carry[p] -= o.used; o.base = o.rest - o.used;
+        }
+        o.carryOut = carry[p];
+      });
     }
-    return { years: out, carry: carry, first: list[0], last: list[list.length - 1] };
+    for (y = list[0]; y <= last; y++) {
+      var l = P.map(function (p) { return per[y][p]; }), won = l.filter(function (x) { return x.gain > 0; });
+      out[y] = { persons: l, freigrenze: won.length > 0 && won.every(function (x) { return x.freigrenze; }) };
+      ["gain", "carryIn", "used", "back", "fromNext", "base", "carryOut"].forEach(function (k) { out[y][k] = l.reduce(function (s, x) { return s + x[k]; }, 0); });
+    }
+    return { years: out, carry: all(), first: list[0], last: last };
   }
 
   /* Steuerjahr auswerten: Gewinne aus Veräußerungen (sell, spend) und Erträge (income) im Jahr */
@@ -182,9 +208,9 @@
     if (R.country === "DE") {
       var ch = lossChain(result, R), o = ch.years[year];
       if (o) loss = { carryIn: o.carryIn, used: o.used, back: o.back, fromNext: o.fromNext, carryOut: o.carryOut };
-      else { var c = ch.first != null && year > ch.last ? ch.carry : Math.max(0, +R.lossCarry || 0); loss = { carryIn: c, used: 0, back: 0, fromNext: 0, carryOut: c }; }
-      freigrenzeApplied = taxableGain > 0 && taxableGain < (R.freigrenze || 0);
-      base = o ? o.base : freigrenzeApplied ? 0 : base;
+      else { var c = ch.first != null && year > ch.last ? ch.carry : Math.max(0, +R.lossCarry || 0) + (isJoint(R) ? Math.max(0, +R.lossCarryB || 0) : 0); loss = { carryIn: c, used: 0, back: 0, fromNext: 0, carryOut: c }; }
+      freigrenzeApplied = !!o && o.freigrenze;
+      base = o ? o.base : 0;
       tax = base * R.rate / 100;
     } else if (taxableGain > 0) {
       if (R.country === "US") {
@@ -196,11 +222,18 @@
     // Erträge: DE sonstige Einkünfte (§ 22 Nr. 3 EStG) mit Freigrenze; US/anderes Land mit dem eingestellten Satz; AT/CH nicht gerechnet
     var inc = (result.incomes || []).filter(function (x) { return x.date.slice(0, 4) === String(year); });
     var incomeValue = inc.reduce(function (a, x) { return a + x.value; }, 0), incomeFree = false, incomeTax = 0, incomeCounted = true;
-    if (R.country === "DE") { incomeFree = incomeValue > 0 && incomeValue < (R.incomeFreigrenze || 0); incomeTax = incomeFree ? 0 : incomeValue * R.rate / 100; }
+    if (R.country === "DE") { 
+      // die Freigrenze für Erträge steht ebenfalls jeder Person einzeln zu
+      var due = persons(R).reduce(function (s, p) {
+        var v = inc.reduce(function (a, x) { return a + x.value * shareOf(R, x.wallet, p); }, 0);
+        return s + (v < (R.incomeFreigrenze || 0) ? 0 : v);
+      }, 0);
+      incomeFree = incomeValue > 0 && due === 0; incomeTax = due * R.rate / 100;
+    }
     else if (R.country === "US") incomeTax = incomeValue * R.shortRate / 100;
     else if (R.country === "XX") incomeTax = incomeValue * R.rate / 100;
     else incomeCounted = false;
-    return { year: year, rows: rows, freeGain: freeGain, taxableGain: taxableGain, taxBase: base, gainTax: tax, tax: tax + incomeTax, freigrenzeApplied: freigrenzeApplied, loss: loss, proceeds: G.proceeds,
+    return { year: year, rows: rows, freeGain: freeGain, taxableGain: taxableGain, taxBase: base, gainTax: tax, tax: tax + incomeTax, freigrenzeApplied: freigrenzeApplied, persons: isJoint(R) && o ? o.persons : null, loss: loss, proceeds: G.proceeds,
       incomes: inc, incomeValue: incomeValue, incomeFree: incomeFree, incomeTax: incomeTax, incomeCounted: incomeCounted };
   }
 
@@ -302,6 +335,6 @@
     saveTaxRules: function (r) { BN.store.set("taxRules", r); }
   };
 
-  BN.ledger = { TYPES: TYPES, KINDS: KINDS, COUNTRIES: COUNTRIES, compute: compute, rules: rules, freeFrom: freeFrom, isFree: isFree, taxYear: taxYear, taxWithPrev: taxWithPrev, lossChain: lossChain, holdings: holdings,
+  BN.ledger = { TYPES: TYPES, KINDS: KINDS, COUNTRIES: COUNTRIES, compute: compute, rules: rules, freigrenze: freigrenze, isJoint: isJoint, ownerOf: ownerOf, freeFrom: freeFrom, isFree: isFree, taxYear: taxYear, taxWithPrev: taxWithPrev, lossChain: lossChain, holdings: holdings,
     simulateSale: simulateSale, isLong: isLong, reconcile: reconcile, provenance: provenance, monthly: monthly, priceAt: priceAt, addYears: addYears, today: today, uid: uid, store: store };
 })(typeof window !== "undefined" ? window : globalThis);

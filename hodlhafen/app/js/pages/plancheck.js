@@ -195,7 +195,7 @@
         { label: "Durchschnittlicher Kaufkurs", value: fl.avg > 0 ? money(fl.avg, ctx) : "–", sub: "Kurs heute " + money(spot, ctx) }
       ]));
       box.appendChild(h("div", { class: "row" }, [h("button", { class: "btn pri", onclick: function () { openReport(ctx, C.last.month); } }, ["Monatsbericht"]),
-        ctx.source === "manual" ? h("a", { class: "btn", href: "#pc-entries" }, ["Monat eintragen"]) : h("a", { class: "btn", href: "#kaeufe" }, ["Käufe bearbeiten"])]));
+        ctx.source === "manual" ? h("button", { class: "btn", onclick: function () { var c = document.getElementById("pc-entries"); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); } }, ["Monat eintragen"]) : h("a", { class: "btn", href: "#kaeufe" }, ["Käufe bearbeiten"])]));
       return box;
     }
 
@@ -277,7 +277,7 @@
       var save = function (l) { BN.store.set("plancheck:entries", l); draw(); };
       var now = P().todayKey(), mi = h("input", { type: "month", id: "pc-em", value: now, max: now }), v = { btc: list.length ? list[0].btc : ctx.T.startBtc };
       var bin = BN.ui.input({ id: "btc", type: "btc", dec: 6, label: "Bestand", min: 0 }, v, function (k, x) { v.btc = x; });
-      var box = h("section", { class: "card", id: "pc-entries" }, [h("h2", {}, ["Monat eintragen"]), h("p", { class: "mut sm" }, ["Trage einmal im Monat deinen Gesamtbestand ein (alle Wallets zusammen, Stand Monatsende). Gespeichert nur in diesem Browser."]),
+      var box = h("section", { class: "card", id: "pc-entries" }, [h("h2", {}, ["Monat eintragen"]), h("p", { class: "mut sm" }, ["Trage einmal im Monat deinen Gesamtbestand ein (alle Wallets zusammen, Stand Monatsende). Gespeichert " + (BN.server.on ? "im Add-on." : "nur in diesem Browser.")]),
         h("div", { class: "pc-add" }, [h("div", { class: "fld" }, [h("label", { for: "pc-em" }, ["Monat"]), mi]), h("div", { class: "fld" }, [h("label", { for: "f-btc" }, ["Bestand"]), bin]),
           h("button", { class: "btn pri", onclick: function () {
             var inp = box.querySelector("#f-btc"), n = inp ? BN.ui.parseNum(inp.value) : v.btc;

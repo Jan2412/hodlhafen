@@ -51,7 +51,8 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Käufe, Wallets und Pläne liegen im Datenordner des Add-ons und sind Teil jeder Home-Assistant-Sicherung.
 - Zusätzlich legt das Add-on einmal am Tag eine Sicherung des Datenstands an (`backups/` im Datenordner, die letzten 14 Tage).
 - Zugriff nur über die Home-Assistant-Anmeldung (Ingress), keine offenen Ports.
-- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me), der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
+- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me, mempool.space, blockstream.info), für ETF-Kurse die eingetragene ISIN oder das Kürzel an Yahoo Finance, der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
+- Schriften und Diagramm-Bibliothek liegen im Add-on, der Browser lädt dafür nichts aus dem Internet.
 - Dieses Repository enthält nur Programmcode, keine Nutzerdaten.
 
 ## Technik
@@ -59,7 +60,7 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Oberfläche: statische Web-App ohne Build-Schritt (klassisches JavaScript, Chart.js)
 - Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
 - Architekturen: amd64, aarch64
-- Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik) und `python3 hodlhafen/tests/test_server.py` (Dienst), beide ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
+- Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node hodlhafen/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 hodlhafen/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
 
 ## Hinweis
 
