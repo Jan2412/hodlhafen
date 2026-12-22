@@ -1,6 +1,6 @@
 # Stackwise
 
-**Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on.** Früher Hodlhafen, der Umzug steht in der [Anleitung](stackwise/DOCS.md).
+**Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on.**
 
 Stackwise rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entnehmen, beim Beleihen und zusammen mit Rente und ETF. Die Kurs-Projektionen folgen einem Power-Law-Modell. Jeder Plan lässt sich gegen Crash-Szenarien und 10.000 simulierte Kursverläufe prüfen. Alles läuft lokal in deinem Home Assistant, deine Daten verlassen dein Netz nicht.
 

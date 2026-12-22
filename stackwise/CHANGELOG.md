@@ -1,21 +1,22 @@
+## 1.24.1
+
+- Hinweise auf den früheren Namen der App entfernt. Ältere Sicherungsdateien lassen sich weiter einlesen.
+
 ## 1.24.0
 
-- Hodlhafen heißt jetzt **Stackwise**, mit neuem Logo in der App und im Add-on-Store.
-- Stackwise ist für Home Assistant ein neues Add-on. Deine Daten ziehst du mit der Datei aus „Meine Daten → Als Datei sichern“ (ab Hodlhafen 1.23.1) um, die Schritte stehen in der Dokumentation.
-- Die Sensoren heißen jetzt `sensor.stackwise_…` statt `sensor.hodlhafen_…`. Dashboards und Automationen bitte anpassen. Der in Home Assistant aufgezeichnete Verlauf bleibt bei den alten Namen, der Verlauf im Gesamtvermögen zieht mit um.
+- Neuer Name **Stackwise**, mit neuem Logo in der App und im Add-on-Store. Stackwise ist für Home Assistant ein eigenes Add-on, die Sensoren heißen `sensor.stackwise_…`.
 
 ## 1.23.1
 
 - „Als Datei sichern“ unter „Meine Daten“ enthält jetzt den kompletten Stand. Bisher fehlten die Eingaben der Rechner, die gemeinsamen Annahmen, die Positionen im Break-even-Rechner, die Währung und das News-Archiv. „Ersetzen“ stellt alles wieder her und legt den bisherigen Stand vorher als Sicherung ab. Ältere Dateien lassen sich weiter einlesen.
 - „Meine Daten“ zeigt, wie viele Buchungen, Wallets, Pläne, Vermögensposten und Ereignisse gespeichert sind.
-- Das ist die letzte Version unter dem Namen Hodlhafen. Die App heißt künftig Stackwise und kommt als neues Add-on. Deine Daten ziehst du mit dieser Datei um.
 
 ## 1.23.0
 
 - Neue Seite „ETF-Steuer“ unter „Mein Bitcoin“ für Deutschland: Vorabpauschale, Ausschüttungen und Verkäufe mit Teilfreistellung, Steuer je Jahr und ein Ausblick auf die Abbuchung im Januar. „Verkauf durchspielen“ zeigt, was nach Steuer bleibt.
 - Der Sparerpauschbetrag gilt bei gemeinsamer Veranlagung zusammen (2.000 €), auch wenn das Depot nur einer Person gehört. Kirchensteuer und andere Kapitalerträge lassen sich eintragen.
 - Ausschüttungen kommen aus den Kursdaten oder von Hand. Für Bestand ohne Buchung kannst du Kaufdatum und Kaufpreis angeben. Was geschätzt oder unvollständig ist, trägt ein ≈ mit Begründung.
-- Amundi Core MSCI World (IE000CNSFAR2): Hodlhafen nutzt jetzt die echten Kurse und Ausschüttungen seit 2022 statt eines Ersatzverlaufs. Geschätzte Sparplan-Käufe rechnet es damit einmal nach, von Hand geänderte bleiben.
+- Amundi Core MSCI World (IE000CNSFAR2): Stackwise nutzt jetzt die echten Kurse und Ausschüttungen seit 2022 statt eines Ersatzverlaufs. Geschätzte Sparplan-Käufe rechnet es damit einmal nach, von Hand geänderte bleiben.
 
 ## 1.22.0
 
@@ -34,16 +35,16 @@
 
 ## 1.20.0
 
-- Updates kommen als fertig gebautes Paket von GitHub. Home Assistant lädt es nur noch herunter und baut Hodlhafen nicht mehr bei jedem Update selbst. Das geht schneller und ist weniger fehleranfällig.
+- Updates kommen als fertig gebautes Paket von GitHub. Home Assistant lädt es nur noch herunter und baut Stackwise nicht mehr bei jedem Update selbst. Das geht schneller und ist weniger fehleranfällig.
 - Home Assistant zeigt ein Update erst an, wenn das Paket getestet und abrufbar ist.
 - Deine Daten und Einstellungen bleiben beim Umstieg unverändert.
 
 ## 1.19.0
 
-- Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
+- Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Stackwise aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
 - ETF und Depots: Buchungen wie bei „Meine Käufe“, mit Datum, Stück und Betrag. Bestand, Einstand, Gewinn und Verlauf ergeben sich daraus. Ein Sparplan trägt die monatlichen Käufe selbst ein, auch rückwirkend; jeder Kauf lässt sich ändern oder löschen. Wer nur Stück oder Summe einträgt, kann das weiterhin tun.
-- Fehlen zu einem MSCI-World-Fonds frühere Kurse, dient ersatzweise der Verlauf eines anderen ETF auf denselben Index. Solche Käufe sind als geschätzt markiert. Steuern auf ETF rechnet Hodlhafen nicht.
-- Monate, in denen du die Seite nicht geöffnet hast, füllt Hodlhafen im Verlauf auf.
+- Fehlen zu einem MSCI-World-Fonds frühere Kurse, dient ersatzweise der Verlauf eines anderen ETF auf denselben Index. Solche Käufe sind als geschätzt markiert. Steuern auf ETF rechnet Stackwise nicht.
+- Monate, in denen du die Seite nicht geöffnet hast, füllt Stackwise im Verlauf auf.
 
 ## 1.18.0
 
@@ -68,9 +69,9 @@ Oberfläche überarbeitet, mit dem Gesamtvermögen als Vorbild:
 
 Datensicherheit:
 
-- Ist der Datenstand beschädigt (etwa nach einem Stromausfall), begann Hodlhafen bisher leer und überschrieb ihn beim nächsten Speichern. Jetzt wird die beschädigte Datei als `store-defekt-….json` aufgehoben und die neueste lesbare Sicherung geladen.
+- Ist der Datenstand beschädigt (etwa nach einem Stromausfall), begann Stackwise bisher leer und überschrieb ihn beim nächsten Speichern. Jetzt wird die beschädigte Datei als `store-defekt-….json` aufgehoben und die neueste lesbare Sicherung geladen.
 - Änderungen gehen nicht mehr verloren, wenn du die Seite direkt nach dem Speichern schließt oder das Add-on kurz nicht erreichbar ist. Sie werden nachgeholt.
-- Handy und PC im Wechsel: Beim Zurückkehren in die App holt Hodlhafen den aktuellen Stand, damit ein alter Stand neuere Käufe nicht überschreibt.
+- Handy und PC im Wechsel: Beim Zurückkehren in die App holt Stackwise den aktuellen Stand, damit ein alter Stand neuere Käufe nicht überschreibt.
 - „Als Datei sichern“ enthält jetzt auch das Gesamtvermögen. „Ergänzen“ überschreibt keine vorhandenen Steuerregeln und Monatseinträge mehr.
 - Stände „vor dem Zurückspielen“ verdrängen keine Tagessicherungen mehr.
 - Die Schriften liegen jetzt im Add-on. Beim Öffnen der App geht keine Anfrage mehr an Google.
@@ -95,7 +96,7 @@ Berechnung und Anzeige:
 
 ## 1.17.3
 
-- Gesamtvermögen, Immobilie: Ohne eigenen Marktwert rechnet Hodlhafen jetzt ab Kaufpreis und Kaufdatum mit der jährlichen Wertänderung (bisher zählte nur der Kaufpreis). Mit Marktwert gilt dieser ab seinem Datum. Der Hinweis unter der Immobilie sagt, wovon gerechnet wird.
+- Gesamtvermögen, Immobilie: Ohne eigenen Marktwert rechnet Stackwise jetzt ab Kaufpreis und Kaufdatum mit der jährlichen Wertänderung (bisher zählte nur der Kaufpreis). Mit Marktwert gilt dieser ab seinem Datum. Der Hinweis unter der Immobilie sagt, wovon gerechnet wird.
 
 ## 1.17.2
 
@@ -112,14 +113,14 @@ Berechnung und Anzeige:
 - **Gesamtvermögen** (Mein Bitcoin): Konten, ETF/Depot, Immobilien, Kredite und Sonstiges neben deinem Bitcoin.
   - Nettovermögen, Bitcoin-Anteil mit optionalem Ziel-Anteil, Aufteilung und Monatsverlauf.
   - Immobilie: Kaufpreis und Kaufdatum, dazu dein geschätzter Marktwert mit Datum, optional mit fester Wertänderung pro Jahr (Standard 0 %).
-  - Kredit: Restschuld mit Stand, Sollzins und Monatsrate. Hodlhafen rechnet die Restschuld fort und zeigt, wann er abbezahlt ist; optional einer Immobilie zugeordnet.
+  - Kredit: Restschuld mit Stand, Sollzins und Monatsrate. Stackwise rechnet die Restschuld fort und zeigt, wann er abbezahlt ist; optional einer Immobilie zugeordnet.
   - ETF: standardmäßig nur die Summe. Mit ISIN und Stückzahl holt das Add-on den Kurs selbst (öffentliche Yahoo-Finance-Abfrage, Xetra bevorzugt, einmal am Tag).
-  - Neue Sensoren `sensor.hodlhafen_nettovermoegen` und `sensor.hodlhafen_bitcoin_anteil`.
+  - Neue Sensoren `sensor.stackwise_nettovermoegen` und `sensor.stackwise_bitcoin_anteil`.
 
 ## 1.16.0
 
 - **Netzwerk** (Analyse): Gebühren in sat/vB mit Kosten einer typischen Überweisung in €, Blockhöhe, Mempool, nächste Difficulty-Anpassung und Halving-Countdown mit geschätztem Datum. Quelle mempool.space (ohne Schlüssel), Ersatz blockstream.info.
-- Neue Sensoren in Home Assistant: `sensor.hodlhafen_gebuehr_schnell`, `_gebuehr_stunde`, `_gebuehr_sparsam`, `_blockhoehe`, `_halving_bloecke`, `_halving_datum`, `_mempool`.
+- Neue Sensoren in Home Assistant: `sensor.stackwise_gebuehr_schnell`, `_gebuehr_stunde`, `_gebuehr_sparsam`, `_blockhoehe`, `_halving_bloecke`, `_halving_datum`, `_mempool`.
 
 ## 1.15.0
 
@@ -135,14 +136,14 @@ Berechnung und Anzeige:
 ## 1.13.0
 
 - **Sensoren in Home Assistant.** Das Add-on meldet alle paar Minuten (Einstellung „check_minutes“) Werte als Entitäten an Home Assistant, für Dashboards und eigene Automationen:
-  - `sensor.hodlhafen_kurs`, `sensor.hodlhafen_fair_value` (mit unterem Band als Attribut), `sensor.hodlhafen_kurs_zu_fair_value`, `sensor.hodlhafen_zyklusphase`, `sensor.hodlhafen_marktlage` (Indikatoren)
-  - aus „Meine Käufe“: `sensor.hodlhafen_bestand`, `sensor.hodlhafen_wert`, `sensor.hodlhafen_einstand`, `sensor.hodlhafen_gewinn`, `sensor.hodlhafen_steuerfrei`, `sensor.hodlhafen_naechste_steuerfrei`
+  - `sensor.stackwise_kurs`, `sensor.stackwise_fair_value` (mit unterem Band als Attribut), `sensor.stackwise_kurs_zu_fair_value`, `sensor.stackwise_zyklusphase`, `sensor.stackwise_marktlage` (Indikatoren)
+  - aus „Meine Käufe“: `sensor.stackwise_bestand`, `sensor.stackwise_wert`, `sensor.stackwise_einstand`, `sensor.stackwise_gewinn`, `sensor.stackwise_steuerfrei`, `sensor.stackwise_naechste_steuerfrei`
   - Übersicht mit aktuellen Werten unter „Meine Daten“. Das Add-on braucht dafür den Zugriff auf die Home-Assistant-API (`homeassistant_api`), den es mit diesem Update anfragt.
 
 ## 1.12.2
 
 - **FIRE: neuer Sicherheitsfaktor auf den Bedarf** (Gruppe „Sicherheit“, Standard 1 = kein Aufschlag). Der Plan gilt erst als tragfähig, wenn er auch das Vielfache des Bedarfs tragen würde; entnommen wird weiter der echte Bedarf, der Rest bleibt als Reserve. Die Referenz rechnet standardmäßig mit 1,2.
-- Abgleich Ernstfall-Sparrate (126 € hier, 132–133 € in der Referenz): Die Crash-Rechnung ist gleich (−75 % zum Vorjahr im Ausstiegsjahr, Erholung in 4 Jahren; der Portfolio-Rückgang von −81 % stimmt überein). Der Unterschied kommt von den Standardannahmen: Die Referenz rechnet ohne Inflation, dafür mit Faktor 1,2. Mit denselben Annahmen ergibt Hodlhafen 77 € und 134 € (Referenz 75 € und 132 €).
+- Abgleich Ernstfall-Sparrate (126 € hier, 132–133 € in der Referenz): Die Crash-Rechnung ist gleich (−75 % zum Vorjahr im Ausstiegsjahr, Erholung in 4 Jahren; der Portfolio-Rückgang von −81 % stimmt überein). Der Unterschied kommt von den Standardannahmen: Die Referenz rechnet ohne Inflation, dafür mit Faktor 1,2. Mit denselben Annahmen ergibt Stackwise 77 € und 134 € (Referenz 75 € und 132 €).
 - Stress-Test (FIRE): „Langer Bärenmarkt“ beginnt wie in der Referenz im Ausstiegsjahr statt im nächsten Jahr.
 
 ## 1.12.1
@@ -158,7 +159,7 @@ Berechnung und Anzeige:
 ## 1.11.2
 
 - Start im Home-Assistant-Panel:
-  - Hodlhafen wartet jetzt, bis das Add-on antwortet, zum Beispiel während es nach einem Update neu startet, und zeigt solange einen Hinweis.
+  - Stackwise wartet jetzt, bis das Add-on antwortet, zum Beispiel während es nach einem Update neu startet, und zeigt solange einen Hinweis.
   - Bisher startete die App nach 2,5 Sekunden ohne Add-on. Dann sah Meine Käufe leer aus, obwohl alle Daten im Add-on lagen.
   - Antwortet das Add-on gar nicht, erscheint ein roter Hinweis mit „Neu laden“.
 
@@ -208,7 +209,7 @@ Berechnung und Anzeige:
   - **Kennzahlen:** Kurs, Veränderung im Zeitraum, Stimmung (Fear & Greed) und Kräfteverhältnis, gewichtet nach Einfluss.
   - **Frag den Chart:** freie Fragen zum Kursverlauf, beantwortet nur aus Kurs und Ereignissen.
   - **Zeitleiste** „Was den Kurs bewegt hat“ mit Einfluss, Kursreaktion in den 12 Stunden danach und Quellen, filterbar (nur wichtige) und sortierbar (Uhrzeit, Einfluss).
-  - **Archiv:** Hodlhafen sammelt die Ereignisse ab der Installation dauerhaft.
+  - **Archiv:** Stackwise sammelt die Ereignisse ab der Installation dauerhaft.
 - Die Analyse läuft höchstens einmal pro Stunde (beim Öffnen der Seite oder per „Neu analysieren“). Kursverlauf von Binance, sonst CoinGecko.
 - Schlagzeilen aus 9 statt 4 offenen Feeds (neu: CoinDesk, The Block, Blockworks, CryptoSlate, Bitcoinist), mit Anriss für die KI.
 
@@ -262,7 +263,7 @@ Berechnung und Anzeige:
 - Plan-Check prüft jetzt auch Entnahme- und Buy-Borrow-Die-Pläne: Start mit dem Bestand aus dem Plan, deine Käufe und Verkäufe seit dem Speichern verschieben das Ist. „Entnahme im Rahmen“ zählt Monate, in denen du nicht mehr verkauft hast als geplant.
 - Neu im Plan-Check: „Was heißt das für mein Ziel?“. Ansparpläne zeigen, wann du den Endbestand des Plans mit deinem Ist-Stand erreichst (früher oder später als geplant). Entnahmeplan: wie lange das Geld reicht. BBD: höchster LTV und Margin-Call-Jahr.
 - Weitere Kennzahlen: Wert heute, Eingezahlt bzw. Entnommen jeweils gegen den Plan, durchschnittlicher Kaufkurs.
-- Abgleich mit einem echten Bitvavo-Export 2025: Bestand, Einstand, steuerfreie Menge, nächste Freiwerdung und Verlustposten stimmen mit der Referenz überein. Einziger Unterschied: Hodlhafen zieht die Netzwerkgebühr bei Auszahlungen ab (0,0000316 BTC), so wie sie tatsächlich anfällt.
+- Abgleich mit einem echten Bitvavo-Export 2025: Bestand, Einstand, steuerfreie Menge, nächste Freiwerdung und Verlustposten stimmen mit der Referenz überein. Einziger Unterschied: Stackwise zieht die Netzwerkgebühr bei Auszahlungen ab (0,0000316 BTC), so wie sie tatsächlich anfällt.
 
 ## 1.4.0
 
@@ -315,8 +316,8 @@ Berechnung und Anzeige:
 - Aufgeräumte Seitenleiste: einklappbare Gruppen, kompaktere Einträge.
 
 ## 1.0.1
-- Benachrichtigungen und Alarme entfernt – Hodlhafen ist ein reines Planungswerkzeug.
-- „Pro“-Markierungen entfernt, Name Hodlhafen.
+- Benachrichtigungen und Alarme entfernt – Stackwise ist ein reines Planungswerkzeug.
+- „Pro“-Markierungen entfernt.
 
 ## 1.0.0
 - Erste Version.
