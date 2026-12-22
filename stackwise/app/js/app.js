@@ -252,7 +252,7 @@
         h("div", { class: "row" }, [
           h("button", { class: "btn pri", onclick: function () { BN.plans.exportFull().then(function (t) { BN.ui.download("stackwise-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", t); }).catch(function (e) { BN.ui.toast("Sichern fehlgeschlagen: " + e.message); }); } }, ["Als Datei sichern"]),
           h("button", { class: "btn", onclick: function () { BN.plans.exportFull().then(BN.ui.copyText).catch(function (e) { BN.ui.toast("Sichern fehlgeschlagen: " + e.message); }); } }, ["Sicherung kopieren"])]),
-        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ stellt den kompletten Stand aus der Datei wieder her. Sicherungen aus Hodlhafen vor 1.23.1 enthalten nur Käufe, Wallets, Steuerregeln, Monatseinträge, Gesamtvermögen und Pläne."]), h("div", { class: "row" }, [file]), ta,
+        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ stellt den kompletten Stand aus der Datei wieder her. Sicherungen aus Versionen vor 1.23.1 enthalten nur Käufe, Wallets, Steuerregeln, Monatseinträge, Gesamtvermögen und Pläne."]), h("div", { class: "row" }, [file]), ta,
         h("div", { class: "row" }, [
           h("button", { class: "btn", onclick: function () { try { var n = BN.plans.importAll(ta.value, "merge"); BN.ui.toast("Ergänzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ergänzen"]),
           h("button", { class: "btn ghost", onclick: function (ev) {
