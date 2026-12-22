@@ -1,3 +1,8 @@
+## 1.19.0
+
+- Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
+- Monate, in denen du die Seite nicht geöffnet hast, füllt Hodlhafen im Verlauf auf.
+
 ## 1.18.0
 
 Oberfläche überarbeitet, mit dem Gesamtvermögen als Vorbild:

@@ -239,6 +239,27 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const S = VM.summary({ target: 25, items: [{ type: "konto", value: 10000 }, { type: "etf", value: 5000, units: 10, lastPrice: 100, lastCur: "EUR" }, { type: "kredit", balance: 4000, date: "2026-12", rate: 0, payment: 100 }] }, 9000, T, () => 1);
   ok(S.assets === 11000 && S.debt === 4000 && S.net === 16000 && Math.abs(S.share - 0.45) < 1e-9 && Math.abs(S.offTarget - 4000) < 1e-9, "Vermögen: Summe, Anteil, Abweichung vom Ziel", S);
   const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
+
+  // Verlauf, auch rückwirkend
+  const at = (r, m) => r.find(x => x.month === m), P = () => 50000;
+  const house = { id: "h", type: "immobilie", buyPrice: 300000, buyDate: "2020-01", growth: 0 }, credit = { id: "k", type: "kredit", linkTo: "h", balance: 100000, date: "2026-12", rate: 0, payment: 1000 };
+  const E = { items: [{ id: "g", type: "konto", value: 20000 }, house, credit], history: {} }, sE = VM.summary(E, 100000, T, () => 1);
+  VM.remember(E, sE, T);
+  const tx = [{ id: "a", type: "buy", date: "2018-03-10", btc: 1, wallet: "w" }, { id: "b", type: "buy", date: "2024-05-10", btc: 1, wallet: "w" }];
+  const o = { btcNow: 100000, txs: tx, price: P }, r = VM.series(E, o, T);
+  ok(r[0].month === "2018-03" && r.length === 106 && r[105].net === sE.net && r[105].saved && !r[104].saved, "Verlauf: vom ersten Kauf bis zum heutigen Stand", [r[0], r.length, r[105]]);
+  ok(at(r, "2025-12").net === 100000 + 20000 + 300000 - 112000, "Verlauf: Bitcoin, Konto, Immobilie und zurückgerechneter Kredit", at(r, "2025-12"));
+  ok(at(r, "2019-12").net === 50000 + 20000 + 300000 - 183000 && at(r, "2020-01").net === at(r, "2019-12").net, "Verlauf: kein Sprung beim Immobilienkauf", at(r, "2019-12"));
+  ok(at(r, "2024-04").btc === 50000 && at(r, "2024-05").btc === 100000, "Verlauf: Bitcoin nach Bestand");
+  const own = VM.series({ items: [{ id: "h", type: "immobilie", buyPrice: 200000, buyDate: "2016-12", value: 400000, date: "2026-12", growth: 9 }], history: { "2026-12": { net: 400000, btc: 0 } } }, { price: P }, T);
+  near(at(own, "2021-11").net, 200000 * 2 ** (59 / 120), 0.003, "Verlauf: vom Kaufpreis gleichmäßig zum Marktwert");
+  const gap = VM.series({ items: [], history: { "2026-06": { net: 10000, btc: 0 }, "2026-12": { net: 16000, btc: 0 } } }, { price: P }, T);
+  ok(gap.map(x => x.net).join() === "10000,11000,12000,13000,14000,15000,16000" && gap.filter(x => x.saved).length === 2, "Verlauf: Lücken zwischen Ständen aufgefüllt", gap);
+  const late = VM.series({ items: [house], history: { "2026-11": { net: 5000, btc: 0, ids: [] }, "2026-12": { net: 305000, btc: 0, ids: ["h"] } } }, { price: P }, T);
+  ok(late.every(x => x.net === 305000), "Verlauf: später eingetragene Immobilie zählt rückwirkend", late.slice(-2));
+  const sold = VM.series({ items: [], history: { "2026-11": { net: 305000, btc: 0, ids: ["h"] }, "2026-12": { net: 310000, btc: 0, ids: [] } } }, { price: P }, T);
+  ok(sold[0].net === 305000 && sold[1].net === 310000, "Verlauf: gelöschte Posten ändern gespeicherte Stände nicht", sold);
+  ok(VM.series({ items: [] }, { price: P }, T).length === 0, "Verlauf: ohne Daten leer");
 }
 
 // ---------------------------------------------------------------- Zusammenveranlagung: Freigrenze je Person

@@ -25,7 +25,7 @@
 
   function render(el) {
     injectCss();
-    var D = data(), fetched = {};
+    var D = data(), fetched = {}, range = 36;
     function save(redraw) {
       BN.store.set("vermoegen", D);
       if (BN.server && BN.server.on) {
@@ -163,6 +163,46 @@
         h("p", { class: "mut sm" }, ["Kredite rechnet Hodlhafen ab dem eingetragenen Stand mit Zins und Monatsrate fort, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]);
     }
 
+    /* Verlauf: gespeicherte Monate durchgezogen, zurückgerechnete gestrichelt */
+    function historyCard(s, b) {
+      var cur = BN.state.cur, k = BN.model.fx(cur) / BN.model.fx("EUR"), L = BN.ledger;
+      var all = V().series(D, { btcNow: s.btc, txs: b.src === "ledger" ? L.store.txs() : [], btcManual: D.btcManual, price: function (d) { return L.priceAt(d, "EUR"); } }, new Date());
+      var card = h("section", { class: "card" }, [h("h2", {}, ["Verlauf"])]);
+      if (all.length < 2) {
+        card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Hodlhafen ihn aus, sobald Buchungen in „Meine Käufe“ stehen oder eine Immobilie ein Kaufdatum hat."]));
+        return card;
+      }
+      var opts = [[12, "1 Jahr"], [36, "3 Jahre"], [60, "5 Jahre"]].filter(function (r) { return all.length > r[0] + 1; });
+      if (opts.length) {
+        opts.push([0, "Alles"]);
+        var on = opts.some(function (r) { return r[0] === range; }) ? range : 0;
+        card.appendChild(BN.ui.input({ id: "vm-range", type: "seg", label: "Zeitraum", options: opts.map(function (r) { return { v: r[0], l: r[1] }; }) }, { "vm-range": on }, function (id, v) { range = v; draw(); }));
+        if (on) all = all.slice(-on - 1);
+      }
+      var est = all.some(function (p) { return !p.saved; }), dots = all.map(function (p, i) { return p.saved && !(all[i - 1] && all[i - 1].saved) && !(all[i + 1] && all[i + 1].saved) ? 4 : 0; });   // einzelner Stand ohne Nachbarn wäre sonst unsichtbar
+      var line = function (label, key, color, w) {
+        return { label: label, data: all.map(function (p) { return p[key] * k; }), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: w, pointRadius: dots, pointHoverRadius: 5,
+          segment: { borderDash: function (c) { return all[c.p0DataIndex].saved && all[c.p1DataIndex].saved ? undefined : [5, 4]; } } };
+      };
+      card.appendChild(BN.ui.chart({ type: "line", data: { labels: all.map(function (p) { return mTxt(p.month); }), datasets: [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)] },
+        options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { tooltip: { callbacks: {
+          title: function (t) { return t[0].label + (all[t[0].dataIndex].saved ? "" : " (zurückgerechnet)"); },
+          label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, 300));
+      if (est) {
+        var has = function (f) { return D.items.some(f); }, fix = [];
+        if (has(function (x) { return x.type === "konto"; })) fix.push("Konten");
+        if (has(function (x) { return x.type === "etf"; })) fix.push("Depots");
+        if (has(function (x) { return x.type === "sonstiges"; })) fix.push("Sonstiges");
+        if (has(function (x) { return x.type === "kredit" && !has(function (p) { return p.type === "immobilie" && p.id === x.linkTo; }); })) fix.push("Kredite ohne Immobilie");
+        if (b.src === "manual" && b.btc > 0) fix.push("dein Bitcoin-Bestand");
+        var calc = [b.src === "ledger" ? "Bitcoin aus deinen Käufen und dem damaligen Kurs" : null, has(function (x) { return x.type === "immobilie"; }) ? "Immobilien aus Kaufdatum, Wertänderung und Tilgung" : null].filter(Boolean);
+        card.appendChild(h("p", { class: "mut sm" }, ["Gestrichelt ist zurückgerechnet" + (calc.length ? ": " + calc.join(", ") : "") + "." +
+          (fix.length ? " Für " + fix.join(", ").replace(/, ([^,]*)$/, " und $1") + " gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand." : "") +
+          " Ab jetzt merkt sich Hodlhafen jeden Monat, in dem du diese Seite öffnest."]));
+      }
+      return card;
+    }
+
     function draw() {
       BN.ui.clearCharts();
       var s = sum(), b = btcInfo(D), cur = BN.state.cur;
@@ -184,17 +224,12 @@
 
       el.appendChild(postenCard(s, b));
 
-      // Aufteilung und Verlauf
+      el.appendChild(historyCard(s, b));
+
+      // Aufteilung
       var parts = [{ k: "btc", l: "Bitcoin", v: s.btc }].concat(["konto", "etf", "immobilie", "sonstiges"].map(function (k) { return { k: k, l: V().TYPES[k].plural, v: s.by[k] || 0 }; })).filter(function (p) { return p.v > 0; });
-      var hist = Object.keys(D.history || {}).sort(), charts = [];
-      if (parts.length) charts.push(h("div", {}, [h("h3", {}, ["Aufteilung"]), BN.ui.chart({ type: "doughnut", data: { labels: parts.map(function (p) { return p.l; }), datasets: [{ data: parts.map(function (p) { return p.v * BN.model.fx(cur) / BN.model.fx("EUR"); }), backgroundColor: parts.map(function (p) { return BN.ui.col(COL[p.k]); }), borderWidth: 0 }] },
-        options: { scales: { x: { display: false }, y: { display: false } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.label + ": " + F().money(c.parsed, cur) + " (" + F().num(c.parsed / (s.gross * BN.model.fx(cur) / BN.model.fx("EUR")) * 100, 1) + " %)"; } } } } } }, 260)]));
-      if (hist.length >= 2) charts.push(h("div", {}, [h("h3", {}, ["Verlauf"]), BN.ui.chart({ type: "line", data: { labels: hist.map(mTxt), datasets: [
-        { label: "Nettovermögen", data: hist.map(function (k) { return D.history[k].net * BN.model.fx(cur) / BN.model.fx("EUR"); }), borderColor: BN.ui.col("blue"), pointRadius: 2, borderWidth: 2.5 },
-        { label: "davon Bitcoin", data: hist.map(function (k) { return D.history[k].btc * BN.model.fx(cur) / BN.model.fx("EUR"); }), borderColor: BN.ui.col("btc"), pointRadius: 2, borderWidth: 2 }] },
-        options: { interaction: { mode: "index", intersect: false }, scales: { y: { ticks: { callback: function (v) { return F().money(v, cur, "short"); } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, 260)]));
-      if (charts.length) el.appendChild(h("section", { class: "card" }, [h("div", { class: "two" }, charts),
-        hist.length < 2 ? h("p", { class: "mut sm" }, ["Den Verlauf merkt sich Hodlhafen ab jetzt jeden Monat, sobald du diese Seite öffnest."]) : null]));
+      if (parts.length) el.appendChild(h("section", { class: "card" }, [h("div", { class: "two" }, [h("div", {}, [h("h3", {}, ["Aufteilung"]), BN.ui.chart({ type: "doughnut", data: { labels: parts.map(function (p) { return p.l; }), datasets: [{ data: parts.map(function (p) { return p.v * BN.model.fx(cur) / BN.model.fx("EUR"); }), backgroundColor: parts.map(function (p) { return BN.ui.col(COL[p.k]); }), borderWidth: 0 }] },
+        options: { scales: { x: { display: false }, y: { display: false } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.label + ": " + F().money(c.parsed, cur) + " (" + F().num(c.parsed / (s.gross * BN.model.fx(cur) / BN.model.fx("EUR")) * 100, 1) + " %)"; } } } } } }, 260)])])]));
 
       el.appendChild(h("p", { class: "disc" }, ["Deine eigene Aufstellung, keine Bewertung durch Dritte. Keine Anlageberatung."]));
 
