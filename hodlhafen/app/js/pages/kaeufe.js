@@ -206,7 +206,7 @@
   };
 
   function fd(d) { return d ? d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) : "–"; }
-  function fb(v) { return v == null || !isFinite(v) ? "–" : (+v).toLocaleString("de-DE", { minimumFractionDigits: 4, maximumFractionDigits: 8 }); }
+  function fb(v) { return v == null || !isFinite(v) ? "–" : (+v).toLocaleString("de-DE", { minimumFractionDigits: 8, maximumFractionDigits: 8 }); }
   K.fd = fd; K.fb = fb;
 
   if (typeof document === "undefined" || !BN.page) return;

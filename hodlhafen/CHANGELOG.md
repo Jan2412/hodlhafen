@@ -6,6 +6,11 @@ Oberfläche überarbeitet, mit dem Gesamtvermögen als Vorbild:
 - Handy: Leiste am unteren Rand mit Übersicht, Käufe, Vermögen, Chart und Menü. Kennzahlen stehen zu zweit nebeneinander, dadurch sind die Seiten kürzer. Tippen neben das Menü schließt es.
 - Rechner: Der Satz mit deinen wichtigsten Angaben steht direkt über dem Ergebnis. Bei „Weitere Angaben“ bleibt das Ergebnis am unteren Rand sichtbar, während du Werte änderst.
 - Buy. Borrow. Die.: Das Ergebnis ist nur noch grün, wenn dein Kredit auch einen Bärenmarkt ohne Margin Call übersteht. Sonst erscheint es in Gelb mit einem Hinweis.
+- Buy. Borrow. Die.: „So funktioniert’s“ erklärt das Prinzip Schritt für Schritt, rechnet ein Beispiel mit deinen Zahlen und listet alle Begriffe. Gepunktet unterstrichene Begriffe wie LTV, Margin Call und Liquidation erklären sich beim Antippen. Im Diagramm ist der LTV jetzt blau und hebt sich von der gelben Margin-Call-Schwelle ab.
+- Rechner: Dein Bestand aus „Meine Käufe“ steht in FIRE-Rechner, Buy. Borrow. Die., Entnahmeplan und Haushaltsplan gleich drin und wächst mit neuen Käufen mit. Trägst du selbst einen Wert ein, bleibt er. Gespeicherte Pläne ändern sich nicht.
+- Rechner: Was oben im Satz steht, taucht unter „Weitere Angaben“ nicht noch einmal auf. Eingabefelder stehen auf einer Linie, längere Hilfetexte öffnen sich über ein Info-Symbol.
+- Behoben: Die Inflation sollte für alle Rechner gemeinsam gelten, jeder startete aber mit einem eigenen Wert (3, 2 und 0 %). Jetzt gelten überall 2 %, bis du etwas anderes einträgst. Der FIRE-Rechner und Buy. Borrow. Die. zeigen dadurch andere Ergebnisse als bisher.
+- Buchungen zeigen Bitcoin-Beträge immer mit acht Nachkommastellen, Häkchen haben die Farbe der App.
 - Meine Käufe: Buchungen als Liste, die zum Ändern, Duplizieren und Löschen aufklappt. Am Handy gilt das auch für „Alle Buchungen“ statt der breiten Tabelle.
 - „Alle Seiten“ als kompakte, gruppierte Liste mit Beschreibung zu jeder Seite.
 - Einheitliche Umschalter, gefüllte Punkte in den Diagramm-Legenden, keine schräg gestellten Jahreszahlen mehr. Die Linienauswahl im Chart ist am Handy eingeklappt.

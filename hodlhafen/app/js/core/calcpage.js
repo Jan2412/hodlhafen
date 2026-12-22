@@ -34,13 +34,26 @@
   BN.shared = {
     FIELDS: SHARED,
     get: function () { return BN.store.get("shared:assumptions", { on: true, v: {} }); },
+    /* Gültige gemeinsame Werte. Die Rechner bringen für die Inflation eigene Startwerte mit (3, 2 und 0 %); solange nichts festgelegt ist,
+       gilt ein im Rechner selbst eingetragener Wert, sonst 2 % (Ziel der EZB). Werte aus geöffneten Plänen zählen dabei nicht. */
+    values: function () {
+      var v = Object.assign({}, this.get().v || {});
+      if ("inflation" in v) return v;
+      v.inflation = 2;
+      Object.keys(SHARED.inflation.ids).some(function (id) {
+        var x = BN.store.get("in:" + id, {}).inflation, c = BN.calc && BN.calc[id];
+        if (!c || x == null || x === c.DEFAULTS.inflation || BN.store.get("plan:" + id, null)) return false;
+        v.inflation = x; return true;
+      });
+      return v;
+    },
     on: function () { return this.get().on !== false; },
     setOn: function (on) { var g = this.get(); g.on = !!on; BN.store.set("shared:assumptions", g); },
     reset: function () { BN.store.set("shared:assumptions", { on: this.on(), v: {} }); },
     keyOf: function (calcId, fieldId) { for (var k in SHARED) if (SHARED[k].ids[calcId] === fieldId) return k; return null; },
     apply: function (calcId, I) {             // gemeinsame Werte in die Eingaben eines Rechners übernehmen
       if (!this.on()) return I;
-      var v = this.get().v || {};
+      var v = BN.store.get("plan:" + calcId, null) ? this.get().v || {} : this.values();   // ein geöffneter Plan behält seine Werte, solange nichts festgelegt ist
       for (var k in SHARED) { var f = SHARED[k].ids[calcId]; if (f && f in I && k in v) I[f] = v[k] && typeof v[k] === "object" ? JSON.parse(JSON.stringify(v[k])) : v[k]; }
       return I;
     },
@@ -53,10 +66,24 @@
     }
   };
 
+  /* Bestand aus „Meine Käufe“ in „Ich habe … BTC“. "btcsrc:<Rechner>" merkt sich, woher der Wert kommt: "mine" folgt dem Bestand,
+     "own" ist selbst eingetragen und bleibt. Ohne Vermerk (ältere Daten) zählt nur der unveränderte Startwert als nicht eingetragen. */
+  BN.holding = {
+    CALCS: { fire: 1, bbd: 1, entnahme: 1, haushalt: 1 },
+    mark: function (id, I) { if (this.CALCS[id]) BN.store.set("btcsrc:" + id, Math.abs((+I.btc || 0) - BN.ui.myBtc()) < 1e-8 ? "mine" : "own"); },
+    apply: function (id, I, def) {
+      if (!this.CALCS[id] || BN.store.get("plan:" + id, null)) return I;
+      var src = BN.store.get("btcsrc:" + id, null), b = BN.ui.myBtc();
+      if (b > 0 && (src === "mine" || (src == null && I.btc === def))) I.btc = b;
+      return I;
+    }
+  };
+
   function load(cfg) {
     var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, BN.store.get("in:" + cfg.id, {})));
+    BN.holding.apply(cfg.id, I, cfg.calc.DEFAULTS.btc);
     var pre = BN.store.get("prefill:" + cfg.id, null);
-    if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); }
+    if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); if ("btc" in pre) BN.holding.mark(cfg.id, I); BN.store.set("in:" + cfg.id, I); }
     if ("startYear" in I && I.startYear == null) I.startYear = BN.model.currentYear() + 1;
     return I;
   }
@@ -75,24 +102,26 @@
       S.I[id] = v;
       if (cfg.onInput) S.I = cfg.onInput(S.I, id) || S.I;
       BN.shared.push(cfg.id, id, S.I);
+      if (id === "btc") BN.holding.mark(cfg.id, S.I);
       BN.store.set("in:" + cfg.id, S.I); draw();
     }
     BN.onChange(function () { if (el.isConnected) draw(); });
 
+    function T(text) { return BN.ui.terms(text, cfg.terms); }   // Fachbegriffe zum Antippen
     function draw() {
       BN.ui.clearCharts();
       var I = effective(), res = cfg.calc.run(I);
       S.res = res;
       el.innerHTML = "";
-      el.appendChild(head());
+      el.appendChild(head(res, I));
       el.appendChild(sentenceBlock());
       var hero = cfg.hero(res, I);
       el.appendChild(h("section", { class: "result" }, [
         h("div", { class: "hero t-" + (hero.tone || "neutral") }, [
-          h("div", { class: "hv" }, [hero.value]), h("div", { class: "hl" }, [hero.label]), hero.text ? h("p", {}, [hero.text]) : null
+          h("div", { class: "hv" }, [hero.value]), h("div", { class: "hl" }, T(hero.label)), hero.text ? h("p", {}, T(hero.text)) : null
         ]),
         horizonNote(I, res),
-        BN.ui.kpis(cfg.kpis(res, I))
+        BN.ui.kpis(cfg.kpis(res, I).map(function (k) { return Object.assign({}, k, { label: T(k.label) }); }))
       ]));
       el.appendChild(planBar(I, res));
       el.appendChild(viewBlock(res, I));
@@ -102,12 +131,12 @@
       el.appendChild(h("p", { class: "disc" }, ["Projektion, keine Prognose. Keine Anlage-, Steuer- oder Rechtsberatung. Alle Angaben dienen der Veranschaulichung."]));
     }
 
-    function head() {
+    function head(res, I) {
       return h("header", { class: "phead" }, [
         h("div", { class: "crumb" }, [(cfg.group || "Strategien") + " / " + cfg.title]),
         h("h1", {}, [cfg.title, cfg.pro ? null : null]),
         h("p", { class: "lead" }, [cfg.lead]),
-        cfg.help ? h("details", { class: "help" }, [h("summary", {}, ["So funktioniert’s"]), h("div", { html: cfg.help })]) : null
+        cfg.help ? h("details", { class: "help" }, [h("summary", {}, ["So funktioniert’s"]), h("div", { html: typeof cfg.help === "function" ? cfg.help(res, I) : cfg.help })]) : null
       ]);
     }
 
@@ -117,7 +146,7 @@
       var sel = h("select", { "aria-label": "Gespeicherter Plan", onchange: function () {
         var p = plans.find(function (x) { return x.id === sel.value; });
         if (p) { S.I = Object.assign({}, cfg.calc.DEFAULTS, p.inputs); S.planId = p.id; } else S.planId = null;
-        BN.store.set("plan:" + cfg.id, S.planId); BN.store.set("in:" + cfg.id, S.I); draw();
+        BN.store.set("plan:" + cfg.id, S.planId); BN.store.set("in:" + cfg.id, S.I); BN.holding.mark(cfg.id, S.I); draw();
       } }, [h("option", { value: "" }, [cur ? "– neuer Plan –" : "Noch nicht gespeichert"])].concat(plans.map(function (p) { return h("option", { value: p.id, selected: p.id === S.planId }, [p.name]); })));
       var b = [];
       if (cfg.compare !== false) b.push(h("button", { class: "btn", onclick: function () { openCompare(cfg, S); } }, ["Vergleichen"]));
@@ -158,7 +187,7 @@
         if (cs.length > 1) bar.appendChild(BN.ui.tabs(cs.map(function (c, i) { return { id: i, label: c.label }; }), function (i) { S.chartTab = i; draw(); }, S.chartTab));
         var c = cs[Math.min(S.chartTab, cs.length - 1)];
         box.appendChild(BN.ui.chart(c.config, c.height));
-        if (c.note) box.appendChild(h("p", { class: "mut sm" }, [c.note]));
+        if (c.note) box.appendChild(h("p", { class: "mut sm" }, T(c.note)));
       } else {
         box.appendChild(BN.ui.table(cfg.id, cfg.columns(res, I, set), cfg.rows ? cfg.rows(res) : res.rows, { note: cfg.tableNote, rowClass: cfg.rowClass }));
       }
@@ -167,19 +196,25 @@
 
     // Die wichtigsten Angaben als Satz, direkt über dem Ergebnis
     function sentenceBlock() {
-      var fields = cfg.fields(S.I), parts = cfg.sentence(S.I), ids = parts.filter(function (x) { return x && x.f; }).map(function (x) { return x.f; });
-      var box = h("section", { class: "card ask" }, [BN.ui.sentence(parts, fields, S.I, set)]);
+      var fields = cfg.fields(S.I), parts = cfg.sentence(S.I), ids = sentenceIds();
+      var box = h("section", { class: "card ask" }, [BN.ui.sentence(parts, fields, S.I, set, cfg.terms)]);
       fields.forEach(function (g) { g.items.forEach(function (x) { if (x.mine && ids.indexOf(x.id) >= 0) { var mb = BN.ui.mineBtn(x, S.I, set); if (mb) box.appendChild(h("p", { class: "mine-row" }, [mb])); } }); });
       return box;
     }
+    function sentenceIds() { return cfg.sentence(S.I).filter(function (x) { return x && x.f; }).map(function (x) { return x.f; }); }
     function inputsBlock(I, hero) {
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Weitere Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
-        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { S.I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {})); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
+        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.store.del("btcsrc:" + cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {})), cfg.calc.DEFAULTS.btc); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
       var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom"; });
+      // Werte aus einem geöffneten Plan können abweichen; dann nicht behaupten, sie wären gemeinsam
+      var sv = BN.shared.values();
+      shared = shared.filter(function (k) { return !(k in sv) || sv[k] === S.I[SHARED[k].ids[cfg.id]]; });
       if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return SHARED[k].label; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
         (shared.length > 1 ? " gelten" : " gilt") + " gemeinsam für alle Rechner. Eine Änderung hier übernehmen auch die anderen. ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
-      var fields = cfg.fields(S.I); S.I.plFloor = BN.model.PL.floor;
+      // Was schon oben im Satz steht, hier nicht noch einmal zeigen
+      var top = sentenceIds(), fields = cfg.fields(S.I).map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (x) { return top.indexOf(x.id) < 0; }) }); });
+      S.I.plFloor = BN.model.PL.floor;
       if (S.mode === "simple") {
         box.appendChild(h("div", { class: "two" }, [
           BN.ui.form(fields.filter(function (g) { return g.inSimple; }), S.I, set),
@@ -223,8 +258,8 @@
           { id: "damping", label: "Wachstum dämpfen (Exponent minus)", type: "num", dec: 2, min: 0, max: 1.5, help: "0,3 heißt: Exponent 5,59 → 5,29" }
         ];
         var view = Object.assign({}, c, { peakAdj: (c.peakAdj || 0) * 100 });
-        d.appendChild(h("div", { class: "grid" }, fl.filter(function (x) { return x.id !== "dropPct" || c.correction === "drop"; }).map(function (x) {
-          return h("div", { class: "fld" }, [h("label", {}, [x.label]), BN.ui.input(x, view, function (k, v) { upd(k, k === "peakAdj" ? v / 100 : v); }), x.help ? h("small", {}, [x.help]) : null]);
+        d.appendChild(h("div", { class: "grid form" }, fl.filter(function (x) { return x.id !== "dropPct" || c.correction === "drop"; }).map(function (x) {
+          return BN.ui.field(x, BN.ui.input(x, view, function (k, v) { upd(k, k === "peakAdj" ? v / 100 : v); }));
         })));
         if (S.I.model !== "cycle") d.appendChild(h("p", { class: "mut sm" }, ["Spitzen und Korrekturjahr wirken nur im 4-Jahres-Zyklus."]));
       }
@@ -347,7 +382,7 @@
         (cfg.stress.levers || []).forEach(function (l) {
           var J = l.apply(I), n = BN.stress.scenarios(cfg, J).filter(function (s) { return s.ok; }).length;
           lev.appendChild(h("button", { class: "chip", title: "In den Plan übernehmen", onclick: function () {
-            if (!confirmInline(lev, "„" + l.label + "“ in deinen Plan übernehmen?", function () { Object.assign(S.I, l.apply(S.I)); BN.store.set("in:" + cfg.id, S.I); I = Object.assign({}, S.I, { cur: BN.state.cur }); draw(); })) return;
+            if (!confirmInline(lev, "„" + l.label + "“ in deinen Plan übernehmen?", function () { var b0 = S.I.btc; Object.assign(S.I, l.apply(S.I)); if (S.I.btc !== b0) BN.holding.mark(cfg.id, S.I); BN.store.set("in:" + cfg.id, S.I); I = Object.assign({}, S.I, { cur: BN.state.cur }); draw(); })) return;
           } }, [l.label + " → " + n + " von 5"]));
         });
         body.appendChild(lev);
@@ -562,7 +597,7 @@
         R > 0 ? h("button", { class: "btn", onclick: function () { editing = R; draw(); } }, ["Rechts bearbeiten"]) : null]));
     }
     function adopt(i) {
-      S.I = Object.assign({}, V[i].I); BN.store.set("in:" + cfg.id, S.I); BN.ui.toast("„" + V[i].name + "“ ist jetzt dein Plan"); draw();
+      S.I = Object.assign({}, V[i].I); BN.store.set("in:" + cfg.id, S.I); BN.holding.mark(cfg.id, S.I); BN.ui.toast("„" + V[i].name + "“ ist jetzt dein Plan"); draw();
     }
 
     // ---- Tafel

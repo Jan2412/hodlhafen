@@ -118,6 +118,26 @@ const ids = l => (l || []).map(x => x.id).join();
   q.plans.importAll(odd, "merge"); q.plans.importAll(odd, "merge");
   ok(q.store.get("purchases").length === 2 && q.store.get("purchases")[1].id, "ungültige Einträge ausgelassen, fehlende ID ergänzt, nichts doppelt", q.store.get("purchases"));
 
+  // Gemeinsame Annahmen und eigener Bestand in den Rechnern
+  const c = { console, Math, Date, JSON, Object, localStorage: { getItem: () => null, setItem: () => { throw new Error("voll"); }, removeItem: () => {} }, setTimeout, clearTimeout };
+  c.window = c; vm.createContext(c); vm.runInContext(CODE, c);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", "js", "core", "calcpage.js"), "utf8"), c);
+  const B = c.BN; let mine = 0.4;
+  B.ui = { myBtc: () => mine };
+  B.calc = { fire: { DEFAULTS: { btc: 0, inflation: 3 } }, haushalt: { DEFAULTS: { btc: 0.03, inflation: 2 } }, bbd: { DEFAULTS: { btc: 2, inflation: 0 } }, entnahme: { DEFAULTS: { btc: 1, inflation: 2 } } };
+  const start = id => { const D = B.calc[id].DEFAULTS, I = Object.assign({}, D, B.store.get("in:" + id, {})); return B.holding.apply(id, B.shared.apply(id, I), D.btc); };
+  ok(["fire", "haushalt", "bbd", "entnahme"].every(id => start(id).inflation === 2 && start(id).btc === 0.4), "gleiche Inflation und eigener Bestand in allen Rechnern", start("fire"));
+  B.store.set("in:haushalt", { inflation: 4 });
+  ok(start("fire").inflation === 4, "früher eingetragene Inflation gilt für alle", start("fire"));
+  B.store.set("in:fire", { btc: 0 }); B.holding.mark("fire", { btc: 0 });
+  ok(start("fire").btc === 0, "selbst eingetragene 0 bleibt", start("fire"));
+  B.holding.mark("fire", { btc: 0.4 }); mine = 0.5;
+  ok(start("fire").btc === 0.5, "übernommener Bestand wächst mit", start("fire"));
+  B.store.set("in:entnahme", { btc: 1.5 });
+  ok(start("entnahme").btc === 1.5, "älterer eigener Wert ohne Vermerk bleibt", start("entnahme"));
+  B.store.set("in:bbd", { btc: 2, inflation: 0 }); B.store.set("plan:bbd", "p1");
+  ok(start("bbd").btc === 2 && start("bbd").inflation === 0, "geöffneter Plan bleibt unverändert", start("bbd"));
+
   console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

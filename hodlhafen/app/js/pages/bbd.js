@@ -3,10 +3,37 @@
   var F = BN.fmt, C = BN.calc.bbd;
   var yrs = function (n) { return n === 1 ? "1 Jahr" : n + " Jahre"; };
 
+  // Begriffe, die auf der Seite antippbar sind; stehen auch als Liste unter „So funktioniert’s“
+  var TERMS = [
+    { w: ["LTV"], t: "LTV (Loan to Value, Beleihungsquote)", d: "Dein Kredit geteilt durch den Wert deiner hinterlegten Bitcoin. Beispiel: 30.000 € Kredit auf Bitcoin im Wert von 100.000 € sind 30 % LTV. Er steigt, wenn du mehr leihst, wenn Zinsen dazukommen oder wenn der Kurs fällt. Je niedriger, desto sicherer." },
+    { w: ["Margin-Call-Schwelle", "Margin-Call-Zone", "Margin Call", "mehr Sicherheit"], t: "Margin Call (Nachschussforderung)", d: "Erreicht der LTV diese Schwelle, verlangt der Kreditgeber mehr Sicherheit. Du musst dann meist kurzfristig Bitcoin nachlegen oder einen Teil des Kredits zurückzahlen. Schaffst du das nicht und der Kurs fällt weiter, droht die Liquidation." },
+    { w: ["Liquidationsgrenze", "Liquidation"], t: "Liquidation (Zwangsverkauf)", d: "Erreicht der LTV diese Grenze, verkauft der Kreditgeber deine Bitcoin, um den Kredit zu decken. Das passiert automatisch und meist zu einem schlechten Kurs. Die verkauften Bitcoin sind weg, und der Verkauf kann Steuern auslösen." },
+    { w: ["unteres Band", "unteren Band", "untere Band"], t: "Unteres Band", d: "Ein sehr niedriger Kurs, wie er in früheren Bärenmärkten ungefähr am Tiefpunkt stand. Der Rechner nimmt dafür einen festen Teil des Fair Value, einstellbar unter „Weitere Angaben“ beim Kursmodell. So siehst du, ob dein Kredit einen Absturz aushält. Der Kurs kann auch tiefer fallen." },
+    { w: ["Bitcoin-Sicherheit", "als Sicherheit"], t: "Sicherheit (Collateral)", d: "Die Bitcoin, die du beim Kreditgeber hinterlegst. Sie gehören weiter dir, du kannst aber nicht darüber verfügen, bis der Kredit zurückgezahlt ist. Geht der Anbieter pleite, können sie verloren sein." },
+    { w: ["Zinsen"], t: "Zinsen", d: "Der Preis für den Kredit. Beim „Anschreiben“ zahlst du sie nicht, sie kommen zu den Schulden dazu und kosten im nächsten Jahr selbst Zinsen. Beim „jährlich Zahlen“ verkaufst du dafür jedes Jahr etwas Bitcoin." },
+    { w: ["Schulden"], t: "Schulden", d: "Alles, was du dir bis dahin geliehen hast, plus angeschriebene Zinsen. Im Plan zahlst du nichts zurück, deshalb wachsen sie jedes Jahr." },
+    { w: ["Nettovermögen"], t: "Nettovermögen", d: "Der Wert deiner Bitcoin minus Schulden. So viel bliebe übrig, wenn du am Ende alles verkaufst und den Kredit tilgst, vor Steuern." }
+  ];
+  function helpHtml(r, I) {
+    var x = r.rows[0], b = F.btc(x.btc, 4), at = function (p) { return x.principal / (x.btc * p / 100); }, ex;
+    ex = "<p>" + x.year + " liegt dein Kredit bei <b>" + F.money(x.principal) + "</b>. Deine " + b + " sind zum Modellkurs von " + F.money(x.price) + " zusammen <b>" + F.money(x.collateral) + "</b> wert. Der LTV ist also " + F.money(x.principal) + " ÷ " + F.money(x.collateral) + " = <b>" + F.pct(x.ltv) + "</b>.</p>";
+    if (!(x.principal > 0)) ex = "<p>Im ersten Jahr leihst du dir noch nichts, der LTV ist 0 %.</p>";
+    else if (x.ltv >= I.liq / 100) ex += "<p>Das liegt schon über deiner Liquidationsgrenze von " + F.num(I.liq, 0) + " %. So einen Kredit bekämst du nicht: Du brauchst mehr Bitcoin als Sicherheit oder musst weniger leihen.</p>";
+    else if (x.ltv >= I.mc / 100) ex += "<p>Das liegt schon über deiner Margin-Call-Schwelle von " + F.num(I.mc, 0) + " %. Unter einem Kurs von " + F.money(at(I.liq)) + " würde der Kreditgeber verkaufen.</p>";
+    else ex += "<ul><li>Fällt der Kurs auf " + F.money(at(I.mc)) + " (−" + F.pct(1 - at(I.mc) / x.price, 0) + "), sind es " + F.num(I.mc, 0) + " %: <b>Margin Call</b>, du musst nachlegen.</li><li>Fällt er auf " + F.money(at(I.liq)) + " (−" + F.pct(1 - at(I.liq) / x.price, 0) + "), sind es " + F.num(I.liq, 0) + " %: <b>Liquidation</b>, der Kreditgeber verkauft.</li></ul>";
+    return "<h3>Das Prinzip</h3><ol><li><b>Buy (kaufen):</b> Du kaufst Bitcoin und behältst sie.</li>" +
+      "<li><b>Borrow (leihen):</b> Brauchst du Geld, verkaufst du nicht, sondern nimmst einen Kredit auf und hinterlegst Bitcoin als Sicherheit. Ein Kredit ist kein Verkauf, deshalb fällt darauf in der Regel keine Steuer an. Steigt der Kurs schneller als die Schulden, wächst dein Vermögen trotzdem.</li>" +
+      "<li><b>Die (sterben):</b> Du zahlst den Kredit zu Lebzeiten nicht zurück. Er wird aus dem Nachlass getilgt, den Rest bekommen deine Erben.</li></ol>" +
+      "<p>Die Idee stammt aus den USA und spart dort vor allem Steuern. In Deutschland ist dieser Vorteil kleiner, weil du privat gehaltene Bitcoin nach einem Jahr ohnehin steuerfrei verkaufen kannst. Es bleibt der Vorteil, dass du deine Bitcoin behältst, gegen Zinsen und das Risiko einer Liquidation.</p>" +
+      "<h3>Mit deinen Zahlen</h3>" + ex +
+      "<h3>Die Begriffe</h3><dl>" + TERMS.map(function (t) { return "<dt>" + t.t + "</dt><dd>" + t.d + "</dd>"; }).join("") + "</dl>" +
+      "<h3>Was der Rechner vereinfacht</h3><p>Er nimmt einen Kurs pro Jahr (1. Januar). Echte Margin Calls passieren am Tiefpunkt, oft mitten im Jahr. Rechne deshalb mit Puffer. Außerdem unterstellt er, dass dir jedes Jahr jemand weiter Geld zu gleichen Zinsen leiht.</p>";
+  }
+
   BN.calcPage({
     id: "bbd", title: "Buy. Borrow. Die.", group: "Strategien",
     lead: "Bitcoin beleihen statt verkaufen: Du lebst von Krediten, deine Bitcoin bleiben als Sicherheit liegen.",
-    help: "<p>Jedes Jahr leihst du dir dein Einkommen gegen deine Bitcoin. Zinsen werden angeschrieben oder bezahlt. Entscheidend ist der <b>LTV</b> (Schulden geteilt durch Wert der Sicherheit): Steigt er über die Margin-Call-Schwelle, will der Kreditgeber mehr Sicherheit, ab der Liquidationsschwelle verkauft er deine Bitcoin.</p><p>Der Rechner nimmt einen Kurs pro Jahr (1. Januar). Echte Margin Calls passieren am Tiefpunkt, oft mitten im Jahr – rechne mit Puffer.</p>",
+    help: helpHtml, terms: TERMS,
     calc: C,
     onInput: function (I, id) {
       if (id === "lender" && I.lender !== "manuell") { var L = C.LENDERS[I.lender]; I.mc = L.mc; I.liq = L.liq; I.rate = L.rate; }
@@ -20,7 +47,7 @@
       var cy = BN.model.currentYear();
       return [
         { label: "Grunddaten", items: [
-          { id: "btc", mine: true, label: "BTC als Sicherheit", type: "btc", min: 0.001, max: 10000 },
+          { id: "btc", mine: true, label: "BTC als Sicherheit", type: "btc", dec: 4, min: 0.001, max: 10000 },
           { id: "income", label: "Jährliches Einkommen (Entnahme)", type: "money", min: 0 },
           { id: "startYear", label: "Startjahr", type: "year", min: cy, max: cy + 40 },
           { id: "years", label: "Dauer", type: "num", suffix: "Jahre", min: 1, max: 60 }
@@ -29,23 +56,23 @@
         { label: "Kreditgeber und Schwellen", inSimple: true, sub: function (I) { return C.LENDERS[I.lender].label + " · " + F.num(I.mc, 0) + " % · " + F.num(I.liq, 0) + "\u00a0%"; }, open: false, items: [
           { id: "lender", label: "Anbieter", type: "select", options: Object.keys(C.LENDERS).map(function (k) { return { v: k, l: C.LENDERS[k].label }; }), help: "Vorlagen mit typischen Schwellen – prüfe die aktuellen Bedingungen deines Anbieters." },
           { id: "mc", label: "Margin Call (% LTV)", type: "pct", dec: 1, min: 10, max: 99 },
-          { id: "liq", label: "Liquidation (% LTV)", type: "pct", dec: 1, min: 10, max: 100 }
+          { id: "liq", label: "Liquidation (% LTV)", type: "pct", dec: 1, min: 10, max: 100, help: "Ab diesem LTV verkauft der Kreditgeber deine Bitcoin, um den Kredit zu decken." }
         ] },
         { label: "Zinsen", open: false, items: [
           { id: "rate", label: "Zinssatz p. a.", type: "pct", dec: 1, min: 0, max: 40 },
-          { id: "payMode", label: "Zinsen", type: "seg", options: [{ v: "capitalize", l: "anschreiben (kapitalisiert)" }, { v: "pay", l: "jährlich zahlen (BTC verkaufen)" }] }
+          { id: "payMode", label: "Zinsen", type: "seg", options: [{ v: "capitalize", l: "anschreiben (kapitalisiert)" }, { v: "pay", l: "jährlich zahlen (BTC verkaufen)" }], help: "Anschreiben: Zinsen kommen zu den Schulden dazu und werden selbst verzinst. Jährlich zahlen: Du verkaufst jedes Jahr etwas Bitcoin für die Zinsen, dafür wachsen die Schulden langsamer." }
         ] },
         { label: "Inflation", open: false, items: [
           { id: "inflation", label: "Einkommen steigt jährlich um", type: "pct", dec: 1, min: 0, max: 20 },
-          { id: "realTerms", label: "Einkommen in Kaufkraft des Startjahrs zeigen", type: "check" }
+          { id: "realTerms", label: "Einkommen in Kaufkraft des Startjahrs zeigen", type: "check", help: "Rechnet spätere Beträge auf Preise des Startjahrs herunter, damit du sie vergleichen kannst." }
         ] },
         { label: "Reinvestieren („Saylor-Modus“)", open: false, items: [
-          { id: "reinvestMode", label: "Zurück in Bitcoin", type: "seg", options: [{ v: "off", l: "aus" }, { v: "amount", l: "fester Betrag" }, { v: "pct", l: "% der Entnahme" }] },
+          { id: "reinvestMode", label: "Zurück in Bitcoin", type: "seg", options: [{ v: "off", l: "aus" }, { v: "amount", l: "fester Betrag" }, { v: "pct", l: "% der Entnahme" }], help: "Du leihst dir mehr, als du zum Leben brauchst, und kaufst davon weitere Bitcoin. Das erhöht Bestand und Schulden zugleich, also auch das Risiko. Benannt nach Michael Saylor, der so für seine Firma Bitcoin auf Kredit kauft." },
           { id: "reinvestAmount", label: "Betrag pro Jahr", type: "money", min: 0, show: function (I) { return I.reinvestMode === "amount"; } },
           { id: "reinvestPct", label: "Anteil der Entnahme", type: "pct", dec: 0, min: 0, max: 500, show: function (I) { return I.reinvestMode === "pct"; } }
         ] },
         { label: "Vermögenssteuer", open: false, items: [
-          { id: "wealthTax", label: "Vermögenssteuer einrechnen (wird mitgeliehen)", type: "check" },
+          { id: "wealthTax", label: "Vermögenssteuer einrechnen (wird mitgeliehen)", type: "check", help: "Manche Länder besteuern jedes Jahr dein Vermögen. Deutschland erhebt derzeit keine Vermögenssteuer." },
           { id: "wealthTaxRate", label: "Satz", type: "pct", dec: 2, min: 0, max: 10, show: function (I) { return I.wealthTax; }, help: "z. B. Spanien ca. 0,2–3,5 %, Niederlande ca. 1,82 %" },
           { id: "wealthTaxFree", label: "Freibetrag", type: "money", min: 0, show: function (I) { return I.wealthTax; } }
         ] }
@@ -107,10 +134,10 @@
       var mcL = years.map(function () { return I.mc; }), liqL = years.map(function () { return I.liq; });
       var top = Math.max(110, Math.min(300, Math.ceil(Math.max.apply(null, r.rows.map(function (x) { return x.ltvFloor * 100; })) / 10) * 10 + 10));
       return [
-        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation. Gepunktet: LTV, falls der Kurs auf das untere Band fällt.", config: {
+        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation. Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt.", config: {
           type: "line", data: { labels: years, datasets: [
-            { label: "LTV", data: r.rows.map(function (x) { return x.ltv * 100; }), borderColor: ui.col("btc"), backgroundColor: ui.col("btc"), pointRadius: 2, borderWidth: 2.5, tension: 0.2 },
-            { label: "LTV am unteren Band", data: r.rows.map(function (x) { return x.ltvFloor * 100; }), borderColor: "#e8590c", borderDash: [3, 4], pointRadius: 0, borderWidth: 2 },
+            { label: "LTV", data: r.rows.map(function (x) { return x.ltv * 100; }), borderColor: "#228be6", backgroundColor: "#228be6", pointRadius: 2, borderWidth: 2.5, tension: 0.2 },
+            { label: "LTV am unteren Band", data: r.rows.map(function (x) { return x.ltvFloor * 100; }), borderColor: ui.col("violet"), borderDash: [3, 4], pointRadius: 0, borderWidth: 2 },
             { label: "Margin Call", data: mcL, borderColor: ui.col("warn"), backgroundColor: "rgba(232,163,23,.12)", pointRadius: 0, borderWidth: 1, fill: { target: { value: top }, above: "rgba(232,163,23,.10)" } },
             { label: "Liquidation", data: liqL, borderColor: ui.col("bad"), backgroundColor: "rgba(214,51,108,.14)", pointRadius: 0, borderWidth: 1, fill: { target: { value: top }, above: "rgba(214,51,108,.14)" } }
           ] }, options: { scales: { x: {}, y: { min: 0, max: top, ticks: { callback: function (v) { return v + "\u00a0%"; } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.num(c.parsed.y, 1) + "\u00a0%"; } } } } }

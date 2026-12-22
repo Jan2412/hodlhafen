@@ -104,10 +104,14 @@
     return inline ? h("span", { class: "inlw" }, [el, sx ? h("span", { class: "sx" }, [sx]) : null]) : h("span", { class: "fw" }, [el, sx ? h("span", { class: "sx" }, [sx]) : null]);
   }
 
+  function inSentence(fd, I, onChange) {
+    var el = input(fd, I, onChange, true);
+    return fd.help && fd.help.length > 40 ? h("span", { class: "inlh" }, [el, info(fd.help, fd.label)]) : el;
+  }
   // Satz mit eingebetteten Feldern: parts = ['Ich habe ', 'btc', ' …'] – Feld-IDs als {f:'id'}
-  function sentence(parts, fields, I, onChange) {
+  function sentence(parts, fields, I, onChange, words) {
     var byId = {}; fields.forEach(function (g) { g.items.forEach(function (x) { byId[x.id] = x; }); });
-    return h("p", { class: "sentence" }, parts.map(function (p) { return typeof p === "string" ? document.createTextNode(p) : input(byId[p.f], I, onChange, true); }));
+    return h("p", { class: "sentence" }, parts.reduce(function (a, p) { return a.concat(typeof p === "string" ? terms(p, words) : [inSentence(byId[p.f], I, onChange)]); }, []));
   }
   // Bestand aus „Meine Käufe“ (alle Wallets) für Bitcoin-Felder der Rechner
   function myBtc() {
@@ -119,20 +123,57 @@
     if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, ["✓ dein Bestand aus Meine Käufe"]);
     return h("button", { type: "button", class: "mine", title: "Bestand aus Meine Käufe übernehmen", onclick: function () { onChange(fd.id, b); } }, ["Meinen Bestand übernehmen: " + txt]);
   }
+  // Erklärung an einem Knopf: Antippen oder Klicken öffnet sie, ein weiterer Klick, Escape oder Scrollen schließt sie
+  function tip(cls, kid, name, text, title) {
+    var pop = null;
+    var close = function () { if (!pop) return; pop.remove(); pop = null; b.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", out, true); document.removeEventListener("keydown", esc, true); root.removeEventListener("scroll", close, true); };
+    var out = function (e) { if (!pop.contains(e.target) && !b.contains(e.target)) close(); };
+    var esc = function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); b.focus(); } };
+    // Begriffe stehen mitten im Text: als <span> brechen sie wie normale Wörter um, ein <button> würde davor und danach trennen
+    var word = cls === "term", b = h(word ? "span" : "button", { type: word ? null : "button", role: word ? "button" : null, tabindex: word ? "0" : null,
+      onkeydown: word ? function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } } : null, class: cls, "aria-label": name, "aria-expanded": "false", onclick: function (e) {
+      e.preventDefault(); if (pop) { close(); return; }
+      pop = h("div", { class: "infopop", role: "status" }, [title ? h("b", {}, [title]) : null, text]); document.body.appendChild(pop); b.setAttribute("aria-expanded", "true");
+      var r = b.getBoundingClientRect(), p = pop.getBoundingClientRect(), below = r.bottom + 6 + p.height < root.innerHeight - 70;
+      pop.style.left = Math.max(10, Math.min(document.documentElement.clientWidth - p.width - 10, r.left - 14)) + "px";
+      pop.style.top = Math.max(10, below ? r.bottom + 6 : r.top - p.height - 6) + "px";
+      document.addEventListener("pointerdown", out, true); document.addEventListener("keydown", esc, true); root.addEventListener("scroll", close, true);
+    } }, [kid]);
+    return b;
+  }
+  function info(text, label) { return tip("info", "i", "Erklärung" + (label ? " zu " + label : ""), text); }
+  /* Fachbegriffe im Text antippbar machen. list: [{w: [Schreibweisen], t: Titel, d: Erklärung}]; je Text nur beim ersten Vorkommen.
+     Rückgabe: Kinder für h(). */
+  function terms(text, list) {
+    if (!list || !list.length || typeof text !== "string") return [].concat(text);
+    var all = []; list.forEach(function (e) { e.w.forEach(function (w) { all.push({ w: w, e: e }); }); });
+    all.sort(function (a, b) { return b.w.length - a.w.length; });
+    var re = new RegExp("(^|[^\\wäöüß])(" + all.map(function (a) { return a.w; }).join("|") + ")(?![\\wäöüß])", "g"), out = [], pos = 0, seen = [], m;
+    while ((m = re.exec(text))) {
+      var e = all.find(function (a) { return a.w === m[2]; }).e, at = m.index + m[1].length;
+      if (seen.indexOf(e) >= 0) continue;
+      seen.push(e); out.push(text.slice(pos, at)); pos = at + m[2].length;
+      out.push(tip("term", m[2], m[2] + ", Erklärung öffnen", e.d, e.t));
+    }
+    out.push(text.slice(pos));
+    return out.filter(function (x) { return x !== ""; });
+  }
+  // Ein Formularfeld: Beschriftung, Eingabe, Zusatz. Kurze Hinweise stehen darunter, längere hinter dem Info-Symbol.
+  function field(x, ctl, extra) {
+    var long = x.help && x.help.length > 40, i = long ? info(x.help, x.label) : null, check = x.type === "check";
+    return h("div", { class: "fld" + (check || x.type === "seg" ? " wide" : "") }, [
+      check ? null : h("div", { class: "lbl" }, [h("label", { for: "f-" + x.id }, [x.label]), i]),
+      check && i ? h("div", { class: "lbl" }, [ctl, i]) : ctl,
+      extra || (x.help && !long ? h("small", {}, [x.help]) : null)
+    ]);
+  }
   function form(fields, I, onChange) {
     return h("div", { class: "groups" }, fields.map(function (g) {
       var items = g.items.filter(function (x) { return !x.show || x.show(I); });
       if (!items.length) return null;
       return h("details", { class: "grp", open: g.open !== false, "data-k": "grp:" + g.label }, [
         h("summary", {}, [h("b", {}, [g.label]), g.sub ? h("span", { class: "mut" }, [" " + g.sub(I)]) : null, g.pro ? null : null]),
-        h("div", { class: "grid" }, items.map(function (x) {
-          return h("div", { class: "fld" + (x.type === "check" || x.type === "seg" ? " wide" : "") }, [
-            x.type === "check" ? null : h("label", { for: "f-" + x.id }, [x.label]),
-            input(x, I, onChange, false),
-            x.mine ? mineBtn(x, I, onChange) : null,
-            x.help ? h("small", {}, [x.help]) : null
-          ]);
-        }))
+        h("div", { class: "grid form" }, items.map(function (x) { return field(x, input(x, I, onChange, false), x.mine ? mineBtn(x, I, onChange) : null); }))
       ]);
     }));
   }
@@ -141,7 +182,7 @@
   function kpis(list) {
     var n = list.length, cols = n <= 5 ? n : n % 3 === 0 ? 3 : 4;
     return h("div", { class: "kpis", style: "--cols:" + cols }, list.map(function (k) {
-      return h("div", { class: "kpi" + (k.tone ? " t-" + k.tone : "") }, [h("span", { class: "kl" }, [k.label]), h("b", {}, [k.value]), k.sub ? h("small", {}, [k.sub]) : null]);
+      return h("div", { class: "kpi" + (k.tone ? " t-" + k.tone : "") }, [h("span", { class: "kl" }, [].concat(k.label)), h("b", {}, [k.value]), k.sub ? h("small", {}, [k.sub]) : null]);
     }));
   }
 
@@ -345,5 +386,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);
