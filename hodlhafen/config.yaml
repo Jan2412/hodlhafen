@@ -1,5 +1,5 @@
 name: Hodlhafen
-version: "1.23.0"
+version: "1.23.1"
 image: ghcr.io/jan2412/hodlhafen
 slug: hodlhafen
 description: Bitcoin-Ruhestandsplaner mit Live-Kursen, Steuerplaner und Indikatoren
