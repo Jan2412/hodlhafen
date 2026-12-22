@@ -11,7 +11,7 @@
   function weekly() {
     var w = M.weekly.map(function (r) { return { day: r[0], usd: r[1], mvrv: r[2], hash: r[3] }; });
     var m = BN.model, td = m.todayDay();
-    if (w.length && td - w[w.length - 1].day >= 1) w.push({ day: td, usd: m.D.spot.USD, mvrv: w[w.length - 1].mvrv * m.D.spot.USD / w[w.length - 1].usd, hash: w[w.length - 1].hash });
+    if (w.length && td - w[w.length - 1].day >= 1) w.push({ day: td, usd: m.D.spot.USD, mvrv: w[w.length - 1].mvrv == null ? null : w[w.length - 1].mvrv * m.D.spot.USD / w[w.length - 1].usd, hash: w[w.length - 1].hash });
     else if (w.length) w[w.length - 1].usd = m.D.spot.USD;
     return w;
   }

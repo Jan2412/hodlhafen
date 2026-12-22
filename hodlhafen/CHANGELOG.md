@@ -1,3 +1,23 @@
+## 1.17.5
+
+Datensicherheit:
+
+- Ist der Datenstand beschädigt (etwa nach einem Stromausfall), begann Hodlhafen bisher leer und überschrieb ihn beim nächsten Speichern. Jetzt wird die beschädigte Datei als `store-defekt-….json` aufgehoben und die neueste lesbare Sicherung geladen.
+- Änderungen gehen nicht mehr verloren, wenn du die Seite direkt nach dem Speichern schließt oder das Add-on kurz nicht erreichbar ist. Sie werden nachgeholt.
+- Handy und PC im Wechsel: Beim Zurückkehren in die App holt Hodlhafen den aktuellen Stand, damit ein alter Stand neuere Käufe nicht überschreibt.
+- „Als Datei sichern“ enthält jetzt auch das Gesamtvermögen. „Ergänzen“ überschreibt keine vorhandenen Steuerregeln und Monatseinträge mehr.
+- Stände „vor dem Zurückspielen“ verdrängen keine Tagessicherungen mehr.
+- Fehlt das Supervisor-Token, war der Dienst für andere Add-ons im selben Netz offen. Jetzt bleibt er zu, außer du erlaubst den direkten Zugriff.
+
+Berechnung und Anzeige:
+
+- Steuer: Für Jahre bis 2023 gilt in Deutschland die Freigrenze von 600 € statt 1.000 €. Ein selbst eingestellter Wert gilt weiter für alle Jahre.
+- Fehlt der aktuelle MVRV-Wert, zählt er nicht mehr als 0 und damit als „Kaufzone“.
+- Der Kurs oben aktualisiert sich alle fünf Minuten mit, und auf einem neuen Gerät stimmt die Währung sofort.
+- Plan-Check: „Monat eintragen“ springt zum Formular statt zur Startseite.
+- Gesamtvermögen: Ein spät eintreffender ETF-Kurs stört die inzwischen geöffnete Seite nicht mehr.
+- Hinweise zum Speicherort sagen im Add-on nicht mehr „nur in diesem Browser“.
+
 ## 1.17.4
 
 - Gesamtvermögen übersichtlicher: Posten als kompakte Liste, nach Art gruppiert mit Zwischensummen, Nettovermögen unten als Summe. Jeder Posten zeigt eine Kurzinfo (Stand, Stück × Kurs, Wertzuwachs seit Kauf, Zins, Rate und Tilgungsende) und klappt zum Bearbeiten auf.

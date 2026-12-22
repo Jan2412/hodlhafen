@@ -59,7 +59,7 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Oberfläche: statische Web-App ohne Build-Schritt (klassisches JavaScript, Chart.js)
 - Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
 - Architekturen: amd64, aarch64
-- Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik) und `python3 hodlhafen/tests/test_server.py` (Dienst), beide ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
+- Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node hodlhafen/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 hodlhafen/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
 
 ## Hinweis
 

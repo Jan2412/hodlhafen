@@ -241,5 +241,17 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
 }
 
+// ---------------------------------------------------------------- Freigrenze und Marktdaten
+{
+  const L = BN.ledger, DE = { country: "DE", freigrenze: 1000 };
+  ok(L.freigrenze(DE, 2023) === 600 && L.freigrenze(DE, 2024) === 1000, "Freigrenze: 600 € bis 2023, 1.000 € seit 2024");
+  ok(L.freigrenze({ country: "DE", freigrenze: 800 }, 2023) === 800, "Freigrenze: eigener Wert gilt für alle Jahre");
+  const MM = ctx.BN_MARKET, keep = MM.weekly;
+  MM.weekly = keep.slice(0, -1).concat([keep[keep.length - 1].slice(0, 2).concat([null], keep[keep.length - 1].slice(3))]);
+  const now = BN.market.weekly().slice(-1)[0];
+  ok(now.mvrv === null, "Markt: fehlender MVRV bleibt leer statt 0", now);
+  MM.weekly = keep;
+}
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

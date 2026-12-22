@@ -220,7 +220,7 @@
         h("p", { class: "lead" }, ["Welche Bitcoin sind schon steuerfrei, was kostet ein Verkauf heute – und wann lohnt sich Warten?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Steuerplaner"]), h("div", { html:
           "<p>Grundlage sind deine Buchungen aus <a href=\"#kaeufe\">Meine Käufe</a>. Verkäufe werden je Wallet nach FIFO zugeordnet: zuerst gehen die ältesten Bitcoin raus. Umbuchungen zwischen eigenen Wallets behalten das ursprüngliche Kaufdatum.</p>" +
-          "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 €. Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
+          "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 € (bis 2023: 600 €). Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
           "<p><b>Verluste:</b> Ein steuerpflichtiger Verlust mindert zuerst die Gewinne desselben Jahres. Was übrig bleibt, geht ins Vorjahr zurück und danach als Verlustvortrag in die Folgejahre. Die Freigrenze prüft der Steuerplaner vorher: Bleibt ein Jahr darunter, ist es frei und der Vortrag bleibt stehen. Einen Vortrag aus Jahren vor deinen Buchungen trägst du unter „Steuerland und Regeln“ ein.</p>" +
           "<p><b>Staking, Zinsen, Mining:</b> Buche solche Eingänge als „Ertrag“. Ihr Wert am Tag des Zuflusses zählt als sonstige Einkünfte. Unter 256 € im Jahr bleiben sie frei, darüber zählt alles. Die erhaltenen Bitcoin starten eine eigene Haltefrist von einem Jahr.</p>" +
           "<p>Alle Werte sind vereinfacht gerechnet (ohne Kirchensteuer, Soli-Details und ohne andere private Veräußerungen oder sonstige Einkünfte außerhalb deiner Buchungen) – eine Rechenhilfe, keine Steuerberatung.</p>" })])
@@ -355,7 +355,7 @@
     }
     function yearKpis(ty, ctx) {
       var R = ctx.R, L0 = ty.loss, de = R.country === "DE";
-      var gainSub = de ? (ty.freigrenzeApplied ? "unter der Freigrenze von " + money(R.freigrenze || 0) + " – bleibt frei" : "Freigrenze " + money(R.freigrenze || 0)) : null;
+      var gainSub = de ? (ty.freigrenzeApplied ? "unter der Freigrenze von " + money(L().freigrenze(R, ty.year)) + " – bleibt frei" : "Freigrenze " + money(L().freigrenze(R, ty.year))) : null;
       if (de && L0 && (L0.used > 0 || L0.fromNext > 0)) gainSub = "nach Verlustverrechnung " + money(ty.taxBase);
       var list = [
         { label: "Erlöse", value: money(ty.proceeds), sub: ty.rows.length + " Veräußerung(en)" },
@@ -478,7 +478,7 @@
       if (R.country !== "CH") f.push(num("rate", R.country === "US" ? "Long-term-Satz" : "Steuersatz", R.country === "DE" ? "persönlicher Satz inkl. Soli/Kirchensteuer, vereinfacht" : null));
       if (R.country === "US") f.push(num("shortRate", "Short-term-Satz", "persönlicher Einkommensteuersatz"));
       if (R.country === "DE") {
-        f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €", "money", { max: 1e6 }));
+        f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €; für Jahre bis 2023 rechnet Hodlhafen dann mit 600 €", "money", { max: 1e6 }));
         f.push(num("incomeFreigrenze", "Freigrenze Erträge pro Jahr", "Staking, Zinsen, Mining: 256 €", "money", { max: 1e6 }));
         f.push(num("lossCarry", "Verlustvortrag aus früheren Jahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
         f.push(h("div", { class: "fld" }, [h("label", {}, ["Verlustrücktrag"]), BN.ui.input({ id: "lossBack", type: "check", label: "Verlustrücktrag", text: "Verluste zuerst ins Vorjahr zurücktragen" }, { lossBack: R.lossBack !== false }, function (k, v) { save({ lossBack: v }); }), h("small", {}, ["gesetzlicher Normalfall; abwählen, wenn du darauf verzichtest"])]));

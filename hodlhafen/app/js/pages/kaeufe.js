@@ -328,7 +328,7 @@
     }
 
     function privacy() {
-      return h("p", { class: "disc" }, ["Deine Buchungen bleiben nur in diesem Browser – nichts wird hochgeladen. Sichere sie regelmäßig als Datei (Ausführlich → Als Datei sichern). Rechenhilfe, keine Steuer- oder Anlageberatung."]);
+      return h("p", { class: "disc" }, [(BN.server.on ? "Deine Buchungen liegen im Add-on auf deinem Home Assistant. " : "Deine Buchungen bleiben nur in diesem Browser – nichts wird hochgeladen. ") + "Sichere sie regelmäßig als Datei (Ausführlich → Als Datei sichern). Rechenhilfe, keine Steuer- oder Anlageberatung."]);
     }
 
     /* ---------- Leerer Zustand ---------- */
@@ -661,7 +661,7 @@
     function backupJSON() { return JSON.stringify({ app: "hodlhafen", kind: "meine-kaeufe", version: 1, exported: new Date().toISOString(), purchases: store().txs(), wallets: store().wallets(), taxRules: store().taxRules() }, null, 2); }
     function secBackup(b) {
       b.appendChild(h("h2", {}, ["Als Datei sichern"]));
-      b.appendChild(h("p", { class: "mut" }, ["Deine Buchungen und Wallets liegen nur in diesem Browser. Lädst du eine Sicherung herunter, kannst du sie auf einem anderen Gerät wiederherstellen."]));
+      b.appendChild(h("p", { class: "mut" }, ["Deine Buchungen und Wallets liegen " + (BN.server.on ? "im Add-on auf deinem Home Assistant" : "nur in diesem Browser") + ". Lädst du eine Sicherung herunter, kannst du sie auf einem anderen Gerät wiederherstellen."]));
       b.appendChild(h("div", { class: "kf-actions" }, [
         h("button", { class: "btn pri", onclick: function () { BN.ui.download("hodlhafen-kaeufe-" + today() + ".json", backupJSON()); } }, ["Sicherung herunterladen"]),
         h("button", { class: "btn", onclick: function () { BN.ui.copyText(backupJSON()); } }, ["Sicherung kopieren"])]));

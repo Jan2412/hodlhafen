@@ -108,13 +108,16 @@
   /* Steuerregeln (vereinfacht) */
   var COUNTRIES = {
     DE: { label: "Deutschland", holdYears: 1, rate: 26, freigrenze: 1000, incomeFreigrenze: 256, lossCarry: 0, lossBack: true,
-      note: "Gewinne nach mehr als einem Jahr Haltedauer steuerfrei. Darunter: persönlicher Satz; Freigrenze 1.000 € im Jahr (darüber zählt der ganze Gewinn). Verluste aus steuerpflichtigen Verkäufen gehen ins Vorjahr zurück und dann in die Folgejahre. Erträge aus Staking, Zinsen oder Mining zählen beim Zufluss als sonstige Einkünfte (Freigrenze 256 € im Jahr); die erhaltenen Bitcoin sind nach einem Jahr steuerfrei." },
+      note: "Gewinne nach mehr als einem Jahr Haltedauer steuerfrei. Darunter: persönlicher Satz; Freigrenze 1.000 € im Jahr, bis 2023 600 € (ab dieser Grenze zählt der ganze Gewinn). Verluste aus steuerpflichtigen Verkäufen gehen ins Vorjahr zurück und dann in die Folgejahre. Erträge aus Staking, Zinsen oder Mining zählen beim Zufluss als sonstige Einkünfte (Freigrenze 256 € im Jahr); die erhaltenen Bitcoin sind nach einem Jahr steuerfrei." },
     AT: { label: "Österreich", holdYears: null, rate: 27.5, altCutoff: "2021-03-01", note: "Altbestand (gekauft vor dem 1.3.2021) nach einem Jahr steuerfrei; Neubestand 27,5 % ohne Haltefrist." },
     CH: { label: "Schweiz", holdYears: 0, rate: 0, note: "Private Kapitalgewinne sind grundsätzlich steuerfrei (Ausnahme: gewerbsmäßiger Handel). Vermögenssteuer separat." },
     US: { label: "USA", holdYears: 1, rate: 15, shortRate: 24, note: "Long-term (über 1 Jahr) vereinfacht 15 %, short-term mit persönlichem Satz." },
     XX: { label: "Anderes Land", holdYears: 0, rate: 25, note: "Eigener Satz, optional eigene Haltefrist." }
   };
   function rules(r) { var b = COUNTRIES[(r && r.country) || "DE"] || COUNTRIES.DE; return Object.assign({ country: (r && r.country) || "DE" }, b, r || {}); }
+
+  // DE: Die Freigrenze für private Veräußerungen lag bis 2023 bei 600 € und liegt seit 2024 bei 1.000 €. Ein selbst eingestellter Wert gilt für alle Jahre.
+  function freigrenze(R, year) { var v = +R.freigrenze || 0; return R.country === "DE" && +year < 2024 && v === COUNTRIES.DE.freigrenze ? 600 : v; }
 
   // Ab wann ist ein Posten steuerfrei? null = nie
   function freeFrom(acquired, R) {
@@ -153,11 +156,11 @@
   function lossChain(result, R) {
     var ys = {}; result.disposals.forEach(function (d) { ys[+d.date.slice(0, 4)] = 1; });
     var list = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
-    var out = {}, carry = Math.max(0, +R.lossCarry || 0), fg = R.freigrenze || 0;
+    var out = {}, carry = Math.max(0, +R.lossCarry || 0);
     if (!list.length) return { years: out, carry: carry, first: null };
     for (var y = list[0]; y <= list[list.length - 1]; y++) {
       var g = ys[y] ? yearGains(result, y, R).taxableGain : 0;
-      out[y] = { gain: g, carryIn: carry, used: 0, back: 0, fromNext: 0, base: 0, freigrenze: g > 0 && g < fg };
+      out[y] = { gain: g, carryIn: carry, used: 0, back: 0, fromNext: 0, base: 0, freigrenze: g > 0 && g < freigrenze(R, y) };
     }
     for (y = list[0]; y <= list[list.length - 1]; y++) {
       var o = out[y];
@@ -183,7 +186,7 @@
       var ch = lossChain(result, R), o = ch.years[year];
       if (o) loss = { carryIn: o.carryIn, used: o.used, back: o.back, fromNext: o.fromNext, carryOut: o.carryOut };
       else { var c = ch.first != null && year > ch.last ? ch.carry : Math.max(0, +R.lossCarry || 0); loss = { carryIn: c, used: 0, back: 0, fromNext: 0, carryOut: c }; }
-      freigrenzeApplied = taxableGain > 0 && taxableGain < (R.freigrenze || 0);
+      freigrenzeApplied = taxableGain > 0 && taxableGain < freigrenze(R, year);
       base = o ? o.base : freigrenzeApplied ? 0 : base;
       tax = base * R.rate / 100;
     } else if (taxableGain > 0) {
@@ -302,6 +305,6 @@
     saveTaxRules: function (r) { BN.store.set("taxRules", r); }
   };
 
-  BN.ledger = { TYPES: TYPES, KINDS: KINDS, COUNTRIES: COUNTRIES, compute: compute, rules: rules, freeFrom: freeFrom, isFree: isFree, taxYear: taxYear, taxWithPrev: taxWithPrev, lossChain: lossChain, holdings: holdings,
+  BN.ledger = { TYPES: TYPES, KINDS: KINDS, COUNTRIES: COUNTRIES, compute: compute, rules: rules, freigrenze: freigrenze, freeFrom: freeFrom, isFree: isFree, taxYear: taxYear, taxWithPrev: taxWithPrev, lossChain: lossChain, holdings: holdings,
     simulateSale: simulateSale, isLong: isLong, reconcile: reconcile, provenance: provenance, monthly: monthly, priceAt: priceAt, addYears: addYears, today: today, uid: uid, store: store };
 })(typeof window !== "undefined" ? window : globalThis);

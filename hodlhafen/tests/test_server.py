@@ -233,4 +233,33 @@ S.SUP_TOKEN = "t"; S.post_json = lambda url, body, headers=None, timeout=60: sen
 S.store_put("ha:snapshot", snap)
 ok(S.ha_publish() and len(sent) == len(S.HA["entities"]) >= 10 and sent[0][2]["Authorization"] == "Bearer t" and sent[0][0].startswith("http://supervisor/core/api/states/sensor.hodlhafen_"), "HA: Meldung an den Supervisor", len(sent))
 S.SUP_TOKEN = ""
+
+# Beschädigter Datenstand: Datei aufheben, neueste lesbare Sicherung nehmen
+bdir = S.path("backups")
+S.store_put("purchases", [{"id": "gut"}])
+json.dump({"purchases": [{"id": "alt"}]}, open(os.path.join(bdir, "store-2020-01-01.json"), "w")); os.utime(os.path.join(bdir, "store-2020-01-01.json"), (1, 1))
+json.dump({"purchases": [{"id": "neu"}]}, open(os.path.join(bdir, "store-2099-01-01.json"), "w")); os.utime(os.path.join(bdir, "store-2099-01-01.json"), (4e9, 4e9))
+open(os.path.join(bdir, "store-2099-01-02.json"), "w").write("{kaputt"); os.utime(os.path.join(bdir, "store-2099-01-02.json"), (4.1e9, 4.1e9))
+open(S.path("store.json"), "w").write('{"purchases": [{"id"')
+S.store_put("cur", "EUR"); s = S.store_all()
+bad = [n for n in os.listdir(D) if n.startswith("store-defekt-")]
+ok(s["purchases"][0]["id"] == "neu" and s["cur"] == "EUR", "Speicher: beschädigte Datei durch neueste Sicherung ersetzt", s)
+ok(len(bad) == 1 and open(S.path(bad[0])).read().startswith('{"purchases"'), "Speicher: beschädigte Datei bleibt erhalten", bad)
+
+# Stände „vor dem Zurückspielen“ verdrängen keine Tagessicherungen
+for i in range(20):
+    for n in ("store-2030-01-%02d.json", "store-2030-02-%02dT1200-vorher.json"):
+        open(os.path.join(bdir, n % (i + 1)), "w").write("{}")
+S.prune_backups(); names = os.listdir(bdir)
+ok(len([n for n in names if "vorher" in n]) == S.BACKUP_DAYS and len([n for n in names if "vorher" not in n]) == S.BACKUP_DAYS, "Sicherungen: getrennt gezählt", sorted(names))
+
+# Zugriff: als Add-on nur über Ingress, auch wenn das Supervisor-Token fehlt
+h = S.Handler.__new__(S.Handler); h.client_address = ("172.30.33.5", 1)
+opt, had = S.path("options.json"), os.path.exists(S.path("options.json"))
+if had: os.rename(opt, opt + ".weg")
+ok(h.allowed(), "Zugriff: lokaler Test ohne Home Assistant")
+json.dump({}, open(opt, "w")); ok(not h.allowed(), "Zugriff: anderes Add-on gesperrt")
+h.client_address = (S.INGRESS_IP, 1); ok(h.allowed(), "Zugriff: Ingress erlaubt")
+os.remove(opt)
+if had: os.rename(opt + ".weg", opt)
 print("%d Fehler" % len(fails)); sys.exit(1 if fails else 0)

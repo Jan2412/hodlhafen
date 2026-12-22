@@ -36,24 +36,92 @@
     set: function (k, v) { var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, v); if (BN.haSensor && BN.haSensor.KEYS[k]) BN.haSensor.later(); },
     del: function (k) { delete mem[k]; try { localStorage.removeItem("stapel:" + k); } catch (e) { } if (BN.server && BN.server.on) BN.server.put(k, null); },
     // Browser-Zwischenspeicher leeren (nach dem Zurückspielen einer Sicherung im Add-on)
-    clearLocal: function () { mem = {}; try { localKeys().forEach(function (lk) { localStorage.removeItem(lk); }); } catch (e) { } }
+    clearLocal: function () { mem = {}; BN.server.forget(); try { localKeys().forEach(function (lk) { localStorage.removeItem(lk); }); } catch (e) { } }
   };
+  // Eigene Daten (im Unterschied zu Ansichtseinstellungen); ändern sie sich auf einem anderen Gerät, wird die Seite neu gezeichnet
+  var DATA = { purchases: 1, wallets: 1, plans: 1, taxRules: 1, vermoegen: 1, "plancheck:entries": 1, "shared:assumptions": 1, "pl:floor": 1, cur: 1 };
+  BN.store.isData = function (k) { return !!DATA[k] || k.indexOf("in:") === 0; };
   function localKeys() { var out = []; for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf("stapel:") === 0) out.push(lk); } return out; }
+
+  function setLocal(k, v) { // nur Zwischenspeicher, ohne Meldung ans Add-on; undefined = löschen
+    if (v === undefined) { delete mem[k]; try { localStorage.removeItem("stapel:" + k); } catch (e) { } return; }
+    var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { }
+  }
+  // Kurzer Fingerabdruck eines Werts (FNV-1a), um Stände von Browser und Add-on zu vergleichen; "" = nicht vorhanden
+  function mark(v) {
+    if (v == null) return "";
+    var s = JSON.stringify(v), x = 2166136261; for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
+    return s.length + ":" + (x >>> 0).toString(36);
+  }
+  var PENDING = "stapel-offen";   // Schlüssel, deren Änderung das Add-on noch nicht bestätigt hat
 
   /* Home-Assistant-Add-on: Dienst unter relativer Adresse api/… (Ingress). Ohne Add-on schlägt api/info fehl → normaler Modus. */
   BN.server = {
-    on: false, info: null, timers: {},
-    req: function (method, url, body) {
+    on: false, info: null, timers: {}, busy: {}, known: {}, pending: {}, epoch: 0,
+    req: function (method, url, body, last) {
       var o = { method: method, headers: { "Content-Type": "application/json" }, credentials: "same-origin" };
       if (body !== undefined) o.body = JSON.stringify(body);
-      return fetch(url, o).then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j && j.error ? j.error : "HTTP " + r.status); }); return r.json(); });
+      if (last && (o.body || "").length < 60000) o.keepalive = true;   // Browser erlauben dafür höchstens 64 KB
+      return fetch(url, o).then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { var e = new Error(j && j.error ? j.error : "HTTP " + r.status); e.status = r.status; throw e; }); return r.json(); });
     },
-    put: function (k, v) { // pro Schlüssel kurz bündeln
-      var S = BN.server; clearTimeout(S.timers[k]);
-      S.timers[k] = setTimeout(function () {
-        (v === null ? S.req("DELETE", "api/store/" + encodeURIComponent(k)) : S.req("PUT", "api/store/" + encodeURIComponent(k), v))
-          .catch(function () { BN.ui && BN.ui.toast && BN.ui.toast("Speichern im Add-on fehlgeschlagen – bleibt im Browser"); });
-      }, 300);
+    /* Änderungen gehen kurz gebündelt ans Add-on. Bis zur Bestätigung stehen sie in „pending“, auch über ein Schließen der
+       Seite hinweg: pending[k] = Fingerabdrücke der Stände im Add-on, auf denen die Änderung aufbaut. */
+    put: function (k) {
+      var S = BN.server;
+      if (!S.pending[k]) { S.pending[k] = [S.known[k] || ""]; S.keep(); }
+      clearTimeout(S.timers[k]); S.timers[k] = setTimeout(function () { S.send(k); }, 300);
+    },
+    keep: function () { try { if (Object.keys(BN.server.pending).length) localStorage.setItem(PENDING, JSON.stringify(BN.server.pending)); else localStorage.removeItem(PENDING); } catch (e) { } },
+    send: function (k, last) { // last: Seite wird gerade verlassen, die Anfrage soll das überleben
+      var S = BN.server, epoch = S.epoch; clearTimeout(S.timers[k]); delete S.timers[k];
+      if (!S.pending[k] || (S.busy[k] && !last)) return;   // läuft schon eine Anfrage, schickt sie danach den neuen Stand
+      var v = BN.store.get(k, null), m = mark(v), url = "api/store/" + encodeURIComponent(k);
+      if (S.pending[k].indexOf(m) < 0) { S.pending[k].push(m); S.keep(); }
+      S.busy[k] = true;
+      return (v === null ? S.req("DELETE", url, undefined, last) : S.req("PUT", url, v, last)).then(function () {
+        if (epoch !== S.epoch) return;
+        S.busy[k] = false; S.known[k] = m; S.failed = false;
+        if (mark(BN.store.get(k, null)) === m) delete S.pending[k]; else { S.pending[k] = [m]; if (!S.timers[k]) S.put(k); }
+        S.keep();
+      }, function (e) {
+        if (epoch !== S.epoch) return;
+        S.busy[k] = false;
+        var refused = e.status >= 400 && e.status < 500;   // z. B. Speicher voll: Wiederholen hilft nicht
+        if (!S.failed || refused) BN.ui && BN.ui.toast && BN.ui.toast(refused ? "Speichern im Add-on abgelehnt: " + e.message : "Add-on nicht erreichbar. Die Änderung bleibt im Browser und wird nachgeholt.");
+        S.failed = true;
+        if (!refused && !S.timers[k]) S.timers[k] = setTimeout(function () { S.send(k); }, 15000);
+      });
+    },
+    flush: function (last) { var S = BN.server; if (S.on) Object.keys(S.pending).forEach(function (k) { S.send(k, last); }); },
+    forget: function () { var S = BN.server; S.epoch++; Object.keys(S.timers).forEach(function (k) { clearTimeout(S.timers[k]); }); S.timers = {}; S.busy = {}; S.pending = {}; S.known = {}; S.keep(); },
+    /* Stand des Add-ons übernehmen. Offene Änderungen aus diesem Browser bleiben, wenn das Add-on seitdem nichts Neueres hat;
+       hat ein anderes Gerät inzwischen gespeichert, gilt der Stand des Add-ons. Rückgabe: geänderte Schlüssel. */
+    adopt: function (store) {
+      var S = BN.server, changed = [], lost = [], seen = {};
+      try { localKeys().forEach(function (lk) { seen[lk.slice(7)] = 1; }); } catch (e) { }
+      Object.keys(mem).forEach(function (k) { seen[k] = 1; }); Object.keys(store).forEach(function (k) { seen[k] = 1; }); Object.keys(S.pending).forEach(function (k) { seen[k] = 1; });
+      Object.keys(seen).forEach(function (k) {
+        var v = Object.prototype.hasOwnProperty.call(store, k) ? store[k] : undefined, ms = mark(v), ml = mark(BN.store.get(k, null)), p = S.pending[k];
+        S.known[k] = ms;
+        if (ms === ml) { delete S.pending[k]; return; }
+        if (p && p.indexOf(ms) >= 0) { S.put(k); return; }
+        if (p) { delete S.pending[k]; lost.push(k); }
+        setLocal(k, v == null ? undefined : v); changed.push(k);
+      });
+      S.keep();
+      if (lost.some(function (k) { return DATA[k]; })) setTimeout(function () { BN.ui && BN.ui.toast && BN.ui.toast("Eine nicht gespeicherte Änderung wurde verworfen, weil ein anderes Gerät inzwischen gespeichert hat."); }, 0);
+      return changed;
+    },
+    // Zurück in der App: Änderungen von anderen Geräten holen, damit ein alter Stand sie nicht überschreibt
+    refresh: function () {
+      var S = BN.server;
+      if (!S.on || S.refreshing) return Promise.resolve([]);
+      if (Object.keys(S.pending).length) { S.flush(); return Promise.resolve([]); }
+      S.refreshing = true; var epoch = S.epoch;
+      return S.req("GET", "api/store").then(function (store) {
+        S.refreshing = false;
+        return epoch !== S.epoch || Object.keys(S.pending).length ? [] : S.adopt(store || {});   // inzwischen hier geändert: nichts anfassen
+      }, function () { S.refreshing = false; return []; });
     },
     /* Start: Add-on fragen. Im Home-Assistant-Panel (Ingress) wird geduldig gewartet, bis das Add-on antwortet –
        etwa während es nach einem Update neu startet –, statt mit leerem Browser-Speicher loszulegen. */
@@ -64,15 +132,9 @@
       var msg = function (txt) { var m = document.getElementById("main"); if (m && !finished) m.innerHTML = '<div class="page"><p class="mut">' + txt + "</p></div>"; };
       function apply(res) {
         var store = res[0] || {}, keys = Object.keys(store);
-        if (keys.length) {
-          // Das Add-on ist maßgeblich: im Browser liegengebliebene Schlüssel (z. B. auf einem anderen Gerät gelöscht) entfernen
-          try { localKeys().forEach(function (lk) { if (!(lk.slice(7) in store)) localStorage.removeItem(lk); }); } catch (e) { }
-          mem = {};
-          keys.forEach(function (k) { var s = JSON.stringify(store[k]); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { } });
-        }
-        else { // erstes Öffnen: vorhandene Browserdaten ins Add-on übernehmen
-          try { for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf("stapel:") === 0) S.req("PUT", "api/store/" + encodeURIComponent(lk.slice(7)), JSON.parse(localStorage.getItem(lk))).catch(function () { }); } } catch (e) { }
-        }
+        try { S.pending = JSON.parse(localStorage.getItem(PENDING)) || {}; } catch (e) { S.pending = {}; }
+        if (keys.length) S.adopt(store);   // das Add-on ist maßgeblich, bis auf noch nicht bestätigte Änderungen
+        else { try { localKeys().forEach(function (lk) { S.put(lk.slice(7)); }); } catch (e) { } }   // erstes Öffnen: vorhandene Browserdaten ins Add-on übernehmen
         if (res[1]) BN.applyMarket(res[1]);
       }
       function attempt() {
@@ -134,12 +196,17 @@
       BN.store.set("plans", all); return ex;
     },
     remove: function (id) { BN.store.set("plans", BN.plans.all().filter(function (p) { return p.id !== id; })); },
-    exportAll: function () { return JSON.stringify({ app: "hodlhafen", version: 1, exported: new Date().toISOString(), plans: BN.plans.all(), purchases: BN.store.get("purchases", []), wallets: BN.store.get("wallets", []), taxRules: BN.store.get("taxRules", null), plancheckEntries: BN.store.get("plancheck:entries", []) }, null, 2); },
+    exportAll: function () { return JSON.stringify({ app: "hodlhafen", version: 1, exported: new Date().toISOString(), plans: BN.plans.all(), purchases: BN.store.get("purchases", []), wallets: BN.store.get("wallets", []), taxRules: BN.store.get("taxRules", null), plancheckEntries: BN.store.get("plancheck:entries", []), vermoegen: BN.store.get("vermoegen", null) }, null, 2); },
     importAll: function (text, mode) {   // mode: 'merge' (Standard: Buchungen ergänzen) | 'replace'
       var j = JSON.parse(text);
       if (!j || (!Array.isArray(j.plans) && !Array.isArray(j.purchases) && !Array.isArray(j.txs))) throw new Error("Keine gültige Sicherungsdatei");
       if (!j.plans) j.plans = [];
       if (!j.purchases && Array.isArray(j.txs)) j.purchases = j.txs;
+      // unvollständige Einträge auslassen, sie würden Listen und Auswertungen stören; fehlende IDs ergänzen (bei gleicher Datei gleich, damit nichts doppelt kommt)
+      if (Array.isArray(j.purchases)) j.purchases = j.purchases.map(function (t, i) { return t && typeof t === "object" && !t.id ? Object.assign({}, t, { id: "imp" + i + "-" + mark(t) }) : t; }).filter(function (t) { return t && t.type && /^\d{4}-\d{2}-\d{2}$/.test(t.date); });
+      j.plans = (Array.isArray(j.plans) ? j.plans : []).filter(function (p) { return p && p.id && p.type; });
+      if (Array.isArray(j.wallets)) j.wallets = j.wallets.filter(function (w) { return w && w.id; });
+      var used = {}; BN.store.get("purchases", []).forEach(function (t) { used[t.wallet] = 1; if (t.toWallet) used[t.toWallet] = 1; });   // vor dem Ergänzen
       var all = BN.plans.all(), ids = {}; all.forEach(function (p) { ids[p.id] = 1; });
       j.plans.forEach(function (p) { if (!ids[p.id] && all.length < BN.plans.MAX) all.push(p); });
       BN.store.set("plans", all);
@@ -149,10 +216,24 @@
       }
       if (Array.isArray(j.wallets) && j.wallets.length) {
         if (mode === "replace") BN.store.set("wallets", j.wallets);
-        else { var cw = BN.store.get("wallets", []), sw = {}; cw.forEach(function (w) { sw[w.id] = 1; }); BN.store.set("wallets", cw.concat(j.wallets.filter(function (w) { return !sw[w.id]; }))); }
+        else { // eine noch unbenutzte Wallet mit gleicher ID ist die automatisch angelegte „Meine Wallet“: Name und Abgleiche aus der Sicherung nehmen
+          var inFile = {}; j.wallets.forEach(function (w) { inFile[w.id] = 1; });
+          var cw = BN.store.get("wallets", []).filter(function (w) { return used[w.id] || !inFile[w.id]; }), sw = {}; cw.forEach(function (w) { sw[w.id] = 1; }); BN.store.set("wallets", cw.concat(j.wallets.filter(function (w) { return !sw[w.id]; }))); }
       }
-      if (j.taxRules) BN.store.set("taxRules", j.taxRules);
-      if (Array.isArray(j.plancheckEntries) && j.plancheckEntries.length) BN.store.set("plancheck:entries", j.plancheckEntries);
+      if (j.taxRules && (mode === "replace" || !BN.store.get("taxRules", null))) BN.store.set("taxRules", j.taxRules);
+      if (Array.isArray(j.plancheckEntries) && j.plancheckEntries.length) {
+        var ce = mode === "replace" ? [] : BN.store.get("plancheck:entries", []), sm = {}; ce.forEach(function (e) { sm[e.month] = 1; });
+        BN.store.set("plancheck:entries", ce.concat(j.plancheckEntries.filter(function (e) { return e && e.month && !sm[e.month]; })));
+      }
+      if (j.vermoegen && Array.isArray(j.vermoegen.items)) {
+        var cv = BN.store.get("vermoegen", null);
+        if (mode === "replace" || !cv || !Array.isArray(cv.items)) BN.store.set("vermoegen", j.vermoegen);
+        else {
+          var si = {}; cv.items.forEach(function (x) { si[x.id] = 1; });
+          BN.store.set("vermoegen", Object.assign({}, j.vermoegen, cv, { items: cv.items.concat(j.vermoegen.items.filter(function (x) { return x && x.id && !si[x.id]; })), history: Object.assign({}, j.vermoegen.history, cv.history),
+            target: cv.target != null ? cv.target : j.vermoegen.target, btcManual: +cv.btcManual || j.vermoegen.btcManual || 0 }));
+        }
+      }
       return all.length;
     }
   };

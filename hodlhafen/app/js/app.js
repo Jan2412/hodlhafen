@@ -55,6 +55,24 @@
     t.appendChild(h("button", { class: "btn ghost menu", "aria-label": "Menü", onclick: function () { document.body.classList.toggle("navopen"); } }, ["Menü"]));
   }
 
+  /* Zwischenspeicher auf den Stand des Add-ons bringen, wenn die App wieder in den Vordergrund kommt (Handy und PC im Wechsel) */
+  function applyStored() {
+    BN.state.cur = BN.store.get("cur", "EUR");
+    BN.model.setFloor(BN.store.get("pl:floor", null) || BN.model.FLOOR_DEFAULT);   // eigener Faktor fürs untere Band
+  }
+  function watchDevices() {
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") { BN.server.flush(true); return; }
+      BN.server.refresh().then(function (keys) {
+        if (!keys.some(BN.store.isData)) return;
+        applyStored();
+        if (document.querySelector(".modalbg")) return;   // offener Dialog: nicht wegzeichnen, Speichern liest den neuen Stand
+        var y = window.scrollY; BN.route(true); window.scrollTo(0, y);
+      });
+    });
+    window.addEventListener("pagehide", function () { BN.server.flush(true); });
+  }
+
   var lastRoute = null;
   BN.route = function (force) {
     var id = (location.hash || "#start").slice(1);
@@ -185,7 +203,7 @@
         h("div", { class: "row" }, [
           h("button", { class: "btn pri", onclick: function () { BN.ui.download("hodlhafen-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", BN.plans.exportAll()); } }, ["Als Datei sichern"]),
           h("button", { class: "btn", onclick: function () { BN.ui.copyText(BN.plans.exportAll()); } }, ["Sicherung kopieren"])]),
-        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ überschreibt Käufe und Wallets mit der Sicherung."]), file, ta,
+        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ überschreibt Käufe, Wallets, Steuerregeln, Monatseinträge und Gesamtvermögen mit der Sicherung; Pläne werden ergänzt."]), file, ta,
         h("div", { class: "row" }, [
           h("button", { class: "btn", onclick: function () { try { var n = BN.plans.importAll(ta.value, "merge"); BN.ui.toast("Ergänzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ergänzen"]),
           h("button", { class: "btn ghost", onclick: function (ev) {
@@ -220,11 +238,12 @@
       }
     } catch (e) { }
     window.addEventListener("hashchange", function () { BN.route(); });
+    watchDevices();
     BN.server.init(function () {
-      var fl = BN.store.get("pl:floor", null); if (fl) BN.model.setFloor(fl);   // eigener Faktor fürs untere Band
+      applyStored();
       BN.route(true);
       if (!BN.server.on) BN.live(function () { BN.route(true); });
-      else { if (BN.server.info && BN.server.info.haSensors) BN.haSensor.sync(); setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); }).catch(function () { }); }, 5 * 60000); }
+      else { if (BN.server.info && BN.server.info.haSensors) BN.haSensor.sync(); setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); topbar(); }).catch(function () { }); }, 5 * 60000); }
     });
   };
 })(typeof window !== "undefined" ? window : globalThis);

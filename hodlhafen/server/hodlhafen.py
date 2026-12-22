@@ -26,7 +26,7 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.17.4"
+VERSION = "1.17.5"
 
 
 def env(name, default=""):
@@ -83,11 +83,15 @@ def load_json(name, default):
         return default
 
 
-def save_json(name, obj):
+def save_json(name, obj, sync=False):
+    """Erst in eine Nebendatei, dann umbenennen. sync=True wartet, bis die Daten wirklich auf dem Datenträger liegen (Stromausfall)."""
     os.makedirs(DATA_DIR, exist_ok=True)
     tmp = path(name + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+        if sync:
+            f.flush()
+            os.fsync(f.fileno())
     os.replace(tmp, path(name))
 
 
@@ -389,7 +393,39 @@ def indicator_level():
 
 # ---------------------------------------------------------------- Speicher der App
 def store_all():
-    return load_json("store.json", {})
+    """Datenstand der App. Eine beschädigte Datei wird beiseitegelegt und durch die neueste lesbare Sicherung ersetzt,
+    statt mit einem leeren Stand weiterzumachen. Lesefehler des Datenträgers werden gemeldet, nicht als „leer“ gewertet."""
+    with LOCK:
+        try:
+            with open(path("store.json"), "r", encoding="utf-8") as f:
+                s = json.load(f)
+            if isinstance(s, dict):
+                return s
+            err = "kein gültiger Datenstand"
+        except FileNotFoundError:
+            return {}
+        except ValueError as e:  # kaputtes JSON oder kaputte Zeichen
+            err = e
+        bad = "store-defekt-%s.json" % dt.datetime.now().strftime("%Y-%m-%dT%H%M%S")
+        os.replace(path("store.json"), path(bad))
+        log("store.json ist beschädigt (%s), aufgehoben als %s" % (err, bad))
+        for b in sorted(backups_list(), key=lambda x: x["time"], reverse=True):
+            with open(os.path.join(path("backups"), b["name"]), "r", encoding="utf-8") as f:
+                s = json.load(f)
+            save_json("store.json", s, sync=True)
+            log("Datenstand aus der Sicherung", b["name"], "wiederhergestellt")
+            return s
+        log("Keine lesbare Sicherung gefunden, Hodlhafen beginnt mit einem leeren Datenstand")
+        return {}
+
+
+def prune_backups():
+    """Tagessicherungen und Stände „vor dem Zurückspielen“ getrennt zählen, damit das eine das andere nicht verdrängt."""
+    bdir = path("backups")
+    names = sorted(n for n in os.listdir(bdir) if n.startswith("store-") and n.endswith(".json"))
+    for group in ([n for n in names if "vorher" not in n], [n for n in names if "vorher" in n]):
+        for n in group[:-BACKUP_DAYS]:
+            os.remove(os.path.join(bdir, n))
 
 
 def backup_store():
@@ -406,9 +442,7 @@ def backup_store():
         with open(src, "rb") as f, open(dst + ".tmp", "wb") as g:
             g.write(f.read())
         os.replace(dst + ".tmp", dst)
-        old = sorted(n for n in os.listdir(bdir) if n.startswith("store-") and n.endswith(".json"))
-        for n in old[:-BACKUP_DAYS]:
-            os.remove(os.path.join(bdir, n))
+        prune_backups()
     except Exception as e:
         log("Sicherung von store.json fehlgeschlagen:", e)
 
@@ -429,6 +463,8 @@ def backups_list():
             with open(f, "r", encoding="utf-8") as fh:
                 d = json.load(fh)
         except Exception:
+            continue
+        if not isinstance(d, dict):
             continue
         cnt = lambda k: len(d.get(k) or []) if isinstance(d.get(k), list) else 0
         out.append({"name": n, "date": n[6:16], "time": int(os.path.getmtime(f)), "size": os.path.getsize(f),
@@ -455,21 +491,22 @@ def backup_restore(name):
             stamp = dt.datetime.now().strftime("%Y-%m-%dT%H%M%S")
             with open(cur, "rb") as f, open(os.path.join(path("backups"), "store-%s-vorher.json" % stamp), "wb") as g:
                 g.write(f.read())
-        save_json("store.json", data)
+            prune_backups()
+        save_json("store.json", data, sync=True)
     return {"ok": True, "keys": len(data)}
 
 
 def store_put(key, value):
     with LOCK:
-        backup_store()
         s = store_all()
+        backup_store()
         if value is None:
             s.pop(key, None)
         else:
             s[key] = value
         if len(json.dumps(s)) > MAX_STORE:
             raise ValueError("Speicher voll (max. 8 MB)")
-        save_json("store.json", s)
+        save_json("store.json", s, sync=True)
 
 
 # ---------------------------------------------------------------- Kurse für ETFs und Aktien (Gesamtvermögen)
@@ -1161,9 +1198,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             log(self.address_string(), fmt % args)
 
     def allowed(self):
-        if not SUP_TOKEN:
-            return True  # lokaler Test ohne Home Assistant
-        return self.client_address[0] == INGRESS_IP or options()["allow_direct"]
+        if self.client_address[0] == INGRESS_IP or options()["allow_direct"]:
+            return True
+        # Lokaler Test ohne Home Assistant. Als Add-on gibt es immer eine options.json; dann bleibt der Dienst auch
+        # ohne Supervisor-Token für andere Add-ons im selben Netz zu.
+        return not SUP_TOKEN and not os.path.exists(path("options.json"))
 
     def send_json(self, obj, code=200):
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -1220,7 +1259,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json(backups_list())
             if p == "/api/backups/restore" and method == "POST":
                 b = self.body() or {}
-                return self.send_json(backup_restore(str(b.get("name", ""))))
+                r = backup_restore(str(b.get("name", "")))
+                threading.Thread(target=ha_publish, daemon=True).start()
+                return self.send_json(r)
             if p == "/api/news" and method == "POST":
                 b = self.body() or {}
                 return self.send_json(news(str(b.get("prompt", ""))))
@@ -1265,6 +1306,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         self.route("GET")
+
+    def do_HEAD(self):
+        if not self.allowed():
+            return self.send_error(403)
+        super().do_HEAD()
 
     def do_PUT(self):
         self.route("PUT")

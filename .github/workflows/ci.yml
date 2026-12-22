@@ -17,6 +17,8 @@ jobs:
           python-version: "3.12"
       - name: Rechenkerne
         run: node hodlhafen/tests/test_calc.js
+      - name: Speicher der App
+        run: node hodlhafen/tests/test_store.js
       - name: Dienst
         run: python3 hodlhafen/tests/test_server.py
 
