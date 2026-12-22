@@ -467,6 +467,7 @@
     breakeven: "Ab welchem Kurs du im Plus bist – inklusive Gebühren.",
     sats: "Zwischen Euro, Sats und Bitcoin umrechnen.",
     smartdca: "Unter dem Fair Value mehr kaufen, darüber weniger: ein Rückblick.",
+    etfsteuer: "Vorabpauschale, Teilfreistellung und Sparerpauschbetrag für deine ETF.",
     vermoegen: "Bitcoin, Konten, Depot, Immobilie und Kredite zusammen.",
     netzwerk: "Gebühren, Mempool und das nächste Halving."
   };

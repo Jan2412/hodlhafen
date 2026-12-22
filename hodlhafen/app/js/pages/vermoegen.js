@@ -81,9 +81,8 @@
       var isin = it.isin;
       BN.server.req("GET", "api/quote-history?q=" + encodeURIComponent(isin)).then(function (q) {
         if (q.error) throw new Error(q.error);
-        var ks = Object.keys(q.prices || {}).sort(), p = {}; ks.forEach(function (d) { p[d.slice(0, 7)] = q.prices[d]; });
-        DAYS[isin] = { cur: q.cur, ref: q.ref || null, list: ks.map(function (d) { return [d, q.prices[d]]; }) };
-        if (it.isin === isin && el.isConnected) it.hist = { month: thisMonth(), ref: q.ref || null, p: p };
+        var r = V().applyHist(it.isin === isin && el.isConnected ? it : {}, q, new Date(), toEur); DAYS[isin] = r.days;
+        if (r.changed) BN.ui.toast(r.changed + (r.changed === 1 ? " geschätzter Kauf" : " geschätzte Käufe") + " mit echten Kursen nachgerechnet");
         done(true);
       }).catch(function () { done(false); });
     }
@@ -102,7 +101,7 @@
     function planOpen(it) { return !!it.plan && V().planDue(it, new Date(), function (d) { return { price: 1, date: d }; }).txs.length > 0; }
     // beim Öffnen: Kurse einmal im Monat erneuern, Sparpläne fortschreiben
     function refreshEtf(it) {
-      if (histAsked[it.id] || !(planOpen(it) || (V().hasTx(it) && it.isin && !(it.hist && it.hist.month === thisMonth())))) return;
+      if (histAsked[it.id] || !(planOpen(it) || (V().hasTx(it) && it.isin && !V().histFresh(it, new Date())))) return;
       histAsked[it.id] = true;
       loadHist(it, function (ok) {
         if (!el.isConnected || D.items.indexOf(it) < 0) return;
@@ -256,6 +255,7 @@
         h("div", { class: "lst-body" }, [h("div", { class: "vm-grid" }, f.g), f.note ? h("p", { class: "lst-note" }, [f.note]) : null,
           h("div", { class: "lst-act" }, [
             it.type === "etf" ? h("button", { class: "lnk", onclick: function () { bookings(it); } }, [V().hasTx(it) ? "Buchungen (" + it.txs.length + ")" : "Käufe und Sparplan eintragen"]) : null,
+            it.type === "etf" ? h("a", { class: "lnk", href: "#etfsteuer" }, ["Steuer"]) : null,
             it.type === "etf" && it.isin && BN.server && BN.server.on ? h("button", { class: "lnk", onclick: function () { fetchQuote(it); } }, ["Kurs jetzt holen"]) : null,
             del ? h("button", { class: "lnk", onclick: function () { confirmDel = null; draw(); } }, ["Abbrechen"]) : null,
             h("button", { class: "lnk del", onclick: function () {

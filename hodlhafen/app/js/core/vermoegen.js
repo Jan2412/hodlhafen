@@ -84,6 +84,21 @@
     var x = days.find(function (r) { return r[0] >= date; }) || days[days.length - 1];
     return { price: x[1], date: x[0] > date ? x[0] : date, est: false };
   }
+  /* Antwort von api/quote-history an den Posten hängen: p = Monatsschlusskurse, y = {jahr: {d: erster Handelstag, a: Kurs dort, z: letzter Kurs}},
+     d = Ausschüttungen je Stück. Geschätzte Sparplan-Käufe rechnet es nach, sobald echte Kurse da sind. Rückgabe: {days, changed} */
+  function applyHist(it, q, today, fxToEur) {
+    var ks = Object.keys(q.prices || {}).sort(), p = {}, y = {};
+    ks.forEach(function (d) { var v = q.prices[d], k = d.slice(0, 4); p[d.slice(0, 7)] = v; if (!y[k]) y[k] = { d: d, a: v }; y[k].z = v; });
+    it.hist = Object.assign({}, it.hist, { month: ym(today), ref: q.ref || null, p: p, y: y, d: q.dividends || {} });
+    var days = { cur: q.cur, ref: q.ref || null, list: ks.map(function (d) { return [d, q.prices[d]]; }) }, n = 0;
+    if (ks.length && !q.ref) (it.txs || []).forEach(function (t) {
+      if (!t.est || !t.plan || t.type === "sell" || !(+t.fiat > 0)) return;
+      var r = dayPrice(days.list, t.date), fx = fxToEur ? fxToEur(q.cur || "EUR") : 1; if (!r || r.est || !(fx > 0)) return;
+      t.units = Math.round(t.fiat / (r.price * fx) * 1e4) / 1e4; t.est = false; n++;
+    });
+    return { days: days, changed: n };
+  }
+  function histFresh(it, today) { return !!it.hist && it.hist.month === ym(today) && !!it.hist.y; }
   function value(it, today, fxToEur) {
     if (hasTx(it)) return etfAt(it, isoDay(today), today, fxToEur).value;
     if (it.type === "kredit") return loan(it, today).now;
@@ -174,5 +189,5 @@
     if (txs.length) { var r = L.compute(txs); return { btc: r.total, src: "ledger" }; }
     return { btc: +d.btcManual || 0, src: "manual" };
   }
-  BN.vermoegen = { toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfGain: etfGain, planDue: planDue, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

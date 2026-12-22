@@ -217,7 +217,7 @@
       return h("header", { class: "phead" }, [
         h("div", { class: "crumb" }, ["Mein Bitcoin / Steuerplaner"]),
         h("h1", {}, ["Steuerplaner", null]),
-        h("p", { class: "lead" }, ["Welche Bitcoin sind schon steuerfrei, was kostet ein Verkauf heute – und wann lohnt sich Warten?"]),
+        h("p", { class: "lead" }, ["Welche Bitcoin sind schon steuerfrei, was kostet ein Verkauf heute – und wann lohnt sich Warten? ", h("a", { href: "#etfsteuer" }, ["Steuer auf ETF →"])]),
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Steuerplaner"]), h("div", { html:
           "<p>Grundlage sind deine Buchungen aus <a href=\"#kaeufe\">Meine Käufe</a>. Verkäufe werden je Wallet nach FIFO zugeordnet: zuerst gehen die ältesten Bitcoin raus. Umbuchungen zwischen eigenen Wallets behalten das ursprüngliche Kaufdatum.</p>" +
           "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 € (bis 2023: 600 €). Bei Zusammenveranlagung gilt die Freigrenze für jede Person einzeln, zusammen also bis zu 2.000 €, wenn beide eigene Gewinne haben. Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
