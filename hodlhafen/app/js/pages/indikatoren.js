@@ -58,7 +58,7 @@
   function pctS(v, d) { return v == null ? "–" : (v > 0 ? "+" : "") + BN.fmt.pct(v, d == null ? 0 : d).replace("-", "−"); }
   function fmtVal(id, v) {
     var D = I().DEFS[id]; if (v == null) return "–";
-    if (id === "funding") return BN.fmt.num(v, 4) + " %";
+    if (id === "funding") return BN.fmt.num(v, 4) + "\u00a0%";
     return BN.fmt.num(v, D.dec) + (D.unit === "×" ? "×" : "");
   }
   function monthName(m) { return ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"][m - 1]; }
@@ -226,7 +226,7 @@
     s.appendChild(svgEl("circle", { cx: cx, cy: cy, r: 6, fill: ink }));
     s.appendChild(svgEl("circle", { cx: done[0].toFixed(1), cy: done[1].toFixed(1), r: 7, fill: "#f2a900", stroke: line, "stroke-width": 2 }));
     s.appendChild(svgEl("text", { x: cx, y: 14, "text-anchor": "middle", "font-size": 11, fill: mut }, ["Halving"]));
-    s.appendChild(svgEl("text", { x: cx, y: cy + 40, "text-anchor": "middle", "font-size": 18, "font-weight": 600, fill: ink }, [Math.round(c.frac * 100) + " %"]));
+    s.appendChild(svgEl("text", { x: cx, y: cy + 40, "text-anchor": "middle", "font-size": 18, "font-weight": 600, fill: ink }, [Math.round(c.frac * 100) + "\u00a0%"]));
     return h("div", { class: "pr-clock" }, [s]);
   }
 

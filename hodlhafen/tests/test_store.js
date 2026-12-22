@@ -109,6 +109,11 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(ids(q.store.get("vermoegen").items) === "g,h" && q.store.get("vermoegen").target === 30 && q.store.get("vermoegen").history["2026-01"].net === 5, "Ergänzen: Gesamtvermögen", q.store.get("vermoegen"));
   q.plans.importAll(text, "replace");
   ok(ids(q.store.get("purchases")) === "k1" && q.store.get("taxRules").country === "AT" && ids(q.store.get("vermoegen").items) === "h", "Ersetzen überschreibt");
+
+  // Beträge: Minus vor dem Währungszeichen, kein normales Leerzeichen (sonst trennt der Browser „€“ vom Betrag)
+  const plain = (x) => x.replace(/\u2060/g, "").replace(/\u00a0/g, "_");
+  ok(plain(q.fmt.money(-1213, "EUR")) === "−€_1.213" && plain(q.fmt.money(1213.5, "CHF", 2)) === "CHF_1.213,50", "Geldformat", q.fmt.money(-1213, "EUR"));
+  ok(plain(q.fmt.money(-0.2, "EUR")) === "€_0" && plain(q.fmt.short(-25000, "USD")) === "−$_25k", "Geldformat: gerundete Null und Kurzform", q.fmt.short(-25000, "USD"));
   const odd = JSON.stringify({ purchases: [null, { type: "buy", date: "gestern" }, { type: "buy", date: "2024-02-02", btc: 1 }] });
   q.plans.importAll(odd, "merge"); q.plans.importAll(odd, "merge");
   ok(q.store.get("purchases").length === 2 && q.store.get("purchases")[1].id, "ungültige Einträge ausgelassen, fehlende ID ergänzt, nichts doppelt", q.store.get("purchases"));

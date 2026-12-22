@@ -7,7 +7,7 @@
   function money(v, d) { return F().money(v, null, d); }
   function cur() { return BN.state.cur; }
   function deDate(iso) { return TC().deDate(iso); }
-  function signPct(v, d) { return v == null || !isFinite(v) ? "–" : (v >= 0 ? "+" : "−") + F().num(Math.abs(v) * 100, d == null ? 1 : d) + " %"; }
+  function signPct(v, d) { return v == null || !isFinite(v) ? "–" : (v >= 0 ? "+" : "−") + F().num(Math.abs(v) * 100, d == null ? 1 : d) + "\u00a0%"; }
   function tone(v) { return v > 0 ? "good" : v < 0 ? "bad" : "neutral"; }
   function addYearsIso(iso, n) { var d = new Date(Date.parse(iso + "T00:00:00Z")); d.setUTCFullYear(d.getUTCFullYear() + n); return d.toISOString().slice(0, 10); }
   function esc(s) { return F().esc(s); }
@@ -34,8 +34,6 @@
     ".tl-items .tl-it{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}",
     ".tl-items .tl-it input{width:100%}.tl-items .tl-it .s{text-align:right;font-variant-numeric:tabular-nums}",
     "@media (max-width:560px){.tl-items .tl-it{grid-template-columns:1fr 1fr auto}.tl-items .tl-it .s{grid-column:1/3;text-align:left}}",
-    ".tl-grp h2{margin:26px 0 4px}.tl-grp .cards{margin-top:8px}",
-    ".tl-tile .pro{margin-left:6px}.tl-tile small{color:var(--mut)}",
     ".tl-search{width:100%;max-width:420px}",
     ".tl-sats input.tl-bad{border-color:var(--bad);outline:2px solid var(--bad)}.tl-err{color:var(--bad);font-size:14px;margin:6px 0 0;min-height:1em}",
     ".tl-miss{color:var(--warn);font-size:13px;margin:4px 0 0;flex-basis:100%}"
@@ -467,15 +465,18 @@
     welt: "Welcher Kurs ergäbe sich, wenn Bitcoin Teile des Weltvermögens aufnimmt?",
     kursrechner: "Wert früherer Käufe, Fair Value an einem Datum, Halving-Countdown.",
     breakeven: "Ab welchem Kurs du im Plus bist – inklusive Gebühren.",
-    sats: "Zwischen Euro, Sats und Bitcoin umrechnen."
+    sats: "Zwischen Euro, Sats und Bitcoin umrechnen.",
+    smartdca: "Unter dem Fair Value mehr kaufen, darüber weniger: ein Rückblick.",
+    vermoegen: "Bitcoin, Konten, Depot, Immobilie und Kredite zusammen.",
+    netzwerk: "Gebühren, Mempool und das nächste Halving."
   };
   function alleTools(el) {
     injectCss();
     var P = BN.pages || {}, q = BN.store.get("tools:q", "");
-    el.appendChild(head("Tools / Alle Tools", "Alle Tools", "Alle Rechner und Seiten von Hodlhafen auf einen Blick."));
+    el.appendChild(head("Hodlhafen", "Alle Seiten", "Alle Rechner und Seiten von Hodlhafen auf einen Blick."));
     var inp = h("input", { type: "search", class: "tl-search", placeholder: "Suchen, z. B. Steuer, Halving, Sats …", value: q, "aria-label": "Tools durchsuchen", oninput: function () { BN.store.set("tools:q", inp.value); list(); } });
     el.appendChild(inp);
-    var wrap = h("div"); el.appendChild(wrap);
+    var wrap = h("div", { class: "lst-cols" }); el.appendChild(wrap);
     function list() {
       wrap.innerHTML = "";
       var term = inp.value.trim().toLowerCase(), groups = GROUPS.slice(), n = 0;
@@ -486,10 +487,10 @@
           .filter(function (id) { var d = P[id], t = (d.title + " " + (DESC[id] || d.lead || "") + " " + g).toLowerCase(); return !term || t.indexOf(term) >= 0; });
         if (!ids.length) return;
         n += ids.length;
-        wrap.appendChild(h("section", { class: "tl-grp" }, [h("h2", {}, [g]), h("div", { class: "cards" }, ids.map(function (id) {
+        wrap.appendChild(h("section", { class: "lst" }, [BN.ui.listHead(g)].concat(ids.map(function (id) {
           var d = P[id], lead = DESC[id] || (typeof d.lead === "string" ? d.lead : "") || "";
-          return h("a", { href: "#" + id, class: "tile tl-tile" }, [h("b", {}, [d.title, d.pro ? null : null]), lead ? h("span", {}, [lead]) : null]);
-        }))]));
+          return BN.ui.listRow({ href: "#" + id, title: d.title, sub: lead });
+        }))));
       });
       if (!n) wrap.appendChild(h("p", { class: "mut" }, ["Nichts gefunden."]));
     }
@@ -499,5 +500,5 @@
   BN.page("kursrechner", { title: "Kursrechner", group: "Tools", render: kursrechner });
   BN.page("breakeven", { title: "Break-even", group: "Tools", render: breakeven });
   BN.page("sats", { title: "Sats-Rechner", group: "Tools", render: sats });
-  BN.page("tools", { title: "Alle Tools", group: "Tools", render: alleTools });
+  BN.page("tools", { title: "Alle Seiten", group: "Tools", render: alleTools });
 })(typeof window !== "undefined" ? window : globalThis);

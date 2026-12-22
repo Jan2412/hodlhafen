@@ -26,7 +26,7 @@
           { id: "years", label: "Dauer", type: "num", suffix: "Jahre", min: 1, max: 60 }
         ] },
         Object.assign(BN.modelFields(), { inSimple: true }),
-        { label: "Kreditgeber und Schwellen", inSimple: true, sub: function (I) { return C.LENDERS[I.lender].label + " · " + F.num(I.mc, 0) + " % · " + F.num(I.liq, 0) + " %"; }, open: false, items: [
+        { label: "Kreditgeber und Schwellen", inSimple: true, sub: function (I) { return C.LENDERS[I.lender].label + " · " + F.num(I.mc, 0) + " % · " + F.num(I.liq, 0) + "\u00a0%"; }, open: false, items: [
           { id: "lender", label: "Anbieter", type: "select", options: Object.keys(C.LENDERS).map(function (k) { return { v: k, l: C.LENDERS[k].label }; }), help: "Vorlagen mit typischen Schwellen – prüfe die aktuellen Bedingungen deines Anbieters." },
           { id: "mc", label: "Margin Call (% LTV)", type: "pct", dec: 1, min: 10, max: 99 },
           { id: "liq", label: "Liquidation (% LTV)", type: "pct", dec: 1, min: 10, max: 100 }
@@ -79,7 +79,7 @@
     scenario: {
       headline: "Am meisten Vermögen", headlineIdx: 4,
       goals: [
-        { id: "crash", label: "Sicherer im Crash", name: function (r) { return "LTV im Crash, Kurs am unteren Band (Margin Call " + r.input.mc + " %)"; }, get: function (r) { return Math.round(r.maxLtvFloor.v * 1000) / 10; }, fmt: function (v) { return F.num(v, 1) + " %"; }, diff: function (v) { return F.num(v, 1) + " Punkte"; }, better: -1 },
+        { id: "crash", label: "Sicherer im Crash", name: function (r) { return "LTV im Crash, Kurs am unteren Band (Margin Call " + r.input.mc + " %)"; }, get: function (r) { return Math.round(r.maxLtvFloor.v * 1000) / 10; }, fmt: function (v) { return F.num(v, 1) + "\u00a0%"; }, diff: function (v) { return F.num(v, 1) + " Punkte"; }, better: -1 },
         { id: "net", label: "Mehr Vermögen", name: function (r) { return "Nettovermögen " + r.endYear; }, get: function (r) { return r.totals.net; }, fmt: F.money, diff: F.money, better: 1 },
         { id: "interest", label: "Weniger Zinsen", name: function () { return "Zinsen gesamt"; }, get: function (r) { return r.totals.interest; }, fmt: F.money, diff: F.money, better: -1 }
       ],
@@ -90,8 +90,8 @@
           { group: "Bitcoin-Bestand", label: n(I.btc * 0.75) + " statt " + n(I.btc) + " BTC", I: { btc: Math.round(I.btc * 0.75 * 1e8) / 1e8 } },
           { group: "Entnahme im Jahr", label: "Entnahme " + F.money(Math.round(I.income * 0.8)) + " statt " + F.money(I.income) + " im Jahr", I: { income: Math.round(I.income * 0.8) } },
           { group: "Entnahme im Jahr", label: "Entnahme " + F.money(Math.round(I.income * 1.2)) + " statt " + F.money(I.income) + " im Jahr", I: { income: Math.round(I.income * 1.2) } },
-          { group: "Zins", label: "Zins " + F.num(Math.max(0, I.rate - 2), 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + " %", I: { rate: Math.max(0, I.rate - 2) } },
-          { group: "Zins", label: "Zins " + F.num(+I.rate + 2, 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + " %", I: { rate: +I.rate + 2 } }
+          { group: "Zins", label: "Zins " + F.num(Math.max(0, I.rate - 2), 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + "\u00a0%", I: { rate: Math.max(0, I.rate - 2) } },
+          { group: "Zins", label: "Zins " + F.num(+I.rate + 2, 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + "\u00a0%", I: { rate: +I.rate + 2 } }
         ];
         out.splice(3, 0, I.payMode === "pay" ? { group: "Zinszahlung", label: "Zinsen anwachsen lassen statt jährlich zahlen", I: { payMode: "capitalize" } } : { group: "Zinszahlung", label: "Zinsen jährlich zahlen statt anwachsen lassen", I: { payMode: "pay" } });
         return out;
@@ -108,7 +108,7 @@
             { label: "LTV am unteren Band", data: r.rows.map(function (x) { return x.ltvFloor * 100; }), borderColor: "#e8590c", borderDash: [3, 4], pointRadius: 0, borderWidth: 2 },
             { label: "Margin Call", data: mcL, borderColor: ui.col("warn"), backgroundColor: "rgba(232,163,23,.12)", pointRadius: 0, borderWidth: 1, fill: { target: { value: top }, above: "rgba(232,163,23,.10)" } },
             { label: "Liquidation", data: liqL, borderColor: ui.col("bad"), backgroundColor: "rgba(214,51,108,.14)", pointRadius: 0, borderWidth: 1, fill: { target: { value: top }, above: "rgba(214,51,108,.14)" } }
-          ] }, options: { scales: { x: {}, y: { min: 0, max: top, ticks: { callback: function (v) { return v + " %"; } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.num(c.parsed.y, 1) + " %"; } } } } }
+          ] }, options: { scales: { x: {}, y: { min: 0, max: top, ticks: { callback: function (v) { return v + "\u00a0%"; } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.num(c.parsed.y, 1) + "\u00a0%"; } } } } }
         } },
         { label: "Wert und Schulden", note: "Die Fläche zwischen Bitcoin-Wert und Schulden ist dein Nettovermögen.", config: {
           type: "line", data: { labels: years, datasets: [

@@ -12,6 +12,9 @@
     "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
     "Mein Bitcoin": "M3 7h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0 2-3h11v3M16 13h1",
     "Analyse": "M3 17l5-6 4 3 7-9M15 5h4v4",
+    "Übersicht": "M3 10l8-7 8 7v9h-5v-6H8v6H3z",
+    "Vermögen": "M11 3a8 8 0 1 0 8 8h-8zM14 2.5A8 8 0 0 1 19.5 8H14z",
+    "Menü": "M4 6h14M4 11h14M4 16h14",
     "Tools": "M5 4h14v16H5zM8 8h8M8 12h3m2 0h3M8 16h3m2 0h3"
   };
   function icon(g) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 22 22"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ngi"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICONS[g] || ""); s.appendChild(p); return s; }
@@ -24,6 +27,7 @@
     var openState = BN.store.get("nav:open", {});
     var n = document.getElementById("nav"); n.innerHTML = "";
     n.appendChild(h("a", { href: "#start", class: "brand" }, [h("span", { class: "logo", "aria-hidden": "true" }, ["₿"]), h("span", {}, ["Hodlhafen"])]));
+    n.appendChild(h("a", { href: "#start", class: "navhome" + (cur === "start" || !pages[cur] ? " on" : "") }, [icon("Übersicht"), h("span", {}, ["Übersicht"])]));
     GROUPS.forEach(function (g) {
       var items = order.filter(function (id) { return pages[id].group === g && pages[id].nav !== false && !HIDE[id]; })
         .sort(function (a, b) { var x = PREF.indexOf(a), y = PREF.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
@@ -44,6 +48,18 @@
       h("a", { href: "#daten", class: cur === "daten" ? "on" : "" }, ["Meine Daten"])
     ]));
   }
+  // Handy: Leiste am unteren Rand, mit dem Daumen erreichbar
+  var DOCK = [["start", "Übersicht", "Übersicht"], ["kaeufe", "Käufe", "Mein Bitcoin"], ["vermoegen", "Vermögen", "Vermögen"], ["chart", "Chart", "Analyse"]];
+  function dock() {
+    var cur = (location.hash || "#start").slice(1); if (!pages[cur]) cur = "start";
+    var d = document.getElementById("dock"); d.innerHTML = "";
+    DOCK.forEach(function (x) { d.appendChild(h("a", { href: "#" + x[0], class: x[0] === cur ? "on" : "", "aria-current": x[0] === cur ? "page" : null }, [icon(x[2]), h("span", {}, [x[1]])])); });
+    d.appendChild(h("button", { type: "button", id: "menubtn", "aria-expanded": "false", "aria-controls": "nav", onclick: function () { openMenu(!document.body.classList.contains("navopen")); } }, [icon("Menü"), h("span", {}, ["Menü"])]));
+  }
+  function openMenu(on) {
+    document.body.classList.toggle("navopen", on);
+    var b = document.getElementById("menubtn"); if (b) b.setAttribute("aria-expanded", on ? "true" : "false");
+  }
   function topbar() {
     var t = document.getElementById("top"); t.innerHTML = "";
     var D = BN.model.D, c = BN.state.cur;
@@ -52,7 +68,6 @@
     t.appendChild(h("div", { class: "seg small", role: "group", "aria-label": "Währung" }, ["EUR", "USD", "CHF"].map(function (k) {
       return h("button", { type: "button", class: k === c ? "on" : "", onclick: function () { BN.setCur(k); } }, [k]);
     })));
-    t.appendChild(h("button", { class: "btn ghost menu", "aria-label": "Menü", onclick: function () { document.body.classList.toggle("navopen"); } }, ["Menü"]));
   }
 
   /* Zwischenspeicher auf den Stand des Add-ons bringen, wenn die App wieder in den Vordergrund kommt (Handy und PC im Wechsel) */
@@ -80,48 +95,67 @@
     if (!force && id === lastRoute) return;
     var moved = id !== lastRoute;
     lastRoute = id;
-    document.body.classList.remove("navopen");
+    openMenu(false);
     BN.ui.clearCharts();
     if (moved) document.querySelectorAll(".modalbg").forEach(function (m) { m.remove(); });   // offene Dialoge gehören zur alten Seite
     var main = document.getElementById("main"); main.innerHTML = "";
     BN.state.listeners = [];
-    nav(); topbar();
+    nav(); topbar(); dock();
     var el = h("div", { class: "page p-" + id }); main.appendChild(el);
     try { pages[id].render(el); } catch (e) { el.appendChild(h("pre", { class: "err" }, ["Fehler: " + e.message])); console.error(e); }
     document.title = pages[id].title + " · Hodlhafen";
     main.focus({ preventScroll: true }); window.scrollTo(0, 0);
   };
 
-  // Startseite
+  // Startseite: eigene Zahlen, Markt und Einstieg in die Rechner
+  function mineLists() {   // Zeilen „Mein Bitcoin“ und „Meine Pläne“; null, solange nichts eingetragen ist
+    var F = BN.fmt, c = BN.state.cur, L = BN.ledger, V = BN.vermoegen, R = BN.ui.listRow, H = BN.ui.listHead;
+    var txs = L.store.txs(), D = V.data(), plans = BN.plans.all(), out = { hero: null, lists: [] }, mine = [];
+    if (txs.length) {
+      var s = BN.kaeufe.summary(txs, L.store.wallets(), c, L.store.taxRules(), L.today()), pct = s.cost > 0 ? s.gain / s.cost : null;
+      out.hero = { value: F.money(s.value), label: "Dein Bitcoin heute", tone: pct == null ? "neutral" : s.gain >= 0 ? "good" : "bad",
+        text: F.btc(s.total, 4) + (pct == null ? "." : ", eingekauft für " + F.money(s.cost) + ". Das sind " + F.money(Math.abs(s.gain)) + " (" + F.pct(Math.abs(pct)) + ") " + (s.gain >= 0 ? "im Plus." : "im Minus.")) };
+      mine.push(R({ href: "#kaeufe", color: "btc", title: "Meine Käufe", sub: txs.length === 1 ? "1 Buchung" : txs.length + " Buchungen", value: F.btc(s.total, 4) }));
+      if (!s.noRule) mine.push(R({ href: "#steuer", color: "good", title: "Schon steuerfrei", sub: s.next ? "Nächster Posten am " + s.next.split("-").reverse().join(".") : "Keine Haltefrist offen", value: F.btc(s.freeBtc, 4) }));
+    }
+    if (D.items.length) {
+      var w = V.summary(D, V.btcInfo(D).btc * BN.model.spot("EUR"), new Date(), V.toEur);
+      mine.push(R({ href: "#vermoegen", color: "violet", title: "Gesamtvermögen", sub: "Bitcoin-Anteil " + F.pct(w.share) + (w.target != null ? " · Ziel " + F.pct(w.target, 0) : ""), value: F.money(w.net * BN.model.fx(c) / BN.model.fx("EUR")) }));
+    }
+    if (mine.length) out.lists.push(h("div", { class: "lst" }, [H("Mein Bitcoin")].concat(mine)));
+    if (plans.length) out.lists.push(h("div", { class: "lst" }, [H("Meine Pläne")].concat(plans.slice().sort(function (a, b) { return a.updated < b.updated ? 1 : -1; }).slice(0, 4).map(function (p) {
+      return R({ href: "#" + p.type, onclick: function () { openPlan(p); }, color: "blue", title: p.name, sub: ((pages[p.type] || {}).title || p.type) + " · " + new Date(p.updated).toLocaleDateString("de-DE") });
+    }))));
+    return out.lists.length ? out : null;
+  }
+  function openPlan(p) { BN.store.set("in:" + p.type, p.inputs); BN.store.set("plan:" + p.type, p.id); }
+
   BN.page("start", {
     title: "Übersicht", group: "", nav: false,
     render: function (el) {
-      var m = BN.model, c = BN.state.cur, fair = m.fairToday(c), spot = m.spot(c), pos = spot / fair;
+      var m = BN.model, c = BN.state.cur, F = BN.fmt, R = BN.ui.listRow, H = BN.ui.listHead, fair = m.fairToday(c), spot = m.spot(c), pos = spot / fair;
       var zone = pos < 0.5 ? "Kaufzone" : pos < 0.8 ? "Günstig" : pos < 1.5 ? "Fair" : pos < 2.5 ? "Teuer" : "Überhitzt";
-      el.appendChild(h("header", { class: "phead hero-home" }, [
+      var mine = mineLists();
+      el.appendChild(h("header", { class: "phead" }, mine ? [h("h1", {}, ["Übersicht"])] : [
         h("h1", {}, ["Wie lange trägt dich dein Bitcoin?"]),
-        h("p", { class: "lead" }, ["Plane Sparen, Entnehmen und Beleihen mit dem Power Law, prüfe deinen Plan gegen Crashs und 10.000 simulierte Kursverläufe."])
+        h("p", { class: "lead" }, ["Plane Sparen, Entnehmen und Beleihen mit dem Power Law, prüfe deinen Plan gegen Crashs und 10.000 simulierte Kursverläufe."]),
+        h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#assistent" }, ["Plan-Assistent starten"]), h("a", { class: "btn", href: "#kaeufe" }, ["Käufe eintragen"])])
       ]));
-      el.appendChild(BN.ui.kpis([
-        { label: "Kurs heute", value: BN.fmt.money(spot), sub: m.D.live ? "live" : "Snapshot " + m.D.today.toLocaleDateString("de-DE") },
-        { label: "Fair Value (Power Law)", value: BN.fmt.money(fair), sub: "Kurs = " + BN.fmt.num(pos, 2) + "× Fair Value" },
-        { label: "Unteres Band", value: BN.fmt.money(fair * m.PL.floor), sub: BN.model.floorTxt() + " Fair Value" },
-        { label: "Zone", value: zone, tone: pos < 0.8 ? "good" : pos < 1.5 ? "neutral" : "bad" }
-      ]));
-      var cards = [
-        ["assistent", "Plan-Assistent", "Ein paar Fragen, dann der passende Rechner."],
-        ["dca", "DCA-Plan", "Regelmäßig kaufen: Was wird aus deiner Sparrate?"],
-        ["fire", "FIRE-Rechner", "Ab wann kannst du aufhören zu arbeiten?"],
-        ["bbd", "Buy. Borrow. Die.", "Beleihen statt verkaufen – mit LTV-Risiko im Crash."],
-        ["entnahme", "Entnahmeplan", "Wie lange reicht dein Bitcoin bei Entnahmen?"],
-        ["haushalt", "Haushaltsplan", "Bitcoin, Rente, ETF und Partner zusammen."]
-      ];
-      el.appendChild(h("div", { class: "cards" }, cards.map(function (x) {
-        var ok = !!pages[x[0]];
-        return h(ok ? "a" : "div", { href: ok ? "#" + x[0] : null, class: "tile" + (ok ? "" : " off") }, [h("b", {}, [x[1]]), h("span", {}, [x[2]]), ok ? null : h("small", { class: "mut" }, ["in Arbeit"])]);
-      })));
-      var halv = [2028, 2032, 2036].map(function (y) { return y; });
-      el.appendChild(h("p", { class: "mut sm" }, ["Nächstes Halving voraussichtlich im Frühjahr " + halv[0] + ". Fair Value: log10(P) = −16,180 + 5,592 · log10(Tage seit 1.1.2009)."]));
+      if (mine && mine.hero) el.appendChild(h("div", { class: "hero t-" + mine.hero.tone }, [h("div", { class: "hv" }, [mine.hero.value]), h("div", { class: "hl" }, [mine.hero.label]), h("p", {}, [mine.hero.text])]));
+      el.appendChild(h("div", { class: "lst-cols" }, (mine ? mine.lists : []).concat([
+        h("div", { class: "lst" }, [H("Markt"),
+          R({ href: "#chart", color: "btc", title: "Kurs heute", sub: m.D.live ? "live" : "Stand " + m.D.today.toLocaleDateString("de-DE"), value: F.money(spot) }),
+          R({ href: "#powerlaw", color: "blue", title: "Fair Value", sub: "Power Law · unteres Band " + F.money(fair * m.PL.floor), value: F.money(fair) }),
+          R({ href: "#indikatoren", color: pos < 0.8 ? "good" : pos < 1.5 ? "grey" : "bad", title: "Zone: " + zone, sub: "Kurs im Verhältnis zum Fair Value", value: F.num(pos, 2) + "×" })]),
+        h("div", { class: "lst" }, [H("Rechner")].concat([
+          ["dca", "DCA-Plan", "Was wird aus deiner Sparrate?"],
+          ["fire", "FIRE-Rechner", "Ab wann kannst du aufhören zu arbeiten?"],
+          ["entnahme", "Entnahmeplan", "Wie lange reicht dein Bitcoin?"],
+          ["bbd", "Buy. Borrow. Die.", "Beleihen statt verkaufen."],
+          ["haushalt", "Haushaltsplan", "Bitcoin, Rente, ETF und Partner zusammen."],
+          ["assistent", "Plan-Assistent", "Ein paar Fragen, dann der passende Rechner."]
+        ].map(function (x) { return R({ href: "#" + x[0], title: x[1], sub: x[2] }); })))
+      ])));
     }
   });
 
@@ -138,13 +172,13 @@
     };
     var on = h("input", { type: "checkbox", id: "shared-on", checked: SH.on(), onchange: function () { SH.setOn(on.checked); BN.route(true); } });
     var rows = Object.keys(SH.FIELDS).map(function (k) {
-      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, [k in v ? show[k](v[k]) : h("span", { class: "mut" }, ["noch nicht festgelegt, jeder Rechner nutzt seinen Wert"])])]);
+      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, [k in v ? show[k](v[k]) : h("span", { class: "mut" }, ["je Rechner"])])]);
     });
     return h("section", { class: "card", id: "gemeinsam" }, [h("h2", {}, ["Gemeinsame Annahmen"]),
-      h("p", { class: "mut sm" }, ["Kursmodell, eigene Kursannahmen, Inflation und Steuer gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Der Faktor fürs untere Band gilt ohnehin überall."]),
+      h("p", { class: "mut sm" }, ["Kursmodell, eigene Kursannahmen, Inflation und Steuer gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Steht hier „je Rechner“, ist noch nichts festgelegt. Der Faktor fürs untere Band gilt ohnehin überall."]),
       h("label", { class: "chk" }, [on, " Annahmen in allen Rechnern gemeinsam verwenden"]),
       SH.on() ? h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("tbody", {}, rows)])])]) : null,
-      SH.on() ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); } }, ["Gemeinsame Werte vergessen"]) : null]);
+      SH.on() && Object.keys(v).length ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); } }, ["Gemeinsame Werte vergessen"]) : null]);
   }
 
   BN.page("daten", {
@@ -154,7 +188,7 @@
       el.appendChild(h("header", { class: "phead" }, [h("h1", {}, ["Meine Daten"]), h("p", { class: "lead" }, [BN.server.on ? "Deine Daten liegen im Home-Assistant-Add-on. Eine zusätzliche Sicherung als Datei schadet nie." : "Alles liegt nur in diesem Browser. Sichere es ab und zu als Datei."])]));
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, [plans.length + " gespeicherte Pläne (max. " + BN.plans.MAX + ")"]),
         plans.length ? h("ul", { class: "plist" }, plans.map(function (p) {
-          return h("li", {}, [h("a", { href: "#" + p.type, onclick: function () { BN.store.set("in:" + p.type, p.inputs); BN.store.set("plan:" + p.type, p.id); } }, [p.name]),
+          return h("li", {}, [h("a", { href: "#" + p.type, onclick: function () { openPlan(p); } }, [p.name]),
             h("small", { class: "mut" }, [" " + ((pages[p.type] || {}).title || p.type) + " · " + new Date(p.updated).toLocaleDateString("de-DE")]),
             h("button", { class: "lnk", onclick: function () { BN.plans.remove(p.id); BN.route(true); } }, ["Löschen"])]);
         })) : h("p", { class: "mut" }, ["Noch keine Pläne gespeichert."])]));
@@ -203,7 +237,7 @@
         h("div", { class: "row" }, [
           h("button", { class: "btn pri", onclick: function () { BN.ui.download("hodlhafen-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", BN.plans.exportAll()); } }, ["Als Datei sichern"]),
           h("button", { class: "btn", onclick: function () { BN.ui.copyText(BN.plans.exportAll()); } }, ["Sicherung kopieren"])]),
-        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ überschreibt Käufe, Wallets, Steuerregeln, Monatseinträge und Gesamtvermögen mit der Sicherung; Pläne werden ergänzt."]), file, ta,
+        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ überschreibt Käufe, Wallets, Steuerregeln, Monatseinträge und Gesamtvermögen mit der Sicherung; Pläne werden ergänzt."]), h("div", { class: "row" }, [file]), ta,
         h("div", { class: "row" }, [
           h("button", { class: "btn", onclick: function () { try { var n = BN.plans.importAll(ta.value, "merge"); BN.ui.toast("Ergänzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ergänzen"]),
           h("button", { class: "btn ghost", onclick: function (ev) {
@@ -237,6 +271,8 @@
         document.addEventListener("visibilitychange", resync);
       }
     } catch (e) { }
+    document.getElementById("navbg").addEventListener("click", function () { openMenu(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") openMenu(false); });
     window.addEventListener("hashchange", function () { BN.route(); });
     watchDevices();
     BN.server.init(function () {

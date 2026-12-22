@@ -1,3 +1,16 @@
+## 1.18.0
+
+Oberfläche überarbeitet, mit dem Gesamtvermögen als Vorbild:
+
+- Übersicht: Die Startseite zeigt jetzt deine eigenen Zahlen (Wert und Gewinn, steuerfreier Bestand, Gesamtvermögen, gespeicherte Pläne) und den Markt. Ohne eigene Daten bleibt der Einstieg über den Plan-Assistenten.
+- Handy: Leiste am unteren Rand mit Übersicht, Käufe, Vermögen, Chart und Menü. Kennzahlen stehen zu zweit nebeneinander, dadurch sind die Seiten kürzer. Tippen neben das Menü schließt es.
+- Rechner: Der Satz mit deinen wichtigsten Angaben steht direkt über dem Ergebnis. Bei „Weitere Angaben“ bleibt das Ergebnis am unteren Rand sichtbar, während du Werte änderst.
+- Meine Käufe: Buchungen als Liste, die zum Ändern, Duplizieren und Löschen aufklappt. Am Handy gilt das auch für „Alle Buchungen“ statt der breiten Tabelle.
+- „Alle Seiten“ als kompakte, gruppierte Liste mit Beschreibung zu jeder Seite.
+- Einheitliche Umschalter, gefüllte Punkte in den Diagramm-Legenden, keine schräg gestellten Jahreszahlen mehr. Die Linienauswahl im Chart ist am Handy eingeklappt.
+- Beträge: Minus steht überall vor dem Währungszeichen (−€ 1.213 statt € -1.213), und Betrag und Zeichen werden nicht mehr am Zeilenende getrennt.
+- Behoben: Der Hinweis „Keine Ereignisse in diesem Zeitraum“ in den Live-News stand in einer sehr schmalen Spalte. Auf „Meine Daten“ war die Tabelle der gemeinsamen Annahmen am Handy abgeschnitten.
+
 ## 1.17.5
 
 Datensicherheit:

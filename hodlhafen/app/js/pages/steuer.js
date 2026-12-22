@@ -143,7 +143,7 @@
     ".st-mg{display:none}.st-menu button{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:6px 12px;flex:0 0 auto}}",
     ".st-sent{font:400 clamp(18px,2vw,22px)/1.6 Spectral,serif;max-width:62ch;margin:4px 0 8px}",
     ".st-demo{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:light-dark(#fff5d6,#2c2508);border-left:4px solid var(--btc);padding:8px 12px;border-radius:8px;margin:8px 0}",
-    ".st-hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}",
+    ".st-hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;align-items:start}",
     ".st-hint{background:var(--bg2);border-radius:10px;padding:14px}.st-hint h3{margin:0 0 6px;font-size:17px}.st-hint ul{margin:6px 0 0;padding-left:18px}.st-hint li{margin:4px 0}",
     ".st-hint.good{border-left:4px solid var(--good)}.st-hint.bad{border-left:4px solid var(--bad)}",
     ".st-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:6px 0}.st-bar span{display:block;height:100%}",
@@ -164,7 +164,7 @@
   var F = function () { return BN.fmt; };
   function money(v) { return F().money(v); }
   function btcF(v) { return F().btc(v, Math.abs(v) >= 1 ? 4 : 6); }
-  function pctR(r) { return F().num(r * 100, r * 100 % 1 ? 1 : 0) + " %"; }
+  function pctR(r) { return F().num(r * 100, r * 100 % 1 ? 1 : 0) + "\u00a0%"; }
   function tone(v) { return v > 0 ? "c-good" : v < 0 ? "c-bad" : ""; }
   var STATUS = { free: "steuerfrei", soon: "bald frei", taxable: "steuerpflichtig" };
   function badge(st) { return h("span", { class: "st-badge " + st }, [STATUS[st]]); }

@@ -69,27 +69,27 @@
   function suffix(fd) { return fd.suffix != null ? fd.suffix : fd.type === "money" ? f().sym() : fd.type === "btc" ? "BTC" : fd.type === "pct" ? "%" : ""; }
 
   function input(fd, I, onChange, inline) {
-    var v = I[fd.id];
+    var v = I[fd.id], domId = (inline ? "s-" : "f-") + fd.id;   // Satz und Formular können dasselbe Feld zeigen
     if (fd.type === "select") {
-      var s = h("select", { id: "f-" + fd.id, class: inline ? "inl" : "", "aria-label": fd.label, onchange: function () { onChange(fd.id, s.value); } },
+      var s = h("select", { id: domId, class: inline ? "inl" : "", "aria-label": fd.label, onchange: function () { onChange(fd.id, s.value); } },
         fd.options.map(function (o) { return h("option", { value: o.v, selected: String(o.v) === String(v) }, [o.l]); }));
       return s;
     }
     if (fd.type === "seg") {
       return h("div", { class: "seg", role: "group", "aria-label": fd.label }, fd.options.map(function (o) {
-        return h("button", { type: "button", class: String(o.v) === String(v) ? "on" : "", onclick: function () { deferChange(function () { onChange(fd.id, o.v); }); } }, [o.l]);
+        return h("button", { type: "button", class: String(o.v) === String(v) ? "on" : "", "aria-pressed": String(o.v) === String(v) ? "true" : "false", onclick: function () { deferChange(function () { onChange(fd.id, o.v); }); } }, [o.l]);
       }));
     }
     if (fd.type === "check") {
-      var c = h("input", { type: "checkbox", id: "f-" + fd.id, checked: !!v, onchange: function () { onChange(fd.id, c.checked); } });
+      var c = h("input", { type: "checkbox", id: domId, checked: !!v, onchange: function () { onChange(fd.id, c.checked); } });
       return h("label", { class: "chk" }, [c, " " + (fd.text || fd.label)]);
     }
     if (fd.type === "text") {
-      var t = h("input", { id: "f-" + fd.id, value: v == null ? "" : v, class: inline ? "inl" : "", onchange: function () { onChange(fd.id, t.value); } });
+      var t = h("input", { id: domId, value: v == null ? "" : v, class: inline ? "inl" : "", onchange: function () { onChange(fd.id, t.value); } });
       return t;
     }
     var el = h("input", {
-      id: "f-" + fd.id, inputmode: "decimal", class: inline ? "inl" : "", value: shown(fd, v), "aria-label": fd.label,
+      id: domId, inputmode: "decimal", class: inline ? "inl" : "", value: shown(fd, v), "aria-label": fd.label,
       onfocus: function () { el.select(); },
       onchange: function () {
         var n = parseNum(el.value, fd.type); if (!isFinite(n)) { el.value = shown(fd, I[fd.id]); return; }
@@ -137,11 +137,24 @@
     }));
   }
 
+  // Kacheln je Reihe so, dass am Rechner keine einzelne Kachel übrig bleibt (6 → 3+3, 7 → 4+3)
   function kpis(list) {
-    return h("div", { class: "kpis" }, list.map(function (k) {
+    var n = list.length, cols = n <= 5 ? n : n % 3 === 0 ? 3 : 4;
+    return h("div", { class: "kpis", style: "--cols:" + cols }, list.map(function (k) {
       return h("div", { class: "kpi" + (k.tone ? " t-" + k.tone : "") }, [h("span", { class: "kl" }, [k.label]), h("b", {}, [k.value]), k.sub ? h("small", {}, [k.sub]) : null]);
     }));
   }
+
+  /* Liste mit Zeilen wie im Gesamtvermögen: Punkt, Name mit Kurzinfo, Wert rechts, Pfeil.
+     x = {color, title, sub, value, note, tone, href | onclick | body: [Elemente zum Aufklappen], key} */
+  function listRow(x) {
+    var kids = [x.color ? h("span", { class: "lst-dot", style: "background:" + col(x.color) }) : null,
+      h("span", { class: "lst-nm" }, [h("b", {}, [x.title]), x.sub ? h("small", {}, [x.sub]) : null]),
+      x.value != null ? h("span", { class: "lst-v" + (x.tone ? " " + x.tone : "") }, [x.value, x.note ? h("small", {}, [x.note]) : null]) : null];
+    if (x.body) return h("details", { class: "lst-row", "data-k": x.key }, [h("summary", {}, kids), h("div", { class: "lst-body" }, x.body)]);
+    return h(x.href ? "a" : "button", { class: "lst-row lst-link", href: x.href, type: x.href ? null : "button", onclick: x.onclick }, kids);
+  }
+  function listHead(title, total) { return h("div", { class: "lst-gh" }, [h("span", {}, [title]), h("span", {}, [total || ""])]); }
 
   // Tabelle mit Spaltenwahl (gemerkt), editierbaren Zellen
   function table(key, cols, rows, opts) {
@@ -194,6 +207,14 @@
     return getComputedStyle(probe).color || "#888";
   }
   var charts = [];
+  // Legende: Linien als gefüllter Punkt in Linienfarbe statt als blasser Ring
+  function solidLabels(ch) {
+    return root.Chart.defaults.plugins.legend.labels.generateLabels(ch).map(function (it) {
+      var ds = ch.data.datasets[it.datasetIndex], line = (ds.type || ch.config.type) === "line";
+      if (line && ds.borderColor && ds.borderColor !== "transparent" && ds.borderWidth !== 0 && ds.showLine !== false) { it.fillStyle = it.strokeStyle; it.lineWidth = 0; }
+      return it;
+    });
+  }
   function chart(cfg, height) {
     var box = h("div", { class: "chartbox", style: "height:" + (height || 300) + "px" }), cv = h("canvas");
     box.appendChild(cv);
@@ -203,10 +224,15 @@
     var o = cfg.options; o.responsive = true; o.maintainAspectRatio = false; o.animation = false;
     o.interaction = o.interaction || { mode: "index", intersect: false };
     o.plugins = o.plugins || {};
-    o.plugins.legend = Object.assign({ labels: { color: ink, boxWidth: 12, usePointStyle: true } }, o.plugins.legend || {});
+    var lg = o.plugins.legend || {}, lab = Object.assign({ color: ink, boxWidth: 8, boxHeight: 8, padding: 12, usePointStyle: true }, lg.labels || {});
+    if (cfg.type !== "doughnut" && !lab.generateLabels) lab.generateLabels = solidLabels;
+    o.plugins.legend = Object.assign({}, lg, { labels: lab });
     o.plugins.tooltip = Object.assign({}, o.plugins.tooltip || {});
     o.scales = o.scales || {};
-    Object.keys(o.scales).forEach(function (k) { var s = o.scales[k]; s.ticks = Object.assign({ color: ink }, s.ticks || {}); s.grid = Object.assign({ color: grid }, s.grid || {}); });
+    var names = cfg.type === "bar" && !((cfg.data && cfg.data.labels) || []).every(function (l) { return /^[\d\/.]+$/.test(l); });   // Balken mit Namen brauchen jede Beschriftung
+    if (!names && cfg.type !== "doughnut" && !Object.keys(o.scales).some(function (k) { return k.charAt(0) === "x"; })) o.scales.x = {};
+    var flat = !names ? { maxRotation: 0, autoSkipPadding: 14 } : {};   // Jahre und Daten nicht schräg stellen, lieber weniger zeigen
+    Object.keys(o.scales).forEach(function (k) { var s = o.scales[k]; s.ticks = Object.assign({ color: ink }, k.charAt(0) === "x" ? flat : {}, s.ticks || {}); s.grid = Object.assign({ color: grid }, s.grid || {}); });
     setTimeout(function () { if (cv.isConnected) charts.push(new root.Chart(cv, cfg)); }, 0);
     return box;
   }
@@ -319,5 +345,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

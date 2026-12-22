@@ -9,7 +9,7 @@
   var F = function () { return BN.fmt; };
   var TC = function () { return BN.toolcalc; };
   function deDate(iso) { return TC().deDate(iso); }
-  function signPct(v, d) { return v == null || !isFinite(v) ? "–" : (v >= 0 ? "+" : "−") + F().num(Math.abs(v) * 100, d == null ? 1 : d) + " %"; }
+  function signPct(v, d) { return v == null || !isFinite(v) ? "–" : (v >= 0 ? "+" : "−") + F().num(Math.abs(v) * 100, d == null ? 1 : d) + "\u00a0%"; }
 
   var CSS = [
     ".nw-ai{border-left:4px solid var(--acc)}",
@@ -27,7 +27,7 @@
     ".lv-chip{display:inline-block;font-weight:600;font-size:14px;border-radius:999px;padding:2px 10px;margin-top:8px;background:var(--bg2)}.lv-chip.bad{color:var(--bad)}.lv-chip.good{color:var(--good)}",
     ".lv-sum{font-size:17px;line-height:1.6;max-width:75ch;margin:0}",
     ".lv-tl{list-style:none;margin:0;padding:0}.lv-tl>li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line);transition:background .4s}",
-    ".lv-tl>li:first-child{border-top:0}.lv-tl>li.hl{background:var(--acc2)}.lv-tl p{margin:4px 0;max-width:75ch}.lv-tl li.small p{font-size:14.5px;color:var(--mut)}",
+    ".lv-tl>li.none{display:block}.lv-tl>li:first-child{border-top:0}.lv-tl>li.hl{background:var(--acc2)}.lv-tl p{margin:4px 0;max-width:75ch}.lv-tl li.small p{font-size:14.5px;color:var(--mut)}",
     ".lv-time{font-size:13px;color:var(--mut);padding-top:3px}.lv-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}",
     ".lv-n{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:700;color:#fff;background:var(--mut)}.lv-n.bad{background:var(--bad)}.lv-n.good{background:var(--good)}",
     ".lv-n.ring{background:transparent;color:var(--ink);border:2px solid var(--mut)}.lv-n.ring.bad{border-color:var(--bad)}.lv-n.ring.good{border-color:var(--good)}",
@@ -336,7 +336,7 @@
             .concat((e.sources || []).map(function (s) { return h("a", { href: s.link, target: "_blank", rel: "noopener noreferrer", title: s.title }, [s.source + " ↗"]); })))
         ])]));
     });
-    if (!list.length) ul.appendChild(h("li", {}, [h("div", {}, [h("p", { class: "mut" }, [d.running ? "Ereignisse erscheinen, sobald die Analyse fertig ist." : "Keine Ereignisse in diesem Zeitraum. Das Archiv wächst ab der Installation: Ältere Zeiträume füllen sich mit der Zeit."])])]));
+    if (!list.length) ul.appendChild(h("li", { class: "none" }, [h("div", {}, [h("p", { class: "mut" }, [d.running ? "Ereignisse erscheinen, sobald die Analyse fertig ist." : "Keine Ereignisse in diesem Zeitraum. Das Archiv wächst ab der Installation: Ältere Zeiträume füllen sich mit der Zeit."])])]));
     tl.appendChild(ul);
     wrap.appendChild(tl);
 

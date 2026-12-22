@@ -85,7 +85,7 @@
       S.res = res;
       el.innerHTML = "";
       el.appendChild(head());
-      el.appendChild(planBar(I, res));
+      el.appendChild(sentenceBlock());
       var hero = cfg.hero(res, I);
       el.appendChild(h("section", { class: "result" }, [
         h("div", { class: "hero t-" + (hero.tone || "neutral") }, [
@@ -94,8 +94,9 @@
         horizonNote(I, res),
         BN.ui.kpis(cfg.kpis(res, I))
       ]));
+      el.appendChild(planBar(I, res));
       el.appendChild(viewBlock(res, I));
-      el.appendChild(inputsBlock(I));
+      el.appendChild(inputsBlock(I, hero));
       if (cfg.extra) { var x = cfg.extra(res, I, set); if (x) el.appendChild(x); }
       if (cfg.stress) el.appendChild(stressTeaser(I, res));
       el.appendChild(h("p", { class: "disc" }, ["Projektion, keine Prognose. Keine Anlage-, Steuer- oder Rechtsberatung. Alle Angaben dienen der Veranschaulichung."]));
@@ -150,10 +151,11 @@
 
     function viewBlock(res, I) {
       var box = h("section", { class: "card" });
-      box.appendChild(BN.ui.tabs([{ id: "chart", label: "Diagramm" }, { id: "table", label: "Tabelle" }], function (v) { S.view = v; BN.store.set("view:" + cfg.id, v); draw(); }, S.view));
+      var bar = h("div", { class: "ihead" }), cs = S.view === "chart" ? cfg.charts(res, I) : [];
+      box.appendChild(bar);
+      bar.appendChild(BN.ui.tabs([{ id: "chart", label: "Diagramm" }, { id: "table", label: "Tabelle" }], function (v) { S.view = v; BN.store.set("view:" + cfg.id, v); draw(); }, S.view));
       if (S.view === "chart") {
-        var cs = cfg.charts(res, I);
-        if (cs.length > 1) box.appendChild(BN.ui.tabs(cs.map(function (c, i) { return { id: i, label: c.label }; }), function (i) { S.chartTab = i; draw(); }, S.chartTab));
+        if (cs.length > 1) bar.appendChild(BN.ui.tabs(cs.map(function (c, i) { return { id: i, label: c.label }; }), function (i) { S.chartTab = i; draw(); }, S.chartTab));
         var c = cs[Math.min(S.chartTab, cs.length - 1)];
         box.appendChild(BN.ui.chart(c.config, c.height));
         if (c.note) box.appendChild(h("p", { class: "mut sm" }, [c.note]));
@@ -163,18 +165,22 @@
       return box;
     }
 
-    function inputsBlock(I) {
-      var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Deine Angaben"]),
+    // Die wichtigsten Angaben als Satz, direkt über dem Ergebnis
+    function sentenceBlock() {
+      var fields = cfg.fields(S.I), parts = cfg.sentence(S.I), ids = parts.filter(function (x) { return x && x.f; }).map(function (x) { return x.f; });
+      var box = h("section", { class: "card ask" }, [BN.ui.sentence(parts, fields, S.I, set)]);
+      fields.forEach(function (g) { g.items.forEach(function (x) { if (x.mine && ids.indexOf(x.id) >= 0) { var mb = BN.ui.mineBtn(x, S.I, set); if (mb) box.appendChild(h("p", { class: "mine-row" }, [mb])); } }); });
+      return box;
+    }
+    function inputsBlock(I, hero) {
+      var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Weitere Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
         h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { S.I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {})); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
       var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom"; });
       if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return SHARED[k].label; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
-        " gelten gemeinsam für alle Rechner. Änderst du sie hier, übernehmen die anderen Rechner sie. ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
+        (shared.length > 1 ? " gelten" : " gilt") + " gemeinsam für alle Rechner. Eine Änderung hier übernehmen auch die anderen. ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
       var fields = cfg.fields(S.I); S.I.plFloor = BN.model.PL.floor;
       if (S.mode === "simple") {
-        box.appendChild(BN.ui.sentence(cfg.sentence(S.I), fields, S.I, set));
-        var sp = cfg.sentence(S.I).filter(function (x) { return x && x.f; }).map(function (x) { return x.f; });
-        fields.forEach(function (g) { g.items.forEach(function (x) { if (x.mine && sp.indexOf(x.id) >= 0) { var mb = BN.ui.mineBtn(x, S.I, set); if (mb) box.appendChild(h("p", { class: "mine-row" }, [mb])); } }); });
         box.appendChild(h("div", { class: "two" }, [
           BN.ui.form(fields.filter(function (g) { return g.inSimple; }), S.I, set),
           whatIf()
@@ -185,6 +191,8 @@
       }
       box.appendChild(customBlock());
       if (cfg.events) box.appendChild(eventsBlock());
+      // Ergebnis bleibt beim Ändern der Angaben im Blick
+      box.appendChild(h("div", { class: "nowbar t-" + (hero.tone || "neutral"), "aria-live": "polite" }, [h("b", {}, [hero.value]), h("span", {}, [hero.label])]));
       return box;
     }
     function whatIf() {
@@ -330,8 +338,8 @@
         var ov = BN.stress.overview(cfg, I), sel = ov.list.find(function (s) { return s.id === pick; }) || ov.list[1];
         body.appendChild(BN.ui.kpis([
           { label: "Szenarien gehalten", value: ov.held + " von " + ov.list.length, sub: "feste Szenarien", tone: ov.held === ov.list.length ? "good" : ov.held >= 3 ? "warn" : "bad" },
-          { label: "Belastungsgrenze", value: ov.limit <= 0 ? "kein Puffer" : "−" + Math.round(ov.limit * 100) + " %", sub: ov.limitYear ? "zusätzlicher Absturz im ungünstigsten Jahr (" + ov.limitYear + ")" : "", tone: ov.limit <= 0 ? "bad" : ov.limit < 0.5 ? "warn" : "good" },
-          { label: "Monte Carlo", value: mc ? Math.round(mc.rate * 100) + " %" : "–", sub: mc ? "von 10.000 Verläufen gehen auf" : "noch nicht gerechnet" }
+          { label: "Belastungsgrenze", value: ov.limit <= 0 ? "kein Puffer" : "−" + Math.round(ov.limit * 100) + "\u00a0%", sub: ov.limitYear ? "zusätzlicher Absturz im ungünstigsten Jahr (" + ov.limitYear + ")" : "", tone: ov.limit <= 0 ? "bad" : ov.limit < 0.5 ? "warn" : "good" },
+          { label: "Monte Carlo", value: mc ? Math.round(mc.rate * 100) + "\u00a0%" : "–", sub: mc ? "von 10.000 Verläufen gehen auf" : "noch nicht gerechnet" }
         ]));
         body.appendChild(h("h3", {}, ["Dein Plan gegen: " + sel.label]));
         body.appendChild(BN.ui.chart(lineCfg([{ label: "Plan", data: cfg.stress.value(plan), color: "grey" }, { label: sel.label, data: cfg.stress.value(sel.res), color: "bad" }]), 260));
@@ -374,7 +382,7 @@
         var go = h("button", { class: "btn pri", onclick: function () { go.textContent = "Rechne …"; go.disabled = true; setTimeout(function () { var t = Date.now(); mc = BN.stress.monteCarlo(cfg, I); mc.ms = Date.now() - t; draw(); }, 30); } }, [mc ? "Neu rechnen (10.000 Kursverläufe)" : "Monte Carlo starten (10.000 Kursverläufe)"]);
         body.appendChild(h("div", { class: "row" }, [go, mc ? h("span", { class: "mut sm" }, [" 10.000 Kursverläufe in " + (mc.ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Sekunden gerechnet."]) : null]));
         if (mc) {
-          body.appendChild(h("div", { class: "hero t-" + (mc.rate >= 0.8 ? "good" : mc.rate >= 0.5 ? "warn" : "bad") }, [h("div", { class: "hv" }, [Math.round(mc.rate * 100) + " %"]), h("div", { class: "hl" }, [cfg.stress.mcLabel])]));
+          body.appendChild(h("div", { class: "hero t-" + (mc.rate >= 0.8 ? "good" : mc.rate >= 0.5 ? "warn" : "bad") }, [h("div", { class: "hv" }, [Math.round(mc.rate * 100) + "\u00a0%"]), h("div", { class: "hl" }, [cfg.stress.mcLabel])]));
           var q = mc.q;
           var bandCfg = { type: "line", data: { labels: years, datasets: [
             { label: "90 %", data: q[4], borderColor: "transparent", backgroundColor: "rgba(47,158,68,.18)", pointRadius: 0, fill: "+1" },
@@ -702,7 +710,7 @@
     var ul = h("ul");
     fields.forEach(function (g) { g.items.forEach(function (x) {
       if (x.show && !x.show(I)) return; var v = I[x.id]; if (v == null || typeof v === "object") return;
-      var s = x.options ? (x.options.find(function (o) { return String(o.v) === String(v); }) || {}).l : x.type === "check" ? (v ? "ja" : "nein") : x.type === "money" ? BN.fmt.money(v) : x.type === "pct" ? BN.fmt.num(v, 1) + " %" : x.type === "btc" ? BN.fmt.btc(v, 4) : String(v) + (x.suffix ? " " + x.suffix : "");
+      var s = x.options ? (x.options.find(function (o) { return String(o.v) === String(v); }) || {}).l : x.type === "check" ? (v ? "ja" : "nein") : x.type === "money" ? BN.fmt.money(v) : x.type === "pct" ? BN.fmt.num(v, 1) + "\u00a0%" : x.type === "btc" ? BN.fmt.btc(v, 4) : String(v) + (x.suffix ? " " + x.suffix : "");
       ul.appendChild(h("li", {}, [x.label + ": " + s])); lines.push(x.label + ": " + s);
     }); });
     body.appendChild(ul);

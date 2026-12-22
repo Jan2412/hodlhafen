@@ -37,7 +37,7 @@
           { id: "years", label: "Laufzeit", type: "num", suffix: "Jahre", min: 1, max: 60 }
         ] },
         Object.assign(BN.modelFields(), { inSimple: true }),
-        { label: "Steuern", inSimple: true, open: false, sub: function (I) { return C.COUNTRIES[I.country].label + (I.country === "CH" ? "" : " · " + F.num(I.taxRate, 1) + " %"); }, items: [
+        { label: "Steuern", inSimple: true, open: false, sub: function (I) { return C.COUNTRIES[I.country].label + (I.country === "CH" ? "" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "country", label: "Land", type: "select", options: Object.keys(C.COUNTRIES).map(function (k) { return { v: k, l: C.COUNTRIES[k].label }; }) },
           { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 2, min: 0, max: 60, show: function (I) { return I.country !== "CH"; },
             help: "DE: Einkommensteuersatz inkl. Soli/Kirchensteuer, Standard 26 %. AT: 27,5 %. US vereinfacht 15 % (langfristig 0/15/20 %)." },
@@ -91,7 +91,7 @@
       headline: "Reicht am längsten",
       sellOrBorrow: true,
       goals: [
-        { id: "limit", label: "Mehr Puffer im Crash", heavy: true, name: function () { return "Belastungsgrenze"; }, get: function (r, I, X) { return Math.round(X.limit(I) * 100); }, fmt: function (v) { return v > 0 ? "bis −" + v + " %" : "kein Puffer"; }, diff: function (v) { return v + " Punkte"; }, better: 1 },
+        { id: "limit", label: "Mehr Puffer im Crash", heavy: true, name: function () { return "Belastungsgrenze"; }, get: function (r, I, X) { return Math.round(X.limit(I) * 100); }, fmt: function (v) { return v > 0 ? "bis −" + v + "\u00a0%" : "kein Puffer"; }, diff: function (v) { return v + " Punkte"; }, better: 1 },
         { id: "reach", label: "Geld reicht länger", name: function () { return "Geld reicht bis"; }, get: function (r) { return reachN(r); }, fmt: function (v) { return String(v); }, diff: function (v) { return v + (v === 1 ? " Jahr" : " Jahre"); }, better: 1 },
         { id: "end", label: "Mehr am Ende", name: function (r) { return "Restwert " + r.endYear; }, get: function (r) { return r.totals.valueLeft; }, fmt: F.money, diff: F.money, better: 1 }
       ],
