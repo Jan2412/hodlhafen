@@ -1,3 +1,7 @@
+## 1.25.1
+
+- Stress-Test im DCA-Plan und im Haushaltsplan: „Langer Bärenmarkt“ beginnt jetzt dort, wo er am meisten schadet, also am Planende oder am Ruhestandsbeginn. Bisher lag er am Planbeginn und wirkte zu harmlos. FIRE, Entnahmeplan und Buy Borrow Die rechnen unverändert.
+
 ## 1.25.0
 
 - Buy. Borrow. Die. verkauft keine Bitcoin mehr. Bei „Zinsen jährlich zahlen“ gehen die Zinsen jetzt von deiner Auszahlung ab, und du siehst, was dir zum Leben bleibt. Reicht die Auszahlung nicht, zeigt Stackwise den Fehlbetrag. Alternativ zahlst du die Zinsen aus anderem Einkommen.
