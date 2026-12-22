@@ -28,7 +28,7 @@ except Exception:  # pragma: no cover
 
 import vermoegen as VM
 
-VERSION = "1.23.0"
+VERSION = "1.23.1"
 
 
 def env(name, default=""):
@@ -475,6 +475,18 @@ def backups_list():
     return out
 
 
+def keep_current():
+    """Aktuellen Stand als eigene Sicherung ablegen, bevor er ganz ersetzt wird (unter LOCK aufrufen)."""
+    cur = path("store.json")
+    if not os.path.exists(cur):
+        return
+    os.makedirs(path("backups"), exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y-%m-%dT%H%M%S")
+    with open(cur, "rb") as f, open(os.path.join(path("backups"), "store-%s-vorher.json" % stamp), "wb") as g:
+        g.write(f.read())
+    prune_backups()
+
+
 def backup_restore(name):
     """Sicherung zurückspielen. Der aktuelle Stand wird vorher als eigene Sicherung abgelegt."""
     if not BACKUP_RE.match(name or ""):
@@ -487,15 +499,48 @@ def backup_restore(name):
     if not isinstance(data, dict):
         raise ValueError("Sicherung ist beschädigt")
     with LOCK:
-        cur = path("store.json")
-        if os.path.exists(cur):
-            os.makedirs(path("backups"), exist_ok=True)
-            stamp = dt.datetime.now().strftime("%Y-%m-%dT%H%M%S")
-            with open(cur, "rb") as f, open(os.path.join(path("backups"), "store-%s-vorher.json" % stamp), "wb") as g:
-                g.write(f.read())
-            prune_backups()
+        keep_current()
         save_json("store.json", data, sync=True)
     return {"ok": True, "keys": len(data)}
+
+
+# Vollständige Sicherung: der ganze Datenstand und das News-Archiv, das sich nicht neu laden lässt.
+# Kurse und Marktdaten holt das Add-on selbst wieder.
+def event_key(e):
+    return (e["time"][:10], re.sub(r"\W+", "", e["title"].lower()))
+
+
+ARCHIVE = {"events": ("live_events.json", 5000, "time", event_key),
+           "headlines": ("live_headlines.json", 3000, "date", lambda h: h["link"])}
+
+
+def full_export():
+    with LOCK:
+        return dict({k: load_json(a[0], []) for k, a in ARCHIVE.items()}, store=store_all())
+
+
+def full_import(data):
+    """Ersetzt den Datenstand durch den aus der Datei, der bisherige bleibt als Sicherung. Das Archiv wird ergänzt."""
+    store = data.get("store") if isinstance(data, dict) else None
+    if not isinstance(store, dict) or not store:
+        raise ValueError("Die Datei enthält keinen vollständigen Datenstand")
+    if any(not KEY_RE.match(k) for k in store):
+        raise ValueError("Die Datei enthält ungültige Einträge")
+    if len(json.dumps(store)) > MAX_STORE:
+        raise ValueError("Speicher voll (max. 8 MB)")
+    new = {}
+    for k, (name, limit, when, key) in ARCHIVE.items():
+        try:
+            merged = {key(x): x for x in list(data.get(k) or []) + load_json(name, [])}
+            new[name] = sorted(merged.values(), key=lambda x: x.get(when) or "")[-limit:]
+        except (TypeError, KeyError, AttributeError):
+            raise ValueError("Das News-Archiv in der Datei ist beschädigt")
+    with LOCK:
+        keep_current()
+        save_json("store.json", store, sync=True)
+    for name, rows in new.items():
+        save_json(name, rows, sync=True)
+    return {"ok": True, "keys": len(store)}
 
 
 def store_put(key, value):
@@ -1251,9 +1296,9 @@ def run_live_analysis():
         save_json("live.json", res)
         # Archiv: neue Ereignisse anhängen (gleicher Titel am selben Tag = schon da)
         arc_e = load_json("live_events.json", [])
-        keys = {(x["time"][:10], re.sub(r"\W+", "", x["title"].lower())) for x in arc_e}
+        keys = {event_key(x) for x in arc_e}
         for e in events:
-            k = (e["time"][:10], re.sub(r"\W+", "", e["title"].lower()))
+            k = event_key(e)
             if k not in keys:
                 keys.add(k)
                 arc_e.append(e)
@@ -1363,9 +1408,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def body(self):
+    def body(self, limit=MAX_STORE):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > MAX_STORE:
+        if n > limit:
             raise ValueError("zu groß")
         return json.loads(self.rfile.read(n).decode("utf-8") or "null") if n else None
 
@@ -1387,7 +1432,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 o = options()
                 ready = ai_ready(o)
                 return self.send_json({"addon": True, "version": VERSION, "ha": bool(SUP_TOKEN), "headlines": True, "live": True, "chartAsk": True,
-                                       "news": ready, "backups": True, "haSensors": bool(SUP_TOKEN), "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
+                                       "news": ready, "backups": True, "fullBackup": True, "archive": len(load_json("live_events.json", [])), "haSensors": bool(SUP_TOKEN), "ai_name": PROVIDERS[o["ai_provider"]]["name"] if ready else None,
                                        "ai_model": o["ai_model"] if ready else None, "updated": MARKET.get("updated", {})})
             if p == "/api/market" and method == "GET":
                 return self.send_json(market_payload())
@@ -1411,6 +1456,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if p == "/api/backups/restore" and method == "POST":
                 b = self.body() or {}
                 r = backup_restore(str(b.get("name", "")))
+                threading.Thread(target=ha_publish, daemon=True).start()
+                return self.send_json(r)
+            if p == "/api/export" and method == "GET":
+                return self.send_json(full_export())
+            if p == "/api/import" and method == "POST":
+                r = full_import(self.body(3 * MAX_STORE))
                 threading.Thread(target=ha_publish, daemon=True).start()
                 return self.send_json(r)
             if p == "/api/news" and method == "POST":

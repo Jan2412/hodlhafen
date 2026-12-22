@@ -247,17 +247,32 @@
       var ta = h("textarea", { rows: 6, placeholder: "Sicherung hier einfügen …", style: "width:100%" });
       var file = h("input", { type: "file", accept: ".json,application/json", onchange: function () { var fr = new FileReader(); fr.onload = function () { ta.value = fr.result; }; if (file.files[0]) fr.readAsText(file.files[0]); } });
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Sichern und wiederherstellen"]),
+        h("p", { id: "umfang" }, ["Aktuell gespeichert: " + scope() + "."]),
+        h("p", { class: "mut sm" }, ["Die Datei enthält alles, was du eingetragen hast, auch die Eingaben der Rechner" + (S.on ? " und das News-Archiv. Nur die Add-on-Einstellungen in Home Assistant (KI-Anbieter und Schlüssel) gehören nicht dazu" : "") + "."]),
         h("div", { class: "row" }, [
-          h("button", { class: "btn pri", onclick: function () { BN.ui.download("hodlhafen-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", BN.plans.exportAll()); } }, ["Als Datei sichern"]),
-          h("button", { class: "btn", onclick: function () { BN.ui.copyText(BN.plans.exportAll()); } }, ["Sicherung kopieren"])]),
-        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ überschreibt Käufe, Wallets, Steuerregeln, Monatseinträge und Gesamtvermögen mit der Sicherung; Pläne werden ergänzt."]), h("div", { class: "row" }, [file]), ta,
+          h("button", { class: "btn pri", onclick: function () { BN.plans.exportFull().then(function (t) { BN.ui.download("hodlhafen-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", t); }).catch(function (e) { BN.ui.toast("Sichern fehlgeschlagen: " + e.message); }); } }, ["Als Datei sichern"]),
+          h("button", { class: "btn", onclick: function () { BN.plans.exportFull().then(BN.ui.copyText).catch(function (e) { BN.ui.toast("Sichern fehlgeschlagen: " + e.message); }); } }, ["Sicherung kopieren"])]),
+        h("p", { class: "mut sm" }, ["Wiederherstellen: Datei wählen oder Text einfügen. „Ergänzen“ behält alles Vorhandene und fügt nur Neues hinzu. „Ersetzen“ stellt den kompletten Stand aus der Datei wieder her. Sicherungen aus Versionen vor 1.23.1 enthalten nur Käufe, Wallets, Steuerregeln, Monatseinträge, Gesamtvermögen und Pläne."]), h("div", { class: "row" }, [file]), ta,
         h("div", { class: "row" }, [
           h("button", { class: "btn", onclick: function () { try { var n = BN.plans.importAll(ta.value, "merge"); BN.ui.toast("Ergänzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ergänzen"]),
           h("button", { class: "btn ghost", onclick: function (ev) {
             var b = ev.currentTarget; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Wirklich ersetzen? Nochmal klicken"; return; }
-            try { var n = BN.plans.importAll(ta.value, "replace"); BN.ui.toast("Ersetzt – " + n + " Pläne vorhanden"); BN.route(true); } catch (e) { BN.ui.toast(e.message); } } }, ["Ersetzen …"])])]));
+            b.disabled = true;
+            BN.plans.replaceAll(ta.value).then(function (reload) {
+              if (!reload) { BN.ui.toast("Ersetzt"); BN.route(true); return; }
+              BN.ui.toast("Alles wiederhergestellt – lade neu …"); setTimeout(function () { location.reload(); }, 600);
+            }).catch(function (e) { b.disabled = false; BN.ui.toast("Wiederherstellen fehlgeschlagen: " + e.message); }); } }, ["Ersetzen …"])])]));
     }
   });
+
+  // Umfang des Datenstands, um ihn nach dem Wiederherstellen zu vergleichen
+  function scope() {
+    var S = BN.server, v = BN.store.get("vermoegen", null), n = function (x, one, many) { return x + " " + (x === 1 ? one : many); };
+    var out = [n(BN.store.get("purchases", []).length, "Buchung", "Buchungen"), n(BN.store.get("wallets", []).length, "Wallet", "Wallets"), n(BN.plans.all().length, "Plan", "Pläne"),
+      n(v && Array.isArray(v.items) ? v.items.length : 0, "Posten", "Posten") + " im Gesamtvermögen"];
+    if (S.on && S.info.archive != null) out.push(n(S.info.archive, "Ereignis", "Ereignisse") + " im News-Archiv");
+    return out.join(" · ");
+  }
 
   /* Im Home-Assistant-Add-on (Ingress, gleiche Herkunft) Hell/Dunkel und die Grundfarben des aktiven HA-Themes übernehmen */
   var HA_VARS = { "--bg": "--primary-background-color", "--card": "--card-background-color", "--nav": "--sidebar-background-color",

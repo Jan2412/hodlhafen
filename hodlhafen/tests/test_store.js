@@ -24,7 +24,9 @@ async function open(srv, disk) {
     if (closed || srv.down) throw new Error("Netz weg");
     const method = (o && o.method) || "GET", answer = (j, status) => ({ ok: !status, status: status || 200, json: async () => (j === null ? null : clone(j)) });
     const key = (url.match(/api\/store\/(.+)$/) || [])[1];
-    if (/api\/info/.test(url)) return answer({ addon: true });
+    if (/api\/info/.test(url)) return answer({ addon: true, fullBackup: true });
+    if (/api\/export/.test(url)) return answer({ store: srv.store, events: srv.events || [], headlines: [] });
+    if (/api\/import/.test(url)) { const b = JSON.parse(o.body); srv.store = b.store; srv.events = b.events; return answer({ ok: true }); }
     if (/api\/market/.test(url)) return answer(null);
     if (key) {
       if (srv.refuse) return answer({ error: "voll" }, 400);
@@ -154,6 +156,20 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(start("bbd").btc === 0.6, "Bestand wächst auch nach einer anderen Änderung mit", start("bbd"));
   B.store.set("in:bbd", { btc: 2, inflation: 0 }); B.store.set("plan:bbd", "p1");
   ok(start("bbd").btc === 2 && start("bbd").inflation === 0, "geöffneter Plan bleibt unverändert", start("bbd"));
+
+  // Vollständige Sicherung: jeder Schlüssel kommt an, auch solche, die die einzelnen Listen nicht kennen
+  {
+    const all = { purchases: [{ id: "a", type: "buy", date: "2026-01-02" }], wallets: [{ id: "w" }], plans: [{ id: "p", type: "dca" }], vermoegen: { items: [{ id: "e", txs: [1] }], history: { "2026-01": 5 } }, "in:fire": { btc: 1 }, "shared:assumptions": { on: true }, "breakeven:positions": [2], "pl:floor": 0.35, cur: "CHF" };
+    const from = addon(clone(all)); from.events = [{ title: "E" }]; const o1 = await open(from, {});
+    o1.BN.store.set("in:bbd", { btc: 2 }); const t = await o1.BN.plans.exportFull();   // die noch offene Änderung muss mit
+    all["in:bbd"] = { btc: 2 };
+    const to = addon({ purchases: [{ id: "weg" }], alt: 1 }), dk = {}, o2 = await open(to, dk);
+    ok(await o2.BN.plans.replaceAll(t) === true && JSON.stringify(Object.entries(to.store).sort()) === JSON.stringify(Object.entries(all).sort()) && to.events.length === 1, "Vollsicherung: alles übernommen", to.store);
+    ok(!Object.keys(dk).length && ids((await open(to, dk)).BN.store.get("purchases")) === "a", "Vollsicherung: Browser-Zwischenspeicher frisch", dk);
+    from.down = true; o1.BN.store.set("cur", "EUR"); let err = null; try { await o1.BN.plans.exportFull(); } catch (e) { err = e; }
+    ok(err, "Vollsicherung: keine Datei, solange Änderungen fehlen");
+    const o3 = await open(addon(), {}); ok(await o3.BN.plans.replaceAll(o1.BN.plans.exportAll()) === false && ids(o3.BN.store.get("purchases")) === "a", "ältere Sicherung weiter lesbar");
+  }
 
   // Werte aus dem Gesamtvermögen
   let w = { etf: 84000.4, etfSave: 250, rent: null, konto: 9000 }; const X = { EUR: 1, USD: 1.2 };
