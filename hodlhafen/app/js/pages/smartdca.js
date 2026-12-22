@@ -40,13 +40,13 @@
 
       var fx = r.fixed, s = r.smart, better = r.moreValue >= 0;
       el.appendChild(h("section", { class: "result" }, [
-        h("div", { class: "hero t-" + (better ? "good" : "bad") }, [h("div", { class: "hv" }, [(r.moreValue >= 0 ? "+" : "−") + F().num(Math.abs(r.moreValue) * 100, 1) + " %"]),
+        h("div", { class: "hero t-" + (better ? "good" : "bad") }, [h("div", { class: "hv" }, [(r.moreValue >= 0 ? "+" : "−") + F().num(Math.abs(r.moreValue) * 100, 1) + "\u00a0%"]),
           h("div", { class: "hl" }, ["Bewertungsplan gegen festen Sparplan"]),
           h("p", {}, ["Mit " + F().money(fx.invested, cur) + " Einsatz seit " + MON[sm - 1] + " " + sy + " hätte der Bewertungsplan heute " + F().money(s.value, cur) + " statt " + F().money(fx.value, cur) + (s.cash > 1 ? " (davon " + F().money(s.cash, cur) + " Reserve)" : "") + "."])]),
         BN.ui.kpis([
           { label: "Fester Sparplan", value: F().btc(fx.btc, 4), sub: "Ø Kaufkurs " + F().money(fx.avg, cur) },
           { label: "Bewertungsplan", value: F().btc(s.btc, 4), sub: "Ø Kaufkurs " + F().money(s.avg, cur), tone: r.moreBtc >= 0 ? "good" : "bad" },
-          { label: "Mehr Bitcoin", value: (r.moreBtc >= 0 ? "+" : "−") + F().num(Math.abs(r.moreBtc) * 100, 1) + " %", sub: F().btc(s.btc - fx.btc, 4) },
+          { label: "Mehr Bitcoin", value: (r.moreBtc >= 0 ? "+" : "−") + F().num(Math.abs(r.moreBtc) * 100, 1) + "\u00a0%", sub: F().btc(s.btc - fx.btc, 4) },
           { label: "Größte Reserve", value: F().money(s.maxCash, cur), sub: "zwischendurch nicht investiert" }
         ])]));
 

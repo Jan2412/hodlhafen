@@ -30,7 +30,7 @@
   function fmtDate(d) { return d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4); }
   function btcF(v) { return F().btc(v, Math.abs(v) >= 1 ? 4 : 6); }
   function sbtc(v) { return (v > 0 ? "+" : v < 0 ? "−" : "±") + F().num(Math.abs(v), Math.abs(v) >= 1 ? 4 : 6) + " BTC"; }
-  function spct(v) { return (v > 0 ? "+" : v < 0 ? "−" : "±") + F().num(Math.abs(v) * 100, 1) + " %"; }
+  function spct(v) { return (v > 0 ? "+" : v < 0 ? "−" : "±") + F().num(Math.abs(v) * 100, 1) + "\u00a0%"; }
   var STAT = {
     ahead: { t: "Vor dem Plan", tone: "good" }, ontrack: { t: "Im Plan", tone: "good" }, behind: { t: "Etwas hinter dem Plan", tone: "warn" }, far: { t: "Deutlich hinter dem Plan", tone: "bad" }, none: { t: "Noch keine Daten", tone: "neutral" }
   };

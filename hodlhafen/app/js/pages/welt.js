@@ -84,11 +84,11 @@
     function sliders(W) {
       var box = h("div", { class: "wl-sl" });
       A().CLASSES.forEach(function (c, i) {
-        var part = W.parts[i], val = h("b", {}, [F().num(part.share * 100, 0) + " %"]), amt = h("small", {}, [bio(part.inflow)]);
+        var part = W.parts[i], val = h("b", {}, [F().num(part.share * 100, 0) + "\u00a0%"]), amt = h("small", {}, [bio(part.inflow)]);
         var r = h("input", { type: "range", min: 0, max: c.max, step: 1, value: Math.round(part.share * 100), "aria-label": "Anteil " + c.label + " in Prozent",
-          oninput: function () { val.textContent = r.value + " %"; amt.textContent = bio(+r.value / 100 * c.size * 1e12); },
+          oninput: function () { val.textContent = r.value + "\u00a0%"; amt.textContent = bio(+r.value / 100 * c.size * 1e12); },
           onchange: function () { S.shares = Object.assign({}, S.shares); S.shares[c.id] = +r.value; save(); draw(); } });
-        box.appendChild(h("div", { class: "wl-row" }, [h("span", { class: "nm" }, [c.label, h("small", {}, [bio(c.size * 1e12) + " · max. " + c.max + " %"])]), r, val, amt]));
+        box.appendChild(h("div", { class: "wl-row" }, [h("span", { class: "nm" }, [c.label, h("small", {}, [bio(c.size * 1e12) + " · max. " + c.max + "\u00a0%"])]), r, val, amt]));
       });
       return h("section", { class: "card" }, [h("h2", {}, ["Wie viel fließt in Bitcoin?"]), h("p", { class: "mut sm" }, ["Anteil der jeweiligen Anlageklasse, der in Bitcoin umgeschichtet wird. Rechts der Betrag."]), box]);
     }

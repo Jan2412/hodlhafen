@@ -206,7 +206,7 @@
   };
 
   function fd(d) { return d ? d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) : "–"; }
-  function fb(v) { return v == null || !isFinite(v) ? "–" : (+v).toLocaleString("de-DE", { minimumFractionDigits: 4, maximumFractionDigits: 8 }); }
+  function fb(v) { return v == null || !isFinite(v) ? "–" : (+v).toLocaleString("de-DE", { minimumFractionDigits: 8, maximumFractionDigits: 8 }); }
   K.fd = fd; K.fb = fb;
 
   if (typeof document === "undefined" || !BN.page) return;
@@ -222,7 +222,7 @@
     ["Ausgeben", [["backup", "Als Datei sichern"], ["csv", "CSV-Export"], ["report", "Bericht"]]]
   ];
   var CSS = ".kf-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}" +
-    ".kf-sentence{font:400 clamp(19px,2.2vw,24px)/1.5 Spectral,serif;max-width:62ch;margin:6px 0 4px}.kf-sentence b{font-weight:600}" +
+    ".kf-sentence{font:400 clamp(19px,2.2vw,24px)/1.5 Spectral,serif;max-width:62ch;margin:16px 0 4px}.kf-sentence b{font-weight:600}" +
     ".kf-demo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:light-dark(#fff5d6,#2c2508);border:1px dashed var(--warn);border-radius:10px;padding:10px 14px;margin:10px 0}" +
     ".kf-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start;margin-top:8px}" +
     ".kf-menu{position:sticky;top:72px;display:flex;flex-direction:column;gap:2px;background:var(--bg2);border-radius:12px;padding:10px}" +
@@ -256,13 +256,13 @@
     ".kf-wcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}.kf-wcard h3{margin:0 0 4px}" +
     ".kf-pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg2);border-radius:8px;padding:10px;max-height:280px;overflow:auto}" +
     ".kf-rep table{margin:8px 0 16px}.kf-rep h3{margin-top:14px}" +
-    "@media(max-width:600px){.p-kaeufe .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-kaeufe .kpi b{font-size:19px}.kf-list li{align-items:flex-start}}";
+    "@media(max-width:600px){.kf-list li{align-items:flex-start}}";
   function injectCSS() { if (document.getElementById("kf-css")) return; var s = document.createElement("style"); s.id = "kf-css"; s.textContent = CSS; document.head.appendChild(s); }
 
   function cur() { return BN.state.cur; }
   function today() { return L().today(); }
   function money(v, c, dec) { return F().money(v, c || cur(), dec); }
-  function signed(v, c) { return (v > 0 ? "+" : v < 0 ? "−" : "") + money(Math.abs(v), c).replace(/^-/, ""); }
+  function signed(v, c) { return (v > 0 ? "+" : "") + money(v, c); }
   function pnum(v, style) { var n = BN.csvimport ? BN.csvimport.parseNumber(v, style || "auto") : BN.ui.parseNum(v); return isFinite(n) ? n : null; }
   function typeLabel(t) { return (L().TYPES[t] || {}).label || t; }
   function tag(t) { return h("span", { class: "kf-tag " + t }, [typeLabel(t)]); }
@@ -425,7 +425,7 @@
       el.appendChild(charts());
       var recent = D.txs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, 6);
       el.appendChild(h("div", { class: "kf-two" }, [
-        h("section", { class: "card" }, [h("h2", {}, ["Letzte Buchungen"]), h("ul", { class: "kf-list" }, recent.map(txItem)),
+        h("section", { class: "card" }, [h("h2", {}, ["Letzte Buchungen"]), h("div", { class: "lst" }, recent.map(function (t) { return txItem(t); })),
           h("button", { class: "lnk", onclick: function () { go("detail", "all"); } }, ["Alle " + D.txs.length + " Buchungen ansehen"])]),
         h("section", { class: "card" }, [h("h2", {}, ["Wallets"]), walletBars(), h("button", { class: "lnk", onclick: function () { go("detail", "wallets"); } }, ["Wallets verwalten"])])
       ]));
@@ -434,12 +434,13 @@
       var w = K.walletName(D.ws, t.wallet) + (t.type === "transfer" ? " → " + K.walletName(D.ws, t.toWallet) : "");
       return fd(t.date) + " · " + w + (t.fiat != null && t.type !== "transfer" ? " · " + money(t.fiat, t.cur || cur(), 2) : "");
     }
-    function txItem(t) {
-      var sg = (L().TYPES[t.type] || {}).sign;
-      return h("li", {}, [
-        h("span", { class: "kf-l1" }, [h("span", {}, [tag(t.type), " ", h("b", { class: sg > 0 ? "kf-pos" : sg < 0 ? "kf-neg" : "" }, [(sg > 0 ? "+" : sg < 0 ? "−" : "") + fb(t.btc) + " BTC"])]), h("small", {}, [txLine(t)])]),
-        rowActions(t)
-      ]);
+    function txItem(t, extra) {
+      var sg = (L().TYPES[t.type] || {}).sign, c = t.cur || cur(), paid = t.fiat != null && t.type !== "transfer";
+      var info = [paid && t.fiat > 0 && t.btc > 0 ? "Preis je BTC " + money(t.fiat / t.btc, c) : "", t.type === "transfer" && t.feeBtc ? "Gebühr " + fb(t.feeBtc) + " BTC" : "", t.estimated ? "Betrag aus dem Tageskurs geschätzt" : "", t.note || ""].filter(Boolean).join(" · ");
+      return BN.ui.listRow({ key: "tx:" + t.id, color: sg > 0 ? "good" : sg < 0 ? "bad" : "accent", title: fd(t.date),
+        sub: typeLabel(t.type) + " · " + K.walletName(D.ws, t.wallet) + (t.type === "transfer" ? " → " + K.walletName(D.ws, t.toWallet) : ""), note: paid ? money(t.fiat, c, 2) + (t.estimated ? " *" : "") : "",
+        value: (sg > 0 ? "+" : sg < 0 ? "−" : "") + fb(t.btc) + " BTC", tone: sg > 0 ? "pos" : sg < 0 ? "neg" : "",
+        body: [info ? h("p", { class: "lst-note" }, [info]) : null, extra || null, h("div", { class: "lst-act" }, [rowActions(t)])] });
     }
     function rowActions(t) {
       return h("span", { class: "kf-act" }, [
@@ -515,6 +516,15 @@
           h("button", { class: "btn", onclick: function () { askDelete(selIds); } }, ["Ausgewählte löschen"]),
           h("button", { class: "lnk", onclick: function () { S.sel = {}; redrawTable(); } }, ["Auswahl aufheben"])]));
         var all = h("input", { type: "checkbox", "aria-label": "Alle sichtbaren auswählen", checked: rows.length > 0 && rows.every(function (t) { return S.sel[t.id]; }), onchange: function () { rows.forEach(function (t) { S.sel[t.id] = all.checked; }); redrawTable(); } });
+        var foot = h("p", { class: "mut sm" }, [rows.length + " von " + D.txs.length + " Buchungen. Mit * markierte Beträge wurden beim Import aus dem Tageskurs geschätzt."]);
+        if (window.innerWidth <= 760) {   // Handy: Liste zum Aufklappen statt einer breiten Tabelle
+          holder.appendChild(h("label", { class: "chk" }, [all, " Alle sichtbaren auswählen"]));
+          holder.appendChild(h("div", { class: "lst" }, rows.map(function (t) {
+            var cb = h("input", { type: "checkbox", checked: !!S.sel[t.id], onchange: function () { S.sel[t.id] = cb.checked; redrawTable(); } });
+            return txItem(t, h("label", { class: "chk" }, [cb, " Auswählen"]));
+          })));
+          holder.appendChild(foot); return;
+        }
         var tb = h("tbody", {}, rows.map(function (t) {
           var cb = h("input", { type: "checkbox", "aria-label": "Auswählen", checked: !!S.sel[t.id], onchange: function () { S.sel[t.id] = cb.checked; redrawTable(); } });
           var sg = (L().TYPES[t.type] || {}).sign, p = t.proof || {};
@@ -530,7 +540,7 @@
           ]);
         }));
         holder.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data kf-t" }, [h("thead", {}, [h("tr", {}, [h("th", {}, [all])].concat(["Datum", "Art", "Wallet", "Menge BTC", "Betrag", "Preis je BTC", "Nachweis", "Notiz", ""].map(function (x, i) { return h("th", { class: i < 3 || i === 6 || i === 7 ? "kf-l" : "" }, [x]); })))]), tb])]));
-        holder.appendChild(h("p", { class: "mut sm" }, [rows.length + " von " + D.txs.length + " Buchungen. Mit * markierte Beträge wurden beim Import aus dem Tageskurs geschätzt."]));
+        holder.appendChild(foot);
       }
       redrawTable();
     }
@@ -543,7 +553,7 @@
         b.appendChild(h("div", { class: "kf-wcard" }, [
           h("h3", {}, [w.name]), h("p", { class: "mut sm", style: "margin:0" }, [(L().KINDS[w.kind] || "Sonstiges") + " · " + txs.length + " Buchungen" + (ch ? " · zuletzt abgeglichen am " + fd(ch.date) : " · noch nicht abgeglichen")]),
           BN.ui.kpis([{ label: "Bestand", value: fb(w.btc) + " BTC" }, { label: "Wert heute", value: money(w.value) }, { label: "Einstand", value: money(w.cost) }, { label: "Durchschnittskurs", value: w.btc > 0 ? money(w.cost / w.btc) : "–" }]),
-          txs.length ? h("ul", { class: "kf-list" }, txs.slice(0, 5).map(txItem)) : h("p", { class: "mut" }, ["Noch keine Buchungen in dieser Wallet."]),
+          txs.length ? h("div", { class: "lst" }, txs.slice(0, 5).map(function (t) { return txItem(t); })) : h("p", { class: "mut" }, ["Noch keine Buchungen in dieser Wallet."]),
           txs.length > 5 ? h("button", { class: "lnk", onclick: function () { S.fwallet = w.id; go(null, "all"); } }, ["Alle " + txs.length + " in der Liste zeigen"]) : null
         ]));
       });

@@ -7,6 +7,7 @@
   var CSS = [
     ".ch-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:6px 0}",
     ".ch-ov{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin:8px 0 4px}.ch-ov label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:32px}.ch-ov input{width:18px;height:18px;min-height:0;margin:0;padding:0}",
+    ".ch-lines summary{cursor:pointer;color:var(--acc);font-size:14px;padding:6px 0}",
     ".ch-ov i{display:inline-block;width:14px;height:3px;border-radius:2px}",
     ".ch-wrap{position:relative}.ch-wrap.measuring canvas{cursor:crosshair}",
     ".ch-hint{font-size:13px;color:var(--mut);margin:4px 0 0}",
@@ -23,7 +24,7 @@
     ".ch-ask{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ch-ask input{flex:1 1 260px}",
     ".ch-out{white-space:pre-wrap;line-height:1.55;margin:10px 0 0;max-width:80ch}.ch-out.wait{color:var(--mut)}",
     ".ch-zoom{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px;margin:4px 0}",
-    "@media(max-width:600px){.ch-bar .seg button{padding:8px 10px;font-size:14px}}"
+    "@media(max-width:600px){.ch-bar .seg button{padding:5px 7px}.ch-when div:last-child:nth-child(odd){grid-column:1/-1}}"
   ].join("\n");
   function injectCss() { if (document.getElementById("ch-css")) return; var s = document.createElement("style"); s.id = "ch-css"; s.textContent = CSS; document.head.appendChild(s); }
 
@@ -120,10 +121,10 @@
         })) : null
       ]));
       var led = BN.ledger && BN.ledger.store ? BN.ledger.store.txs() : [], hasMine = led.length > 0;
-      if (S.view === "kurs") card.appendChild(h("div", { class: "ch-ov", role: "group", "aria-label": "Überlagerungen" }, OVERLAYS.filter(function (o) { return !o.mine || hasMine; }).map(function (o) {
+      if (S.view === "kurs") card.appendChild(h("details", { class: "ch-lines", open: window.innerWidth > 700, "data-k": "linien" }, [h("summary", {}, ["Linien und Markierungen"]), h("div", { class: "ch-ov", role: "group", "aria-label": "Überlagerungen" }, OVERLAYS.filter(function (o) { return !o.mine || hasMine; }).map(function (o) {
         var cb = h("input", { type: "checkbox", checked: !!S.ov[o.id], onchange: function () { S.ov[o.id] = cb.checked; save(); draw(); } });
         return h("label", {}, [cb, h("i", { style: "background:" + BN.ui.col(o.col) }), o.label]);
-      })));
+      }))]));
 
       // Ausschnitt (Zoom geht vor Zeitraum)
       var span = (RANGES.find(function (r) { return r[0] === S.range; }) || RANGES[6])[1], tEnd = td;

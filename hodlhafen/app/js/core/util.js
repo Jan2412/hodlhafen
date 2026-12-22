@@ -3,25 +3,28 @@
   var BN = root.BN = root.BN || {};
   var SYM = { EUR: "€", USD: "$", CHF: "CHF" };
 
+  // Währung vor dem Betrag: Minus ganz vorn, ohne Umbruchstelle dazwischen, damit „€“ nie allein am Zeilenende steht
+  function withSym(v, cur, s) { return (v < 0 && /[1-9]/.test(s) ? "−\u2060" : "") + SYM[cur] + "\u00a0" + s; }
+
   BN.fmt = {
     money: function (v, cur, dec) {
       cur = cur || BN.state.cur; if (v == null || !isFinite(v)) return "–";
-      var s = Math.abs(v) >= 1e6 && dec === "short" ? (v / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " Mio." :
-        v.toLocaleString("de-DE", { maximumFractionDigits: typeof dec === "number" ? dec : 0, minimumFractionDigits: typeof dec === "number" ? dec : 0 });
-      return SYM[cur] === "CHF" ? "CHF " + s : SYM[cur] + " " + s;
+      var a = Math.abs(v), s = a >= 1e6 && dec === "short" ? (a / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " Mio." :
+        a.toLocaleString("de-DE", { maximumFractionDigits: typeof dec === "number" ? dec : 0, minimumFractionDigits: typeof dec === "number" ? dec : 0 });
+      return withSym(v, cur, s);
     },
     short: function (v, cur) {
       cur = cur || BN.state.cur; if (v == null || !isFinite(v)) return "–";
       var a = Math.abs(v), s;
-      if (a >= 1e9) s = (v / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mrd.";
-      else if (a >= 1e6) s = (v / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio.";
-      else if (a >= 1e4) s = Math.round(v / 1e3).toLocaleString("de-DE") + "k";
-      else s = Math.round(v).toLocaleString("de-DE");
-      return (SYM[cur] === "CHF" ? "CHF " : SYM[cur] + " ") + s;
+      if (a >= 1e9) s = (a / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mrd.";
+      else if (a >= 1e6) s = (a / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio.";
+      else if (a >= 1e4) s = Math.round(a / 1e3).toLocaleString("de-DE") + "k";
+      else s = Math.round(a).toLocaleString("de-DE");
+      return withSym(v, cur, s);
     },
     num: function (v, d) { return v == null || !isFinite(v) ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: d == null ? 0 : d, minimumFractionDigits: d == null ? 0 : d }); },
     btc: function (v, d) { return BN.fmt.num(v, d == null ? 4 : d) + " BTC"; },
-    pct: function (v, d) { return v == null || !isFinite(v) ? "∞" : (v * 100).toLocaleString("de-DE", { maximumFractionDigits: d == null ? 1 : d, minimumFractionDigits: d == null ? 1 : d }) + " %"; },
+    pct: function (v, d) { return v == null || !isFinite(v) ? "∞" : (v * 100).toLocaleString("de-DE", { maximumFractionDigits: d == null ? 1 : d, minimumFractionDigits: d == null ? 1 : d }) + "\u00a0%"; },
     esc: function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); },
     sym: function (cur) { return SYM[cur || BN.state.cur]; }
   };

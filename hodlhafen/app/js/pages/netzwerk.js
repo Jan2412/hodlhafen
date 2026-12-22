@@ -55,7 +55,7 @@
         BN.ui.kpis([
           { label: "Blockhöhe", value: F().num(net.height, 0) },
           net.mempool ? { label: "Unbestätigt", value: F().num(net.mempool.count, 0) + " Tx", sub: F().num((net.mempool.vsize || 0) / 1e6, 1) + " MvB ≈ " + F().num((net.mempool.vsize || 0) / 1e6, 0) + " Blöcke" } : null,
-          d ? { label: "Nächste Difficulty-Anpassung", value: (d.change >= 0 ? "+" : "−") + F().num(Math.abs(d.change), 2) + " %", sub: "in " + F().num(d.remaining, 0) + " Blöcken" + (d.date ? ", etwa " + new Date(d.date * 1000).toLocaleDateString("de-DE") : "") } : null
+          d ? { label: "Nächste Difficulty-Anpassung", value: (d.change >= 0 ? "+" : "−") + F().num(Math.abs(d.change), 2) + "\u00a0%", sub: "in " + F().num(d.remaining, 0) + " Blöcken" + (d.date ? ", etwa " + new Date(d.date * 1000).toLocaleDateString("de-DE") : "") } : null
         ].filter(Boolean)),
         h("p", { class: "mut sm" }, ["Quelle: " + net.source + ", Stand " + new Date(net.t * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr. Kosten in " + cur + " für eine typische Überweisung mit " + TX_VB + " vB. " + (BN.server && BN.server.on ? "Die Werte gibt es auch als Sensoren in Home Assistant." : "")]),
         h("button", { class: "btn", onclick: function () { cache = null; go(); } }, ["Aktualisieren"])]));

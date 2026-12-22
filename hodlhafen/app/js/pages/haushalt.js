@@ -94,7 +94,7 @@
     scenario: {
       headline: "Am meisten Vermögen", headlineIdx: 3,
       goals: [
-        { id: "limit", label: "Mehr Puffer im Crash", heavy: true, name: function () { return "Belastungsgrenze"; }, get: function (r, I, X) { return Math.round(X.limit(I) * 100); }, fmt: function (v) { return v > 0 ? "bis −" + v + " %" : "kein Puffer"; }, diff: function (v) { return v + " Punkte"; }, better: 1 },
+        { id: "limit", label: "Mehr Puffer im Crash", heavy: true, name: function () { return "Belastungsgrenze"; }, get: function (r, I, X) { return Math.round(X.limit(I) * 100); }, fmt: function (v) { return v > 0 ? "bis −" + v + "\u00a0%" : "kein Puffer"; }, diff: function (v) { return v + " Punkte"; }, better: 1 },
         { id: "reach", label: "Geld reicht länger", name: function () { return "Geld reicht bis"; }, get: function (r) { return r.ok ? r.endYear : r.reachYear; }, fmt: function (v) { return String(v); }, diff: function (v) { return v + (v === 1 ? " Jahr" : " Jahre"); }, better: 1 },
         { id: "end", label: "Mehr am Ende", name: function (r) { return "Vermögen am Ende (" + r.endYear + ")"; }, get: function (r) { return r.totals.wealthEnd; }, fmt: F.money, diff: F.money, better: 1 }
       ],

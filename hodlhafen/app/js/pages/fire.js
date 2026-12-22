@@ -51,7 +51,7 @@
           { id: "bufferYears", label: "Puffer am Ende", type: "num", dec: 1, suffix: "Jahresbedarfe", min: 0, max: 50, help: "So viel muss im Planungsalter noch übrig sein." },
           { id: "floorCheck", label: "Plan muss auch halten, wenn der Kurs dauerhaft am unteren Band liegt", type: "check" }
         ] },
-        { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + " %"); }, items: [
+        { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "tax", label: "Steuer-Land", type: "select", options: Object.keys(C.TAX).map(function (k) { return { v: k, l: C.TAX[k].label }; }) },
           { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } },
           { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH"; } },
