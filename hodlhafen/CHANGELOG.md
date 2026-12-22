@@ -7,6 +7,7 @@ Datensicherheit:
 - Handy und PC im Wechsel: Beim Zurückkehren in die App holt Hodlhafen den aktuellen Stand, damit ein alter Stand neuere Käufe nicht überschreibt.
 - „Als Datei sichern“ enthält jetzt auch das Gesamtvermögen. „Ergänzen“ überschreibt keine vorhandenen Steuerregeln und Monatseinträge mehr.
 - Stände „vor dem Zurückspielen“ verdrängen keine Tagessicherungen mehr.
+- Die Schriften liegen jetzt im Add-on. Beim Öffnen der App geht keine Anfrage mehr an Google.
 - Fehlt das Supervisor-Token, war der Dienst für andere Add-ons im selben Netz offen. Jetzt bleibt er zu, außer du erlaubst den direkten Zugriff.
 
 Berechnung und Anzeige:
