@@ -220,6 +220,7 @@ def _hist(url):
 S.yahoo = _hist
 hq = S.quote_history("IE000XBYQE47")
 ok(hq["ref"] == "EUNL.DE" and hq["prices"] == {"2025-12-01": 16.0, "2026-02-01": 20.0}, "Kurs: früherer Verlauf ersatzweise vom selben Index", hq)
+ok(S.quote("btc-eur")["symbol"] == "BTC-EUR", "Kurs: Bitcoin in Euro ohne Suche", S.QUOTES)
 S.QUOTES.clear(); ok(S.quote_history("EUNL.DE")["ref"] is None and S.quote_history("EUNL.DE")["prices"]["2025-12-01"] == 80.0, "Kurs: eigener Verlauf", S.QHIST)
 S.yahoo = lambda url: {"chart": {"result": [{"meta": {"gmtoffset": 3600, "regularMarketPrice": 16.4, "currency": "EUR", "longName": "Amundi Core MSCI World UCITS ETF Dist"} if "/MWOE.DE" in url else {}, "timestamp": [1764543600, 1767222000], "indicators": {"quote": [{"close": [15.0, 16.0]}]},
     "events": {"dividends": {"1770710400": {"amount": 0.175416, "date": 1770710400}}}}]}}

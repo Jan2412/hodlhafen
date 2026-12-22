@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -366,6 +366,50 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const G = { items: [{ id: "g", type: "konto", value: 5000 }, F1], history: {} }; VM.remember(G, VM.summary(G, 0, T, () => 1), T);
   const g = VM.series(G, { price: P, fx: () => 1 }, T);
   ok(g[0].month === "2026-08" && g[0].net === 5000 + 3200 && g[4].net === 15400, "Verlauf: ETF aus Buchungen", g);
+}
+
+// ---------------------------------------------------------------- Verlauf der ETF und Rendite je Anlagegruppe
+{
+  const V = BN.vermoegen, R = BN.rendite, T = new Date("2026-12-22T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-9);
+  // Kurse: vor dem ersten Monatskurs gelten die Preise der Buchungen
+  const it = { id: "e", type: "etf", lastPrice: 200, txs: [{ id: "1", date: "2024-12-22", type: "buy", units: 10, fiat: 1000 }, { id: "2", date: "2025-12-22", type: "buy", units: 10, fiat: 1500 }] };
+  const c = V.etfCurve(it, T, 1);
+  ok(c.at("2020-01-01") === 100 && c.at("2025-12-22") === 150 && c.at("2026-12-22") === 200 && c.at("2025-06-22") > 120 && c.at("2025-06-22") < 130 && c.est, "ETF-Kurse: ohne frühere Kurse aus den Käufen", c.at("2025-06-22"));
+  const c2 = V.etfCurve(Object.assign({}, it, { hist: { p: { "2025-01": 90, "2025-12": 140 }, y: { 2025: { d: "2025-01-02", a: 80, z: 140 } } } }), T, 1);
+  ok(c2.at("2024-12-22") === 100 && c2.at("2025-01-02") === 80 && c2.at("2025-12-31") === 140, "ETF-Kurse: echte Kurse gehen vor", [c2.at("2024-12-22"), c2.at("2025-12-22")]);
+  // Verlauf mit ETF-Linie
+  const D = { items: [it, { id: "f", type: "etf", value: 500 }], history: {} }; V.remember(D, V.summary(D, 0, T, one), T);
+  const s = V.series(D, { price: () => 1, fx: one }, T), last = s[s.length - 1];
+  ok(D.history["2026-12"].etf === 4500 && last.etf === 4500 && last.net === 4500 && s[0].month === "2024-12" && s[0].etf > 1500 && s[0].etf < 1520, "Verlauf: ETF-Linie", [s[0], last]);
+  D.history["2026-11"] = { net: 4300, btc: 0, etf: 4300, ids: ["e", "f"] };
+  ok(eq(V.series(D, { price: () => 1, fx: one }, T).find(x => x.month === "2026-11").etf, 4300, 1e-6), "Verlauf: gespeicherter ETF-Stand gilt");
+  // Kennzahlen: ein Kauf, zwei Jahre, Verdopplung
+  const x1 = { price: d => (d >= "2026-12-22" ? 200 : 100), ev: [{ date: "2024-12-22", du: 1, pay: 100 }], divs: [] }, m1 = R.measure([x1], null, T);
+  ok(eq(m1.twror, 1) && eq(m1.izf, Math.SQRT2 - 1) && m1.gain === 100 && !m1.short, "Rendite: Verdopplung in zwei Jahren", m1);
+  ok(eq(m1.real, m1.izf - m1.inflation) && eq(m1.inflation, Math.sqrt(R.cpi("2026-12-22") / 120.5) - 1), "Rendite: Realrendite = IZF − Inflation", m1);
+  // Großer Kauf vor dem Rückgang: TWROR 0 %, IZF negativ
+  const px = d => (d < "2025-12-22" ? 100 : d < "2026-12-22" ? 200 : 100), m2 = R.measure([{ price: px, ev: [{ date: "2024-12-22", du: 1, pay: 100 }, { date: "2025-12-22", du: 10, pay: 2000 }], divs: [] }], null, T);
+  ok(eq(m2.twror, 0) && m2.izf < -0.4 && m2.gain === -1000, "Rendite: TWROR ohne, IZF mit Zeitpunkt der Käufe", m2);
+  // Ausschüttung und Ertrag zählen, ein Jahr Zeitraum
+  const m3 = R.measure([{ price: () => 100, ev: [{ date: "2020-01-01", du: 1, pay: 50 }], divs: [{ date: "2021-01-01", fiat: 7 }, { date: "2026-12-22", fiat: 5 }] }], R.since(1, T), T);
+  ok(eq(m3.twror, 0.05) && eq(m3.izf, 0.05) && m3.gain === 5 && m3.start === "2025-12-22" && !m3.short, "Rendite: Ausschüttung, Zeitraum ein Jahr", m3);
+  const m4 = R.measure([{ price: () => 100, ev: [{ date: "2025-12-22", du: 1, pay: 100 }, { date: "2026-06-01", du: 0.1, pay: 0 }], divs: [] }], null, T);
+  ok(eq(m4.twror, 0.1) && eq(m4.izf, 0.1) && eq(m4.gain, 10), "Rendite: Ertrag in Bitcoin", m4);
+  // Kürzer als ein Jahr: nicht hochgerechnet
+  const m5 = R.measure([{ price: d => (d < "2026-12-22" ? 100 : 110), ev: [{ date: "2026-11-22", du: 1, pay: 100 }], divs: [] }], null, T);
+  ok(m5.short && eq(m5.izf, 0.1, 1e-6), "Rendite: unter einem Jahr für den Zeitraum", m5);
+  // Verkauft: bis zum Verkauf gemessen; vor dem Zeitraum verkauft: nichts
+  const gone = [{ price: () => 120, ev: [{ date: "2022-01-01", du: 1, pay: 100 }, { date: "2023-01-01", du: -1, pay: -120 }], divs: [] }], m6 = R.measure(gone, null, T);
+  ok(m6.end === "2023-01-01" && m6.value === 0 && m6.gain === 20 && eq(m6.izf, 0.2) && R.measure(gone, R.since(1, T), T) === null, "Rendite: verkaufte Anlage", m6);
+  // Zwei Anlagen gewichtet
+  const up = { price: d => (d < "2026-12-22" ? 100 : 200), ev: [{ date: "2025-12-22", du: 3, pay: 300 }], divs: [] }, flat = { price: () => 100, ev: [{ date: "2025-12-22", du: 1, pay: 100 }], divs: [] };
+  ok(eq(R.measure([up, flat], null, T).twror, 0.75), "Rendite: Gruppe nach Wert gewichtet");
+  ok(R.irr([{ date: "2025-01-01", v: 5 }], "2026-01-01") === null && eq(R.irr([{ date: "2024-12-22", v: -100 }, { date: "2025-12-22", v: 1e6 }], "2025-12-22"), 9999, 1e-3), "Rendite: IZF ohne Einzahlung leer, hoher Zins gefunden");
+  ok(R.since("ytd", T) === "2025-12-31" && R.since(1, new Date("2028-02-29T00:00:00Z")) === "2027-02-28" && R.cpi("2026-11-30") === 125.9 && R.cpi("2026-12-22") > 125.9, "Rendite: Zeiträume und Preisindex", [R.since(1, new Date("2028-02-29T00:00:00Z"))]);
+  // Ganze Rechnung mit Bitcoin, ETF und Immobilie
+  const all = { items: [Object.assign({}, it, { dists: [{ date: "2026-03-01", fiat: 40 }] }), { id: "f", type: "etf", name: "ohne", value: 500 }, { id: "h", type: "immobilie", buyPrice: 100000, buyDate: "2024-12", growth: 2 }] };
+  const G = R.groups(all, { txs: [{ id: "a", type: "buy", date: "2024-12-22", btc: 1, fiat: 1000, cur: "EUR" }], price: d => (d >= "2026-12-22" ? 1500 : 1000), fx: one }, 0, T), of = k => G.rows.find(r => r.k === k).r;
+  ok(eq(of("btc").twror, 0.5) && eq(of("etf").gain, 4000 - 2500 + 40) && eq(of("immobilie").izf, 0.02, 1e-4) && G.out.length === 1 && G.est && !G.noCost && eq(G.all.gain, of("btc").gain + of("etf").gain, 1e-6) && R.houseAsset({ buyPrice: 1, buyDate: "2015" }, T).ev[0].date === "2015-01-01" && R.houseAsset({ buyPrice: 1, buyDate: "2015-03" }, T).ev[0].date === "2015-03-01", "Rendite: alle Gruppen", G);
 }
 
 // ---------------------------------------------------------------- Steuer auf ETF
