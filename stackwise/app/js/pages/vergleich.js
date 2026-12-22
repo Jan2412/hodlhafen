@@ -44,12 +44,13 @@
       el.appendChild(h("header", { class: "phead" }, [
         h("div", { class: "crumb" }, ["Analyse / Altersvorsorge-Vergleich"]),
         h("h1", {}, ["Altersvorsorge-Vergleich"]),
-        h("p", { class: "lead" }, ["Dieselbe Sparrate, verschiedene Wege: Was wird aus deinem Geld in Bitcoin, ETF, Immobilie, Gold oder einem geförderten Vorsorgeprodukt?"]),
+        h("p", { class: "lead" }, ["Dasselbe Geld, verschiedene Wege: Was wird aus deinem Geld in Bitcoin, ETF, Immobilie, Gold oder einem geförderten Vorsorgeprodukt?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So wird gerechnet"]), h("div", { html:
           "<p><b>Zeitraum</b>: " + n + (n === 1 ? " Sparjahr" : " Sparjahre") + " = " + R.startYear + (n > 1 ? "–" + R.endYear : "") + ", je 12 Monatsraten. <b>Bitcoin</b>: Jeden Monat wird für die Sparrate gekauft, im laufenden Jahr zum heutigen Kurs, danach alle Käufe eines Jahres zum Modellkurs am 1.1. dieses Jahres. Bewertet wird jedes Jahr zum Kurs am 1.1. des Jahres, der Endwert also zum Kurs am 1.1." + R.endYear + " (letztes Sparjahr).</p>" +
           "<p><b>Andere Pfade</b>: gleiche Zahl an Monatsraten. Einzahlung am Monatsanfang, danach ein Monat Rendite (Jahresrendite ÷ 12, monatlicher Zinseszins). Zuschüsse und Steuerboni werden einmal im Jahr nach der 12. Rate gutgeschrieben und weiter verzinst. Höchstbeträge in fremder Währung werden mit dem heutigen Wechselkurs umgerechnet.</p>" +
           "<p><b>Höchstbeträge</b>: Bei bAV, Rürup und Altersvorsorgedepot ist der Höchstbetrag ein Förderdeckel – die ganze Rate fließt ins Produkt, gefördert wird nur der Teil bis zum Höchstbetrag. Bei Säule 3a, 401(k) und Roth IRA ist er eine gesetzliche Einzahlungsgrenze – ins Produkt geht nur der Höchstbetrag, der Überschuss wird im ETF angelegt (ausgewiesen als „+ Überschuss im ETF“).</p>" +
-          "<p><b>Immobilie (Eigenkapital-Sicht)</b>: Zuerst wird die Sparrate angespart (Zins " + F().num(+I.immoSave || 0, 1) + " %, z. B. Tagesgeld). Gekauft wird im ersten Monat, in dem das Angesparte als Eigenkapital (" + F().num(100 - I.immoLtv, 0) + " %) reicht: Das Darlehen (" + F().num(I.immoRate, 1) + " % Zins) ist so groß, dass die Monatsrate gleich der Sparrate ist und es bis zum Ende genau getilgt wird; Kaufpreis = Angespartes + Darlehen. Bis zum Kauf ist der Wert das Angesparte, danach Objektwert (" + F().num(I.immoGrowth, 1) + " % Wertsteigerung p. a.) minus Restschuld. Vereinfacht: Miete bzw. gesparte Miete deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern.</p>" +
+          "<p><b>Startkapital</b>: Es fließt zu Beginn in jeden Pfad, damit der Vergleich fair bleibt. Bei der Immobilie ist es das Eigenkapital. Bei Säule 3a, 401(k) und Roth IRA geht es wegen der Einzahlungsgrenze in den ETF.</p>" +
+          "<p><b>Immobilie (Eigenkapital-Sicht)</b>: Gekauft wird sofort zu Beginn, auch ohne Eigenkapital. Das Darlehen (" + F().num(I.immoRate, 1) + " % Zins) ist so groß, dass die Monatsrate gleich der Sparrate ist und es bis zum Ende genau getilgt wird; Kaufpreis = Startkapital + Darlehen. Der Wert ist der Objektwert (" + F().num(I.immoGrowth, 1) + " % Wertsteigerung p. a.) minus Restschuld. Vereinfacht: Miete bzw. gesparte Miete deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern. Ohne Eigenkapital verlangen Banken oft einen höheren Zins, den kannst du unter „Erweitert“ anpassen.</p>" +
           "<p>Steuern auf Erträge und Auszahlungen sind nicht berücksichtigt. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
       ]));
       el.appendChild(inputs(cur));
@@ -66,6 +67,7 @@
       var card = h("section", { class: "card vg-in" }, [
         h("p", { class: "sentence" }, ["Ich spare ", fld({ id: "rate", type: "money", label: "Sparrate pro Monat", min: 0, inline: true }), " im Monat für ",
           fld({ id: "years", type: "num", label: "Jahre", min: 1, max: 50, inline: true, suffix: "Jahre" }), "."]),
+        h("div", { class: "vg-line" }, [h("label", { for: "f-start" }, ["Startkapital (bei der Immobilie das Eigenkapital)"]), fld({ id: "start", type: "money", label: "Startkapital", min: 0 })]),
         h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Dauer"]),
           h("div", { class: "seg small", role: "group", "aria-label": "Dauer" }, [10, 20, 30].map(function (y) { return h("button", { type: "button", class: +I.years === y ? "on" : "", onclick: function () { set("years", y); } }, [y + " J"]); })
             .concat(yrsPreset ? [] : [h("button", { type: "button", class: "on" }, [I.years + " J"])])),
@@ -84,10 +86,8 @@
         var p = P[id]; if (p.kind !== "rate") return;
         adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { I.ret[id] = v; } }));
       });
-      adv.push(fldBox("Immobilie: Finanzierung", { id: "immoLtv", type: "pct", label: "Finanzierung", min: 0, max: 100, dec: 0 }));
       adv.push(fldBox("Immobilie: Zins", { id: "immoRate", type: "pct", label: "Zins", min: 0, max: 15 }));
       adv.push(fldBox("Immobilie: Wertsteigerung", { id: "immoGrowth", type: "pct", label: "Wertsteigerung", min: -5, max: 15 }));
-      adv.push(fldBox("Immobilie: Zins in der Ansparphase", { id: "immoSave", type: "pct", label: "Zins in der Ansparphase", min: 0, max: 15, get: function () { return +I.immoSave || 0; } }));
       adv.push(fldBox("Inflation (für „real“)", { id: "inflation", type: "pct", label: "Inflation", min: 0, max: 20 }));
       adv.push(fldBox("Mix: Anteil Bitcoin", { id: "mixShare", type: "pct", label: "Anteil Bitcoin im Mix", min: 0, max: 100, dec: 0 }));
       card.appendChild(h("details", { class: "grp vg-adv" }, [h("summary", {}, [h("b", {}, ["Erweitert"]), h("span", { class: "mut" }, [" Renditen und Annahmen ändern"])]), h("div", { class: "grid" }, adv)]));
@@ -111,9 +111,9 @@
         if (p.bonusText) notes.push(p.label + ": " + F().num(p.ret, p.ret % 1 ? 2 : 0) + " % p. a., " + p.bonusText + (p.bonus > 0 ? " – zusammen " + F().money(p.bonus) + " Förderung" : "") + ".");
         if (p.extra.overCap && p.extra.excessEtf) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über der gesetzlichen Grenze von " + F().money(p.extra.capDisplay) + ". Ins Produkt fließen " + F().money(p.extra.inRate) + "/Monat, die übrigen " + F().money(p.extra.excessRate) + "/Monat in den ETF (" + F().num(I.ret.etf != null ? +I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
         else if (p.extra.overCap) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über dem Förderdeckel von " + F().money(p.extra.capDisplay) + ". Alles fließt ins Produkt, gefördert wird aber nur der Teil bis dahin.");
-        if (p.id === "immo") notes.push(p.extra.buyMonth ? "Immobilie: Kauf nach " + p.extra.buyMonth + " Monaten Ansparen (" + BN.calc.dca.MONTHS[(p.extra.buyMonth - 1) % 12] + " " + (R.startYear + Math.floor((p.extra.buyMonth - 1) / 12)) + "), Kaufpreis " + F().money(p.extra.price) + ", Eigenkapital " + F().money(p.extra.equity0) + " (" + F().pct(1 - p.extra.ltvActual, 0) + "), Darlehen " + F().money(p.extra.loan) + ", Rate = Sparrate " + F().money(+I.rate) + "/Monat."
-          : "Immobilie: Das Eigenkapital reicht in dieser Laufzeit nicht für einen Kauf – der Wert ist das Angesparte.");
-        if (p.id === "mix") notes.push("Mix: " + Math.round(p.extra.share * 100) + " % der Sparrate in Bitcoin, Rest in den ETF (" + F().num(I.ret.etf != null ? I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
+        if (p.hardCap && R.start > 0) notes.push(p.label + ": Das Startkapital von " + F().money(R.start) + " geht wegen der gesetzlichen Einzahlungsgrenze in den ETF.");
+        if (p.id === "immo") notes.push("Immobilie: Kauf sofort, Kaufpreis " + F().money(p.extra.price) + ", davon Eigenkapital " + F().money(p.extra.equity0) + " (" + F().pct(p.extra.price > 0 ? 1 - p.extra.ltvActual : 0, 0) + ") und Darlehen " + F().money(p.extra.loan) + ", Rate = Sparrate " + F().money(+I.rate) + "/Monat.");
+        if (p.id === "mix") notes.push("Mix: " + Math.round(p.extra.share * 100) + " % des Geldes in Bitcoin, Rest in den ETF (" + F().num(I.ret.etf != null ? I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
       });
       if (notes.length) box.appendChild(h("ul", { class: "vg-notes mut" }, notes.map(function (t) { return h("li", {}, [t]); })));
       return box;
@@ -122,7 +122,7 @@
     function chartCard(R) {
       var labels = R.paths[0].rows.map(function (r) { return String(r.year); });
       var ds = R.paths.map(function (p) { return { label: p.label, data: p.rows.map(function (r) { return r.shown; }), borderColor: BN.ui.col(p.color), borderWidth: p.id === "btc" ? 3 : 2, pointRadius: 0, fill: false }; });
-      ds.push({ label: "Einzahlungen", data: R.paths[0].rows.map(function (r) { return +I.rate * 12 * r.k; }), borderColor: BN.ui.col("grey"), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, fill: false });
+      ds.push({ label: "Einzahlungen", data: R.paths[0].rows.map(function (r) { return R.start + +I.rate * 12 * r.k; }), borderColor: BN.ui.col("grey"), borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, fill: false });
       var log = S.scale === "log";
       return h("section", { class: "card" }, [
         h("div", { class: "vg-h2" }, [h("h2", {}, ["Verlauf" + (I.real ? " (real)" : "")]),
@@ -142,7 +142,7 @@
       var t = h("table", { class: "data" }, [
         h("thead", {}, [h("tr", {}, [h("th", {}, ["Planjahr"]), h("th", {}, ["Einzahlungen"])].concat(ps.map(function (p) { return h("th", {}, [p.label]); })))]),
         h("tbody", {}, ps[0].rows.map(function (r, i) {
-          return h("tr", {}, [h("td", {}, [String(r.year)]), h("td", {}, [F().money(+I.rate * 12 * r.k)])].concat(ps.map(function (p) { return h("td", {}, [F().money(p.rows[i].shown)]); })));
+          return h("tr", {}, [h("td", {}, [String(r.year)]), h("td", {}, [F().money(R.start + +I.rate * 12 * r.k)])].concat(ps.map(function (p) { return h("td", {}, [F().money(p.rows[i].shown)]); })));
         }))
       ]);
       return h("section", { class: "card" }, [h("h2", {}, ["Jahr für Jahr"]), h("p", { class: "mut sm" }, ["Zeile = Planjahr nach seinen 12 Raten; Bitcoin zum Kurs am 1.1. des Jahres" + (I.real ? ", Werte in heutiger Kaufkraft" : "") + "; Einzahlungen nominal."]), h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [t])])]);
