@@ -28,7 +28,7 @@ except Exception:  # pragma: no cover
 
 import vermoegen as VM
 
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 
 
 def env(name, default=""):
@@ -531,6 +531,10 @@ def yahoo(url):
 EUR_SUFFIX = (".DE", ".F", ".MU", ".SG", ".DU", ".HM", ".BE", ".AS", ".PA", ".MI", ".VI", ".BR", ".MC")
 
 
+# Fonds, deren ISIN Yahoo nur mit einer Notierung ohne Verlauf verbindet: hier das Kürzel mit Kursen und Ausschüttungen
+ALIAS = {"IE000CNSFAR2": "MWOE.DE"}   # Amundi Core MSCI World UCITS ETF Dist
+
+
 def pick_symbol(quotes):
     qs = [q for q in quotes if q.get("symbol")]
     for suf in EUR_SUFFIX + (".SW", ".L"):
@@ -551,8 +555,8 @@ def quote(q):
     hit = QUOTES.get(q)
     if hit and time.time() - hit[0] < 3600:
         return hit[1]
-    sym, name = q, None
-    if ISIN_RE.match(q) or "." not in q:
+    sym, name = ALIAS.get(q, q), None
+    if q not in ALIAS and (ISIN_RE.match(q) or "." not in q):
         try:
             found = pick_symbol(search_symbol(q))
         except Exception as e:
@@ -603,12 +607,15 @@ WORLD_REF = "EUNL.DE"
 
 
 def daily_closes(sym):
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym) + "?period1=946684800&period2=%d&interval=1d" % time.time()
+    """Tageskurse und Ausschüttungen je Stück: ({datum: kurs}, {datum: betrag})"""
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym) + "?period1=946684800&period2=%d&interval=1d&events=div" % time.time()
     r = yahoo(url)["chart"]["result"][0]
     ts, off = r.get("timestamp") or [], (r.get("meta") or {}).get("gmtoffset") or 0
     closes = (((r.get("indicators") or {}).get("quote") or [{}])[0] or {}).get("close") or []
     div = 100 if (r.get("meta") or {}).get("currency") in ("GBp", "GBX") else 1
-    return {time.strftime("%Y-%m-%d", time.gmtime(t + off)): round(c / div, 4) for t, c in zip(ts, closes) if c}
+    day = lambda t: time.strftime("%Y-%m-%d", time.gmtime(t + off))
+    divs = ((r.get("events") or {}).get("dividends") or {}).values()
+    return {day(t): round(c / div, 4) for t, c in zip(ts, closes) if c}, {day(d["date"]): round(d["amount"] / div, 6) for d in divs if d.get("amount") and d.get("date")}
 
 
 def quote_history(q):
@@ -616,13 +623,13 @@ def quote_history(q):
     hit = QHIST.get(now["q"])
     if hit and time.time() - hit[0] < 6 * 3600:
         return hit[1]
-    p, ref = daily_closes(now["symbol"]), None
+    (p, d), ref = daily_closes(now["symbol"]), None
     if len(p) < 2 and now["cur"] == "EUR" and WORLD_RE.search(now["name"]) and "hedged" not in now["name"].lower():
-        w = daily_closes(WORLD_REF)
+        w = daily_closes(WORLD_REF)[0]   # dessen Ausschüttungen gehören nicht zu diesem Fonds
         if w:
             k = now["price"] / w[max(w)]
             p, ref = {m: round(v * k, 4) for m, v in w.items()}, WORLD_REF
-    out = {"symbol": now["symbol"], "cur": now["cur"], "ref": ref, "prices": p if len(p) > 1 else {}}
+    out = {"symbol": now["symbol"], "cur": now["cur"], "ref": ref, "prices": p if len(p) > 1 else {}, "dividends": d}
     QHIST[now["q"]] = (time.time(), out)
     return out
 
@@ -664,7 +671,7 @@ def refresh_wealth(now=None):
         try:
             got[isin]["quote"] = quote(isin)
             due_now = VM.plan_due(it, today, lambda d: {"price": 1, "date": d, "est": True})[0]
-            if due_now or (VM.has_tx(it) and (it.get("hist") or {}).get("month") != VM.ym(today)):
+            if due_now or ((VM.has_tx(it) or VM.num(it.get("units")) > 0) and not VM.hist_fresh(it, today)):  # Kurse und Ausschüttungen auch für die ETF-Steuer
                 got[isin]["hist"] = quote_history(isin)
         except Exception as e:
             ok = False
@@ -686,8 +693,7 @@ def refresh_wealth(now=None):
                 if day >= (it.get("lastDate") or ""):
                     it.update(lastPrice=q["price"], lastCur=q["cur"], lastDate=day, symbol=q["symbol"], quoteError=None)
             if h:
-                p = h["prices"]
-                it["hist"] = dict(it.get("hist") or {}, month=VM.ym(today), ref=h["ref"], p={d[:7]: p[d] for d in sorted(p)})
+                VM.apply_hist(it, h, today, to_eur)
             if h or not it.get("isin"):  # ohne Kurse nicht buchen, sondern später nachholen
                 days = [[d, h["prices"][d]] for d in sorted(h["prices"])] if h else []
                 booked += VM.book_plan(it, today, lambda d: VM.price_on(it, days, d, today, to_eur))

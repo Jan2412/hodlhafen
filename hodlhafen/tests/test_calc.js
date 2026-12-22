@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/plantarget.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/etfsteuer.js", "js/core/plantarget.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -309,6 +309,51 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const G = { items: [{ id: "g", type: "konto", value: 5000 }, F1], history: {} }; VM.remember(G, VM.summary(G, 0, T, () => 1), T);
   const g = VM.series(G, { price: P, fx: () => 1 }, T);
   ok(g[0].month === "2026-08" && g[0].net === 5000 + 3200 && g[4].net === 15400, "Verlauf: ETF aus Buchungen", g);
+}
+
+// ---------------------------------------------------------------- Steuer auf ETF
+{
+  const E = BN.etfTax, V = BN.vermoegen, T = new Date("2026-12-22T12:00:00Z"), eq = (a, b) => Math.abs(a - b) < 1e-6;
+  const row = (r, y) => r.rows.find(x => x.year === y);
+  ok(eq(E.rate({}), 0.26375) && Math.abs(E.rate({ church: 8 }) - 0.278186) < 1e-6 && Math.abs(E.rate({ church: 9 }) - 0.279951) < 1e-6, "ETF-Steuer: Sätze mit Soli und Kirchensteuer", [E.rate({ church: 8 }), E.rate({ church: 9 })]);
+  ok(E.allowance(2026, true) === 2000 && E.allowance(2022, false) === 801 && E.allowance(2022, true) === 1602, "ETF-Steuer: Pauschbetrag, bei Paaren gemeinsam");
+  ok(E.dueDate(2025) === "2026-01-02" && E.dueDate(2026) === "2027-01-04" && E.dueDate(2027) === "2028-01-03", "ETF-Steuer: erster Werktag des Folgejahres");
+  ok(eq(E.perShare(100, 120, 0, 2026), 2.24) && eq(E.perShare(100, 101, 0, 2026), 1) && E.perShare(100, 90, 0, 2026) === 0 && eq(E.perShare(100, 120, 1, 2026), 1.24) && E.perShare(100, 120, 3, 2026) === 0 && E.perShare(100, 120, 0, 2022) === 0, "Vorabpauschale je Stück: Basisertrag, Deckel, Ausschüttung, negativer Basiszins");
+  ok(eq(E.perShare(100, 99, 1.5, 2026), 0), "Vorabpauschale: Deckel ist Wertzuwachs samt Ausschüttung");
+  // 1.000 Stück, am 2.1.2025 zu 100 € gekauft; Kurse 100 → 110 → 120
+  const hist = { p: {}, y: { 2025: { d: "2025-01-02", a: 100, z: 110 }, 2026: { d: "2026-01-02", a: 110, z: 118 } }, d: {} };
+  const A = x => Object.assign({ id: "a", type: "etf", name: "World", lastPrice: 120, lastCur: "EUR", hist, txs: [{ id: "1", date: "2025-01-02", type: "buy", units: 1000, fiat: 100000 }] }, x);
+  const c = E.compute([A()], {}, T);
+  ok(eq(row(c, 2026).vp, 1771) && eq(row(c, 2026).taxable, 1239.7) && eq(row(c, 2026).tax, 239.7 * 0.26375) && row(c, 2025).tax === 0, "ETF-Steuer: Vorabpauschale 2025 zählt 2026", c.rows);
+  ok(eq(row(c, 2027).vp, 2464) && row(c, 2027).planned && !row(c, 2027).est && c.due === "2027-01-04", "ETF-Steuer: Ausblick auf das Folgejahr", row(c, 2027));
+  ok(row(E.compute([A()], { joint: true }, T), 2026).tax === 0 && eq(row(E.compute([A()], { joint: true }, T), 2026).left, 760.3), "ETF-Steuer: gemeinsamer Pauschbetrag auch für das Depot einer Person");
+  ok(eq(row(E.compute([A()], { capitalOther: 400 }, T), 2026).base, 639.7), "ETF-Steuer: andere Kapitalerträge verbrauchen den Pauschbetrag");
+  ok(eq(row(E.compute([A({ fund: "sonst" })], {}, T), 2026).taxable, 1771) && E.fundOf({ name: "Global Aggregate Bond" }) === "sonst" && E.fundOf({ name: "World" }) === "aktien", "ETF-Steuer: Fondsart");
+  const mai = E.position(A({ txs: [{ date: "2025-05-20", type: "buy", units: 1000, fiat: 100000 }] }), T);
+  ok(eq(mai.years[2025].vp, 1771 * 8 / 12), "Vorabpauschale: Kauf im Mai zählt 8/12", mai.years[2025]);
+  const s = E.sale([A()], {}, T, null, { a: { units: 500 } });
+  ok(eq(s.gain, 10000 - 885.5) && eq(s.taxable, (10000 - 885.5) * 0.7) && eq(s.taxNow, 0.26375 * (10000 - 885.5) * 0.7) && s.taxNext < 0, "ETF-Verkauf: angesetzte Vorabpauschale mindert den Gewinn, keine neue für verkaufte Stücke", s.gain);
+  const auto = E.position(A({ hist: Object.assign({}, hist, { d: { "2025-02-10": 1, "2026-02-10": 5 } }) }), T);
+  ok(eq(auto.years[2025].dist, 1000) && eq(auto.years[2025].vp, 771) && auto.years[2026].vp === 0 && eq(auto.years[2026].dist, 5000), "Ausschüttung: zählt selbst und mindert die Vorabpauschale", auto.years);
+  const hand = E.position(A({ hist: auto.it.hist, dists: [{ date: "2025-02-20", fiat: 500 }] }), T);
+  ok(eq(hand.years[2025].dist, 500) && eq(hand.years[2025].vp, 1271) && eq(hand.years[2026].dist, 5000), "Ausschüttung: Eintrag von Hand ersetzt die automatische des Jahres", hand.years);
+  const late = E.position(A({ hist: auto.it.hist, txs: [{ date: "2025-02-10", type: "buy", units: 10, fiat: 1000 }] }), T);
+  ok(late.years[2025].dist === 0, "Ausschüttung: Kauf am Ex-Tag bekommt nichts");
+  const loss = E.compute([A({ txs: A().txs.concat({ date: "2025-06-02", type: "sell", units: 500, fiat: 45000 }) })], {}, T);
+  ok(eq(row(loss, 2025).carryOut, 3500) && row(loss, 2026).lossUsed > 0 && row(loss, 2026).used === 0, "ETF-Steuer: Verlust geht ins Folgejahr, vor dem Pauschbetrag", loss.rows);
+  const base = A({ txs: [], units: 1000, date: "2026-10-01" }), b = E.position(base, T);
+  ok(eq(b.years[2026].vp, 2464) && b.years[2026].est && b.noCost === 1000 && eq(E.sale([base], {}, T, null, { a: { units: 100 } }).noCost, 100), "ETF-Steuer: Bestand ohne Buchung ist Schätzung, Gewinn unbekannt", b);
+  const known = E.position(Object.assign({}, base, { baseDate: "2026-07-01", basePrice: 90 }), T);
+  ok(eq(known.years[2026].vp, 1232) && !known.years[2026].est && known.cost === 90000, "ETF-Steuer: Kaufdatum und Kaufpreis für den Bestand ohne Buchung", known);
+  const today = Object.assign({}, base, { date: "2026-12-22", basePrice: 100 });
+  ok(eq(E.sale([today], {}, T, null, { a: { units: 1000 } }).gain, 20000), "ETF-Verkauf: am Stand-Tag kein doppelter Bestand");
+  ok(!E.position({ id: "x", type: "etf", value: 5000 }, T).ok && E.position(A({ hist: null }), T).years[2026].noPrice, "ETF-Steuer: ohne Stück oder Kurse keine Rechnung");
+  ok(E.compute([A({ hist: Object.assign({}, hist, { ref: "EUNL.DE" }) })], {}, T).next.est, "ETF-Steuer: Ersatzkurse machen die Rechnung zur Schätzung");
+  // Echte Kurse ersetzen geschätzte Sparplan-Käufe, eigene Buchungen bleiben
+  const j = { type: "etf", hist: { month: "2026-12", ref: "EUNL.DE", p: {} }, txs: [{ date: "2026-02-02", type: "buy", units: 9, fiat: 100, est: true, plan: "p" }, { date: "2026-02-02", type: "buy", units: 7, fiat: 100, est: true }, { date: "2026-02-02", type: "buy", units: 8, fiat: 100, plan: "p" }] };
+  ok(!V.histFresh(j, T), "Kurse: alter Stand ohne Jahreskurse wird neu geholt");
+  const r = V.applyHist(j, { cur: "EUR", ref: null, prices: { "2026-01-02": 10, "2026-02-02": 12.5, "2026-12-21": 15 }, dividends: { "2026-02-10": 0.2 } }, T);
+  ok(r.changed === 1 && j.txs.map(x => x.units).join() === "8,7,8" && !j.txs[0].est && j.txs[1].est && j.hist.y[2026].a === 10 && j.hist.y[2026].z === 15 && j.hist.p["2026-02"] === 12.5 && V.histFresh(j, T), "Kurse: geschätzte Sparplan-Käufe nachgerechnet", j);
 }
 
 // ---------------------------------------------------------------- Zusammenveranlagung: Freigrenze je Person

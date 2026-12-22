@@ -1,3 +1,10 @@
+## 1.23.0
+
+- Neue Seite „ETF-Steuer“ unter „Mein Bitcoin“ für Deutschland: Vorabpauschale, Ausschüttungen und Verkäufe mit Teilfreistellung, Steuer je Jahr und ein Ausblick auf die Abbuchung im Januar. „Verkauf durchspielen“ zeigt, was nach Steuer bleibt.
+- Der Sparerpauschbetrag gilt bei gemeinsamer Veranlagung zusammen (2.000 €), auch wenn das Depot nur einer Person gehört. Kirchensteuer und andere Kapitalerträge lassen sich eintragen.
+- Ausschüttungen kommen aus den Kursdaten oder von Hand. Für Bestand ohne Buchung kannst du Kaufdatum und Kaufpreis angeben. Was geschätzt oder unvollständig ist, trägt ein ≈ mit Begründung.
+- Amundi Core MSCI World (IE000CNSFAR2): Hodlhafen nutzt jetzt die echten Kurse und Ausschüttungen seit 2022 statt eines Ersatzverlaufs. Geschätzte Sparplan-Käufe rechnet es damit einmal nach, von Hand geänderte bleiben.
+
 ## 1.22.0
 
 - Haushaltsplan und FIRE-Rechner übernehmen ETF-Depot, laufende ETF-Sparpläne und Mieteinnahmen aus dem Gesamtvermögen und bleiben damit aktuell. Trägst du selbst einen Wert ein, bleibt er. Gespeicherte Pläne ändern sich nicht. Was im Gesamtvermögen fehlt, behält im Rechner seinen bisherigen Wert.

@@ -43,6 +43,21 @@ for x, j in zip(copy.deepcopy(cases), json.loads(out.stdout or "[]")):
     if not same or [{"txs": t, "last": l} for t, l in due] != j["due"]: bad.append((x, s, j))
 ok(len(cases) == 600 and not bad, "Vergleich: Werte, Monatsstand und Sparplan wie in der App", (len(bad), bad[:1]))
 
+# ---------------- frühere Kurse und nachgerechnete Käufe wie in der App
+HQ = {"cur": "USD", "ref": None, "prices": {"2025-12-30": 8.0, "2026-01-02": 9.5, "2026-02-03": 12.5, "2026-12-21": 15.0}, "dividends": {"2026-02-10": 0.2}}
+HI = [{"type": "etf", "hist": {"x": 1}, "txs": [{"id": str(k), "date": d, "type": y, "units": 9, "fiat": 100, "est": e, "plan": p} for k, (d, y, e, p) in enumerate([("2025-01-02", "buy", True, "p"), ("2026-02-02", "buy", True, "p"),
+    ("2026-02-02", "buy", True, None), ("2026-02-02", "buy", False, "p"), ("2026-12-22", "buy", True, "p"), ("2026-03-02", "sell", True, "p")])]}, {"type": "etf"}]
+JH = r'''
+const vm = require("vm"), fs = require("fs"), c = { console, Math, Date, JSON, Object }; c.window = c; vm.createContext(c);
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), c); const x = JSON.parse(fs.readFileSync(0, "utf8")), T = new Date("2026-12-22T10:00:00Z");
+console.log(JSON.stringify(x.qs.map(q => { const its = JSON.parse(JSON.stringify(x.items)); return [its.map(i => c.BN.vermoegen.applyHist(i, q, T, k => k === "USD" ? 0.9 : 1).changed), its]; })));'''
+QS = [HQ, dict(HQ, ref="EUNL.DE"), dict(HQ, prices={})]
+out = subprocess.run(["node", "-e", JH, os.path.join(here, "..", "app", "js", "core", "vermoegen.js")], input=json.dumps({"qs": QS, "items": HI}), capture_output=True, text=True)
+mine = []
+for q in QS:
+    its = copy.deepcopy(HI); mine.append([[VM.apply_hist(i, q, dt.date(2026, 12, 22), lambda c: 0.9 if c == "USD" else 1.0) for i in its], its])
+ok(out.returncode == 0 and json.loads(out.stdout) == mine and mine[0][0] == [2, 0], "Vergleich: frühere Kurse wie in der App", (out.stderr[-300:], out.stdout[:900], mine[0]))
+
 # ---------------- Lauf im Hintergrund
 prices = {"2026-10-14": 9.0, "2026-10-15": 10.0, "2026-11-13": 19.0, "2026-11-16": 20.0, "2026-12-14": 24.0}
 asked, down = [], [False]

@@ -137,6 +137,30 @@ def remember(data, s, today):
     return True
 
 
+# ---------------------------------------------------------------- Frühere Kurse
+def hist_fresh(it, today):
+    h = it.get("hist") or {}
+    return h.get("month") == ym(today) and bool(h.get("y"))
+
+
+def apply_hist(it, h, today, to_eur):
+    """Frühere Kurse an den Posten hängen, wie applyHist in der App: Monatsschlusskurse p, erster und letzter Kurs je Jahr y,
+    Ausschüttungen je Stück d. Geschätzte Sparplan-Käufe rechnet es mit echten Kursen nach. Rückgabe: Anzahl nachgerechneter Käufe."""
+    p, ks, years, n = h["prices"], sorted(h["prices"]), {}, 0
+    for d in ks:
+        years.setdefault(d[:4], {"d": d, "a": p[d]})["z"] = p[d]
+    it["hist"] = dict(it.get("hist") or {}, month=ym(today), ref=h.get("ref"), p={d[:7]: p[d] for d in ks}, y=years, d=h.get("dividends") or {})
+    fx = to_eur(h.get("cur") or "EUR")
+    if not ks or h.get("ref") or not fx > 0:
+        return 0
+    for t in it.get("txs") or []:
+        if not t.get("est") or not t.get("plan") or t.get("type") == "sell" or not num(t.get("fiat")) > 0 or t["date"] < ks[0]:
+            continue
+        day = next((d for d in ks if d >= t["date"]), ks[-1])
+        t["units"], t["est"], n = js_round(num(t["fiat"]) / (p[day] * fx), 4), False, n + 1
+    return n
+
+
 # ---------------------------------------------------------------- Sparplan
 def price_on(it, days, date, today, to_eur):
     """Kurs in EUR für einen Kauftag: Schlusskurs des Tages oder des nächsten Handelstags. days = [[datum, kurs], …].
