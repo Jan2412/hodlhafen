@@ -1,4 +1,4 @@
-/* Buchungsliste „Meine Käufe“: Datenmodell, FIFO-Posten je Wallet, Steuerregeln. Ohne DOM, in Node testbar.
+/* Buchungsliste „Bitcoin-Käufe“: Datenmodell, FIFO-Posten je Wallet, Steuerregeln. Ohne DOM, in Node testbar.
 
    Buchung (tx):
    { id, type: 'buy'|'sell'|'transfer'|'receive'|'income'|'spend'|'fee'|'start',   (income = Staking, Zinsen, Mining: sonstige Einkünfte beim Zufluss)

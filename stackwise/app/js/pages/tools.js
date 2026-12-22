@@ -246,18 +246,18 @@
       var txs = L ? L.store.txs() : [];
       var src = BN.store.get("breakeven:src", txs.length ? "ledger" : "own");
       el.appendChild(head("Tools / Break-even", "Break-even", "Ab welchem Kurs bist du mit deinen Käufen im Plus – inklusive Gebühren?",
-        "<p><b>Break-even</b> = Gesamtkosten ÷ Menge. Gesamtkosten = Σ (Menge × Kaufkurs) + Gebühren.</p><p><b>Meine Käufe:</b> Einstand der noch vorhandenen Posten nach FIFO; bezahlte Beträge enthalten dort schon die Gebühren. Verkäufe verringern Menge und Einstand.</p><p><b>Preisleiter:</b> logarithmische Skala – gleiche Abstände bedeuten gleiche prozentuale Sprünge.</p>"));
-      el.appendChild(h("div", { class: "row" }, [BN.ui.tabs([{ id: "ledger", label: "Meine Käufe" }, { id: "own", label: "Eigene Positionen" }], function (v) { BN.store.set("breakeven:src", v); draw(); }, src)]));
+        "<p><b>Break-even</b> = Gesamtkosten ÷ Menge. Gesamtkosten = Σ (Menge × Kaufkurs) + Gebühren.</p><p><b>Bitcoin-Käufe:</b> Einstand der noch vorhandenen Posten nach FIFO; bezahlte Beträge enthalten dort schon die Gebühren. Verkäufe verringern Menge und Einstand.</p><p><b>Preisleiter:</b> logarithmische Skala – gleiche Abstände bedeuten gleiche prozentuale Sprünge.</p>"));
+      el.appendChild(h("div", { class: "row" }, [BN.ui.tabs([{ id: "ledger", label: "Bitcoin-Käufe" }, { id: "own", label: "Eigene Positionen" }], function (v) { BN.store.set("breakeven:src", v); draw(); }, src)]));
       var spot = BN.model.spot(cur()), res;
       if (src === "ledger") {
         if (!txs.length) {
-          el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch keine Buchungen"]), h("p", {}, ["Trage deine Käufe unter „Meine Käufe“ ein oder rechne hier mit eigenen Positionen."]),
-            h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu Meine Käufe"]), h("button", { class: "btn", onclick: function () { BN.store.set("breakeven:src", "own"); draw(); } }, ["Eigene Positionen"])])]));
+          el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch keine Buchungen"]), h("p", {}, ["Trage deine Käufe unter „Bitcoin-Käufe“ ein oder rechne hier mit eigenen Positionen."]),
+            h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu den Bitcoin-Käufen"]), h("button", { class: "btn", onclick: function () { BN.store.set("breakeven:src", "own"); draw(); } }, ["Eigene Positionen"])])]));
           el.appendChild(disc()); return;
         }
         var comp = L.compute(txs, { cur: cur() });
         res = TC().breakevenFromLedger(comp, spot); res.ledger = true;
-        el.appendChild(h("p", { class: "mut sm" }, [txs.length + " Buchungen aus „Meine Käufe“ · Bestand " + F().btc(comp.total, 6) + ". ", h("a", { href: "#kaeufe" }, ["Bearbeiten →"])]));
+        el.appendChild(h("p", { class: "mut sm" }, [txs.length + " Buchungen aus „Bitcoin-Käufe“ · Bestand " + F().btc(comp.total, 6) + ". ", h("a", { href: "#kaeufe" }, ["Bearbeiten →"])]));
         if (comp.warnings && comp.warnings.length) el.appendChild(h("p", { class: "note" }, ["Einige Buchungen buchen mehr ab, als in der Wallet lag – der Einstand kann unvollständig sein."]));
       } else {
         var P = positions();
@@ -312,7 +312,7 @@
           var comp = L.compute(L.store.txs(), { cur: cur() });
           P.length = 0; comp.lots.forEach(function (l, i) { P.push({ id: "l" + i, date: l.acquired, btc: l.btc, price: l.btc > 0 ? l.cost / l.btc : 0, fee: 0, cur: cur() }); });
           savePos(P); draw();
-        } }, ["Aus Meine Käufe übernehmen"]) : null
+        } }, ["Aus Bitcoin-Käufen übernehmen"]) : null
       ]));
       return box;
     }
@@ -444,8 +444,8 @@
   }
 
   /* ================= Alle Tools ================= */
-  var GROUPS = ["Strategien", "Mein Bitcoin", "Analyse", "Tools"];
-  var ORDER = ["assistent", "dca", "fire", "bbd", "entnahme", "haushalt", "kaeufe", "steuer", "plancheck", "news", "chart", "powerlaw", "indikatoren", "vergleich", "welt", "kursrechner", "breakeven", "sats", "tools"];
+  var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
+  var ORDER = ["assistent", "dca", "fire", "bbd", "entnahme", "haushalt", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "news", "chart", "powerlaw", "indikatoren", "vergleich", "welt", "kursrechner", "breakeven", "sats", "tools"];
   var DESC = {
     assistent: "Ein paar Fragen – dann der passende Rechner, schon ausgefüllt.",
     dca: "Regelmäßig kaufen: Was wird aus deiner Sparrate?",

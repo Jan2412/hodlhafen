@@ -1,4 +1,4 @@
-/* Steuerplaner: Haltefristen, Steuerjahr, Verkauf durchspielen, Steuer-Anhang. Quelle = Buchungen aus „Meine Käufe“ (BN.ledger).
+/* Steuerplaner: Haltefristen, Steuerjahr, Verkauf durchspielen, Steuer-Anhang. Quelle = Buchungen aus „Bitcoin-Käufe“ (BN.ledger).
    Oben reine Hilfsrechnungen (BN.steuer, in Node testbar), unten die Seite. */
 (function (root) {
   var BN = root.BN = root.BN || {};
@@ -196,7 +196,7 @@
       var W = {}; L().store.wallets().forEach(function (w) { W[w.id] = w.name; });
       var ctx = { txs: txs, R: R, cur: cur, price: price, today: today, A: A, wname: function (id) { return (W[id] || id || "–") + ({ b: " (Partner)", ab: " (beide)" }[L().ownerOf(R, id)] || ""); }, wallets: L().store.wallets() };
       if (BN.plantarget && BN.plantarget.demo.has()) el.appendChild(demoBar());
-      if (A.warnings.length) el.appendChild(h("p", { class: "note" }, [A.warnings.length + " Buchung(en) buchen mehr ab, als in der Wallet liegt. Die Rechnung kann deshalb unvollständig sein. ", h("a", { href: "#kaeufe" }, ["In Meine Käufe prüfen →"])]));
+      if (A.warnings.length) el.appendChild(h("p", { class: "note" }, [A.warnings.length + " Buchung(en) buchen mehr ab, als in der Wallet liegt. Die Rechnung kann deshalb unvollständig sein. ", h("a", { href: "#kaeufe" }, ["In „Bitcoin-Käufe“ prüfen →"])]));
       el.appendChild(h("div", { class: "row" }, [BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "detail", label: "Ausführlich" }], function (v) { S.mode = v; BN.store.set("mode:steuer", v); draw(); }, S.mode),
         h("span", { class: "mut sm" }, ["Steuerland: " + R.label + " · Kurs heute " + money(price)])]));
       if (S.mode === "simple") simple(ctx);
@@ -215,11 +215,11 @@
 
     function head() {
       return h("header", { class: "phead" }, [
-        h("div", { class: "crumb" }, ["Mein Bitcoin / Steuerplaner"]),
+        h("div", { class: "crumb" }, ["Mein Vermögen / Steuerplaner"]),
         h("h1", {}, ["Steuerplaner", null]),
         h("p", { class: "lead" }, ["Welche Bitcoin sind schon steuerfrei, was kostet ein Verkauf heute – und wann lohnt sich Warten? ", h("a", { href: "#etfsteuer" }, ["Steuer auf ETF →"])]),
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Steuerplaner"]), h("div", { html:
-          "<p>Grundlage sind deine Buchungen aus <a href=\"#kaeufe\">Meine Käufe</a>. Verkäufe werden je Wallet nach FIFO zugeordnet: zuerst gehen die ältesten Bitcoin raus. Umbuchungen zwischen eigenen Wallets behalten das ursprüngliche Kaufdatum.</p>" +
+          "<p>Grundlage sind deine Buchungen unter <a href=\"#kaeufe\">Bitcoin-Käufe</a>. Verkäufe werden je Wallet nach FIFO zugeordnet: zuerst gehen die ältesten Bitcoin raus. Umbuchungen zwischen eigenen Wallets behalten das ursprüngliche Kaufdatum.</p>" +
           "<p>In Deutschland ist ein Gewinn steuerfrei, wenn zwischen Kauf und Verkauf mehr als ein Jahr liegt. Darunter zählt er mit deinem persönlichen Satz, außer der gesamte steuerpflichtige Gewinn im Jahr bleibt unter der Freigrenze von 1.000 € (bis 2023: 600 €). Bei Zusammenveranlagung gilt die Freigrenze für jede Person einzeln, zusammen also bis zu 2.000 €, wenn beide eigene Gewinne haben. Andere Länder stellst du unter „Steuerland und Regeln“ ein.</p>" +
           "<p><b>Verluste:</b> Ein steuerpflichtiger Verlust mindert zuerst die Gewinne desselben Jahres. Was übrig bleibt, geht ins Vorjahr zurück und danach als Verlustvortrag in die Folgejahre. Die Freigrenze prüft der Steuerplaner vorher: Bleibt ein Jahr darunter, ist es frei und der Vortrag bleibt stehen. Einen Vortrag aus Jahren vor deinen Buchungen trägst du unter „Steuerland und Regeln“ ein.</p>" +
           "<p><b>Staking, Zinsen, Mining:</b> Buche solche Eingänge als „Ertrag“. Ihr Wert am Tag des Zuflusses zählt als sonstige Einkünfte. Unter 256 € im Jahr bleiben sie frei, darüber zählt alles. Die erhaltenen Bitcoin starten eine eigene Haltefrist von einem Jahr.</p>" +
@@ -231,12 +231,12 @@
     function empty() {
       return h("section", { class: "card st-empty" }, [
         h("h2", {}, ["Noch keine Buchungen"]),
-        h("p", {}, ["Der Steuerplaner rechnet mit deinen Käufen und Verkäufen. Trage sie unter „Meine Käufe“ ein oder importiere die CSV-Datei deiner Börse."]),
+        h("p", {}, ["Der Steuerplaner rechnet mit deinen Käufen und Verkäufen. Trage sie unter „Bitcoin-Käufe“ ein oder importiere die CSV-Datei deiner Börse."]),
         h("div", { class: "row", style: "justify-content:center" }, [
-          h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu Meine Käufe"]),
+          h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu den Bitcoin-Käufen"]),
           BN.plantarget ? h("button", { class: "btn", onclick: function () { BN.plantarget.demo.load(); BN.ui.toast("Beispieldaten geladen"); draw(); } }, ["Beispieldaten laden"]) : null
         ]),
-        h("p", { class: "mut sm" }, ["Die Beispieldaten sind erfunden (mit echten historischen Kursen), klar als Beispiel markiert und lassen sich mit einem Klick wieder entfernen. Es sind dieselben wie unter „Meine Käufe“."])
+        h("p", { class: "mut sm" }, ["Die Beispieldaten sind erfunden (mit echten historischen Kursen), klar als Beispiel markiert und lassen sich mit einem Klick wieder entfernen. Es sind dieselben wie unter „Bitcoin-Käufe“."])
       ]);
     }
     function demoBar() {
@@ -512,7 +512,7 @@
       }
       if (R.country === "XX") f.push(num("holdYears", "Haltefrist", "0 = keine Haltefrist", "num", { suffix: "Jahre", max: 50, dec: 0 }));
       main.appendChild(h("section", { class: "card", style: "margin-top:0" }, [h("h2", {}, ["Steuerland und Regeln"]), h("div", { class: "st-form" }, f), L().isJoint(R) ? ownersBox(ctx, save) : null, h("h3", {}, ["So gilt die Regel"]), ruleGraphic(R),
-        h("p", { class: "sm" }, [R.note]), h("p", { class: "mut sm" }, ["Die Einstellung gilt für alle Seiten unter „Mein Bitcoin“. Vereinfacht gerechnet – keine Steuerberatung."])]));
+        h("p", { class: "sm" }, [R.note]), h("p", { class: "mut sm" }, ["Die Einstellung gilt für alle Bitcoin-Seiten unter „Mein Vermögen“. Vereinfacht gerechnet – keine Steuerberatung."])]));
     }
     function csvButtons(ctx, year) {
       var make = function () { var ty = L().taxYear(ctx.A.res, year, ctx.R); return csv(annexRows(ty).concat(incomeRows(ty)), ctx.cur, ctx.wname); };
@@ -555,5 +555,5 @@
     draw();
   }
 
-  BN.page("steuer", { title: "Steuerplaner", group: "Mein Bitcoin", pro: true, render: render });
+  BN.page("steuer", { title: "Steuerplaner", group: "Mein Vermögen", pro: true, render: render });
 })(typeof window !== "undefined" ? window : globalThis);

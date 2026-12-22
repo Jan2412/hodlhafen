@@ -41,7 +41,7 @@
     }
 
     function head() {
-      return h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Bitcoin / ETF-Steuer"]), h("h1", {}, ["ETF-Steuer"]),
+      return h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Vermögen / ETF-Steuer"]), h("h1", {}, ["ETF-Steuer"]),
         h("p", { class: "lead" }, ["Was kosten deine ETF an Steuern: im Januar mit der Vorabpauschale, bei Ausschüttungen und beim Verkauf?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet Stackwise"]), h("div", { html:
           "<p>Bei ETF gibt es keine Haltefrist wie bei Bitcoin. Gewinne kosten immer 25 % Abgeltungsteuer plus Soli, zusammen 26,375 %, mit Kirchensteuer etwas mehr.</p>" +
@@ -183,5 +183,5 @@
     BN.onChange(function () { if (el.isConnected) draw(); });
     draw();
   }
-  BN.page("etfsteuer", { title: "ETF-Steuer", group: "Mein Bitcoin", render: render });
+  BN.page("etfsteuer", { title: "ETF-Steuer", group: "Mein Vermögen", render: render });
 })(typeof window !== "undefined" ? window : globalThis);

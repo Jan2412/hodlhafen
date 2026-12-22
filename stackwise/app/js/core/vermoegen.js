@@ -1,5 +1,5 @@
 /* Gesamtvermögen – Rechenlogik ohne DOM. Alle Beträge in EUR gespeichert.
-   Posten: konto, etf, immobilie, kredit, sonstiges. Bitcoin kommt aus „Meine Käufe“ (oder von Hand). */
+   Posten: konto, etf, immobilie, kredit, sonstiges. Bitcoin kommt aus „Bitcoin-Käufe“ (oder von Hand). */
 (function (root) {
   var BN = root.BN = root.BN || {};
   var TYPES = {
@@ -29,7 +29,7 @@
     var yrs = (today - Date.parse(d.length === 7 ? d + "-01" : d)) / (365.25 * 864e5);
     return yrs > 0 ? v * Math.pow(1 + g, yrs) : v;
   }
-  /* ETF mit Buchungen, wie „Meine Käufe“ bei Bitcoin. it.txs: [{id, date, type: 'buy'|'sell', units, fiat (EUR, Kauf inkl. / Verkauf nach Gebühren), est, plan}].
+  /* ETF mit Buchungen, wie „Bitcoin-Käufe“ bei Bitcoin. it.txs: [{id, date, type: 'buy'|'sell', units, fiat (EUR, Kauf inkl. / Verkauf nach Gebühren), est, plan}].
      Bestand = Buchungen + Anfangsbestand. Der Anfangsbestand ist, was von den eingetragenen Stück am Stand-Tag nach Abzug der Buchungen
      bis dahin übrig bleibt. So zählt nichts doppelt, auch wenn ältere Käufe erst nach und nach nachgetragen werden.
      hist.p = Monatsschlusskurse {"2025-01": 100}; fehlt ein Monat, zählt der nächstliegende, ohne Kurse der heutige. */
@@ -214,7 +214,7 @@
     }
     return out;
   }
-  // Gespeicherte Posten und Bitcoin-Bestand (aus „Meine Käufe“ oder von Hand)
+  // Gespeicherte Posten und Bitcoin-Bestand (aus „Bitcoin-Käufe“ oder von Hand)
   function toEur(cur) { var M = BN.model; return ({ EUR: 1, USD: 1, CHF: 1 })[cur] ? M.fx("EUR") / M.fx(cur) : NaN; }
   function data() { var d = BN.store.get("vermoegen", null); return d && d.items ? d : { items: [], target: null, btcManual: 0, history: {} }; }
   function btcInfo(d) {

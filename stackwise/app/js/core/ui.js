@@ -113,7 +113,7 @@
     var byId = {}; fields.forEach(function (g) { g.items.forEach(function (x) { byId[x.id] = x; }); });
     return h("p", { class: "sentence" }, parts.reduce(function (a, p) { return a.concat(typeof p === "string" ? terms(p, words) : [inSentence(byId[p.f], I, onChange)]); }, []));
   }
-  // Bestand aus „Meine Käufe“ (alle Wallets) für Bitcoin-Felder der Rechner
+  // Bestand aus „Bitcoin-Käufe“ (alle Wallets) für Bitcoin-Felder der Rechner
   function myBtc() {
     try { var L = BN.ledger, txs = L && L.store ? L.store.txs() : []; return txs.length ? L.compute(txs).total : 0; } catch (e) { return 0; }
   }
@@ -126,8 +126,8 @@
       return h("button", { type: "button", class: "mine", title: "Wert aus Gesamtvermögen übernehmen", onclick: function () { onChange(fd.id, b); } }, [name + " übernehmen: " + BN.fmt.money(b)]);
     }
     var txt = BN.fmt.num(b, 8).replace(/(,\d*?)0+$/, "$1").replace(/,$/, "") + " BTC";
-    if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, ["✓ dein Bestand aus Meine Käufe"]);
-    return h("button", { type: "button", class: "mine", title: "Bestand aus Meine Käufe übernehmen", onclick: function () { onChange(fd.id, b); } }, ["Meinen Bestand übernehmen: " + txt]);
+    if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, ["✓ Bestand aus deinen Bitcoin-Käufen"]);
+    return h("button", { type: "button", class: "mine", title: "Bestand aus deinen Bitcoin-Käufen übernehmen", onclick: function () { onChange(fd.id, b); } }, ["Meinen Bestand übernehmen: " + txt]);
   }
   // Erklärung an einem Knopf: Antippen oder Klicken öffnet sie, ein weiterer Klick, Escape oder Scrollen schließt sie
   function tip(cls, kid, name, text, title) {

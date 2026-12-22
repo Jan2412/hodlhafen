@@ -28,7 +28,7 @@ except Exception:  # pragma: no cover
 
 import vermoegen as VM
 
-VERSION = "1.26.0"
+VERSION = "1.27.0"
 
 
 def env(name, default=""):
@@ -693,7 +693,7 @@ def eur_factor():
 
 
 def btc_held(store):
-    """Bitcoin-Bestand: aus „Meine Käufe“ (Zusammenfassung der App), sonst von Hand. None, wenn er noch nicht feststeht."""
+    """Bitcoin-Bestand: aus „Bitcoin-Käufe“ (Zusammenfassung der App), sonst von Hand. None, wenn er noch nicht feststeht."""
     snap, vm = store.get("ha:snapshot"), store.get("vermoegen")
     if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)):
         return float(snap["btc"])
@@ -779,7 +779,7 @@ def wealth_now(store, today):
 
 
 # ---------------------------------------------------------------- Sensoren in Home Assistant
-# Die App legt bei jeder Änderung an „Meine Käufe“ eine kleine Zusammenfassung unter „ha:snapshot“ ab
+# Die App legt bei jeder Änderung an „Bitcoin-Käufe“ eine kleine Zusammenfassung unter „ha:snapshot“ ab
 # (Bestand, Einstand, Steuerfrei-Termine). Der Dienst verbindet sie mit dem Live-Kurs und meldet sie an Home Assistant.
 PL_A, PL_B, PL_FLOOR = -16.180, 5.592, 0.3
 PHASES = ["Bull", "Peak", "Korrektur", "Erholung"]

@@ -1,4 +1,4 @@
-/* Meine Käufe (#kaeufe): Buchungsliste, Wallets, Sparplan, Startbestand, CSV-Import, Abgleich, Herkunft, Export.
+/* Bitcoin-Käufe (#kaeufe): Buchungsliste, Wallets, Sparplan, Startbestand, CSV-Import, Abgleich, Herkunft, Export.
    Rechenlogik kommt aus BN.ledger (js/core/ledger.js), CSV aus BN.csvimport. Reine Hilfsfunktionen liegen in BN.kaeufe (Node-testbar). */
 (function (root) {
   var BN = root.BN = root.BN || {};
@@ -171,7 +171,7 @@
     ];
     return { txs: txs, wallets: wallets };
   };
-  /* Beispieldaten – EINZIGE Quelle für alle Seiten (Meine Käufe, Steuerplaner, Plan-Check).
+  /* Beispieldaten – EINZIGE Quelle für alle Seiten (Bitcoin-Käufe, Steuerplaner, Plan-Check).
      Erkennung: ID beginnt mit "demo-" (Buchungen und Wallets); ältere Stände zusätzlich source:'demo' bzw. demo:true. */
   K.isDemo = function (x) { return !!x && (String(x.id).indexOf("demo-") === 0 || x.source === "demo" || x.demo === true); };
   K.stripDemo = function (txs, wallets) {
@@ -306,8 +306,8 @@
       load();
       var has = D.txs.length > 0;
       el.appendChild(h("header", { class: "phead" }, [
-        h("div", { class: "crumb" }, ["Mein Bitcoin / Meine Käufe"]),
-        h("h1", {}, ["Meine Käufe", null]),
+        h("div", { class: "crumb" }, ["Mein Vermögen / Bitcoin-Käufe"]),
+        h("h1", {}, ["Bitcoin-Käufe", null]),
         h("p", { class: "lead" }, ["Alle Käufe, Verkäufe und Umbuchungen an einem Ort – daraus rechnen auch Steuerplaner und Plan-Check."])
       ]));
       if (!has) { el.appendChild(empty()); el.appendChild(privacy()); return; }
@@ -707,7 +707,7 @@
     }
 
     function reportText() {
-      var s = D.sum, lines = ["Meine Käufe – Stand " + fd(today()), "", "Bestand: " + fb(s.total) + " BTC", "Wert heute: " + money(s.value) + " (Kurs " + money(s.spot) + ")", "Einstand: " + money(s.cost), "Durchschnittskurs: " + (s.total > 0 ? money(s.avg) : "–"), "Gewinn auf dem Papier: " + signed(s.gain), "", "Wallets:"];
+      var s = D.sum, lines = ["Bitcoin-Käufe – Stand " + fd(today()), "", "Bestand: " + fb(s.total) + " BTC", "Wert heute: " + money(s.value) + " (Kurs " + money(s.spot) + ")", "Einstand: " + money(s.cost), "Durchschnittskurs: " + (s.total > 0 ? money(s.avg) : "–"), "Gewinn auf dem Papier: " + signed(s.gain), "", "Wallets:"];
       s.byWallet.forEach(function (w) { lines.push("  " + w.name + ": " + fb(w.btc) + " BTC (" + money(w.value) + ")"); });
       lines.push("", "Buchungen (" + D.txs.length + "):");
       D.txs.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (t) { lines.push("  " + fd(t.date) + "  " + typeLabel(t.type) + "  " + fb(t.btc) + " BTC  " + K.walletName(D.ws, t.wallet) + (t.type === "transfer" ? " → " + K.walletName(D.ws, t.toWallet) : "") + (t.fiat != null && t.type !== "transfer" ? "  " + money(t.fiat, t.cur || cur(), 2) : "")); });
@@ -729,7 +729,7 @@
       ]);
     }
     function openReport() {
-      BN.ui.modal("Bericht: Meine Käufe", reportBody(), { wide: true, buttons: [
+      BN.ui.modal("Bericht: Bitcoin-Käufe", reportBody(), { wide: true, buttons: [
         h("button", { class: "btn", onclick: function () { BN.ui.copyText(reportText()); } }, ["Als Text kopieren"]),
         h("button", { class: "btn pri", onclick: function () { document.body.classList.add("printing"); try { window.print(); } catch (e) { BN.ui.toast("Drucken ist hier gesperrt – nutze „Als Text kopieren“."); } setTimeout(function () { document.body.classList.remove("printing"); }, 500); } }, ["Drucken / PDF"])] });
     }
@@ -1054,5 +1054,5 @@
     draw();
   }
 
-  BN.page("kaeufe", { title: "Meine Käufe", group: "Mein Bitcoin", pro: true, render: render });
+  BN.page("kaeufe", { title: "Bitcoin-Käufe", group: "Mein Vermögen", pro: true, render: render });
 })(typeof window !== "undefined" ? window : globalThis);

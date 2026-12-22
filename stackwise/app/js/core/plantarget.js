@@ -262,7 +262,7 @@
     return { id: "demo-plan", type: "dca", name: "Beispielplan (erfunden)", demo: true, created: "2023-01-01T00:00:00Z",
       inputs: { rate: 150, startMonth: 1, startYear: 2023, years: 10, startBtc: 0.05, startAmount: 0, increase: 0, model: "cycle", cur: "EUR", events: [] } };
   }
-  /* Beispieldaten in der Buchungsliste: einzige Quelle ist BN.kaeufe (Meine Käufe). Fallback (z. B. Node, oder Meine Käufe nicht geladen)
+  /* Beispieldaten in der Buchungsliste: einzige Quelle ist BN.kaeufe (Bitcoin-Käufe). Fallback (z. B. Node, oder Bitcoin-Käufe nicht geladen)
      mit denselben Regeln: Buchungen und Wallets mit ID-Präfix "demo-" (bzw. source 'demo' / Wallet demo:true). */
   function isDemoTx(t) { return !!t && (String(t.id).indexOf("demo-") === 0 || t.source === "demo"); }
   function isDemoWallet(w) { return !!w && (String(w.id).indexOf("demo-") === 0 || w.demo === true); }

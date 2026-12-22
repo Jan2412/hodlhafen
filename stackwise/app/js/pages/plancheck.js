@@ -1,4 +1,4 @@
-/* Plan-Check: Liegt dein Bitcoin-Bestand im Plan? Soll aus gespeichertem Plan (BN.plantarget), Ist aus Meine Käufe oder Monatseinträgen. */
+/* Plan-Check: Liegt dein Bitcoin-Bestand im Plan? Soll aus gespeichertem Plan (BN.plantarget), Ist aus Bitcoin-Käufe oder Monatseinträgen. */
 (function (root) {
   var BN = root.BN = root.BN || {};
   if (!BN.page || typeof document === "undefined") return;
@@ -81,7 +81,7 @@
         pick.appendChild(h("div", { class: "fld" }, [h("label", { for: "pc-plan" }, ["Plan"]), sel]));
         var mi = h("input", { type: "month", id: "pc-start", value: T.start, max: P().todayKey(), onchange: function () { if (/^\d{4}-\d{2}$/.test(mi.value)) { BN.store.set(startKey, mi.value); draw(); } } });
         pick.appendChild(h("div", { class: "fld" }, [h("label", { for: "pc-start" }, ["Plan gilt ab"]), mi, startOv ? h("button", { class: "lnk", style: "align-self:start;padding:2px 0", onclick: function () { BN.store.del(startKey); draw(); } }, ["Start aus dem Plan nehmen"]) : null]));
-        pick.appendChild(h("div", { class: "fld" }, [h("label", {}, ["Ist-Bestand aus"]), BN.ui.input({ id: "src", type: "seg", label: "Quelle", options: [{ v: "ledger", l: "Meine Käufe" }, { v: "manual", l: "Monatlich eingetragen" }] }, { src: source }, function (k, v) { BN.store.set("plancheck:source", v); draw(); })]));
+        pick.appendChild(h("div", { class: "fld" }, [h("label", {}, ["Ist-Bestand aus"]), BN.ui.input({ id: "src", type: "seg", label: "Quelle", options: [{ v: "ledger", l: "Bitcoin-Käufe" }, { v: "manual", l: "Monatlich eingetragen" }] }, { src: source }, function (k, v) { BN.store.set("plancheck:source", v); draw(); })]));
         el.appendChild(pick);
         var defStart = P().defaultStart(plan);
         if (!startOv && plan.type === "dca") {
@@ -98,8 +98,8 @@
       if (source === "manual") actual = P().actualFromEntries(BN.store.get("plancheck:entries", []));
       else {
         if (!txs.length) {
-          el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch keine Buchungen"]), h("p", {}, ["Für den Ist-Bestand braucht der Plan-Check deine Käufe aus „Meine Käufe“ – oder du trägst einmal im Monat deinen Bestand ein."]),
-            h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu Meine Käufe"]),
+          el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch keine Buchungen"]), h("p", {}, ["Für den Ist-Bestand braucht der Plan-Check deine Käufe aus „Bitcoin-Käufe“ – oder du trägst einmal im Monat deinen Bestand ein."]),
+            h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu den Bitcoin-Käufen"]),
               h("button", { class: "btn", onclick: function () { BN.store.set("plancheck:source", "manual"); draw(); } }, ["Monatlich eintragen"]),
               h("button", { class: "btn", onclick: function () { P().demo.load(); BN.ui.toast("Beispieldaten geladen"); draw(); } }, ["Beispieldaten laden"])])]));
           el.appendChild(disc()); return;
@@ -128,12 +128,12 @@
 
     function head() {
       return h("header", { class: "phead" }, [
-        h("div", { class: "crumb" }, ["Mein Bitcoin / Plan-Check"]),
+        h("div", { class: "crumb" }, ["Mein Vermögen / Plan-Check"]),
         h("h1", {}, ["Plan-Check", null]),
         h("p", { class: "lead" }, ["Hältst du deinen Plan ein? Vergleiche deinen echten Bestand Monat für Monat mit dem, was dein gespeicherter Plan vorsieht."]),
         h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Plan-Check"]), h("div", { html:
           "<p><b>Soll:</b> Startbestand des Plans plus jeden Monat Sparrate geteilt durch den Kurs. Beim DCA-Plan rechnet der Plan-Check genau wie der DCA-Rechner (vergangene Monate mit echtem Kurs am Monatsanfang, künftige mit dem Modellkurs des Jahres). Bei FIRE- und Haushaltsplänen zählt die Bitcoin-Ansparphase bis zum Ausstieg bzw. Ruhestand, mit der Sparrate aus dem Plan und denselben Kursen.</p>" +
-          "<p><b>Ist:</b> dein Bestand am Monatsende aus <a href=\"#kaeufe\">Meine Käufe</a> – oder Werte, die du selbst einträgst.</p>" +
+          "<p><b>Ist:</b> dein Bestand am Monatsende aus deinen <a href=\"#kaeufe\">Bitcoin-Käufen</a> – oder Werte, die du selbst einträgst.</p>" +
           "<p><b>Sparrate eingehalten:</b> Ein Monat zählt, wenn du mindestens 95 % der geplanten Rate investiert hast (bei Einträgen ohne Betrag: mindestens 90 % der geplanten Bitcoin-Menge).</p>" })])
       ]);
     }
@@ -184,7 +184,7 @@
       ])]));
       box.appendChild(BN.ui.kpis([
         { label: "Soll laut Plan", value: btcF(C.soll), sub: ctx.plan.name },
-        { label: "Ist", value: btcF(C.ist), sub: ctx.source === "manual" ? "eingetragen" : "aus Meine Käufe" },
+        { label: "Ist", value: btcF(C.ist), sub: ctx.source === "manual" ? "eingetragen" : "aus deinen Bitcoin-Käufen" },
         { label: "Abweichung", value: sbtc(C.diffBtc), sub: spct(C.diffPct) + " · Wert heute " + money(C.diffBtc * BN.model.spot(ctx.cur), ctx), tone: STAT[C.status].tone },
         { label: ctx.T.withdraw ? "Entnahme im Rahmen" : "Sparrate eingehalten", value: C.total ? C.kept + " von " + C.total : "–", sub: C.total ? "Monaten seit " + mLong(ctx.T.start) : "noch kein Monat auswertbar", tone: C.total && C.kept / C.total >= 0.9 ? "good" : C.total ? "warn" : null }
       ]));
@@ -329,5 +329,5 @@
     draw();
   }
 
-  BN.page("plancheck", { title: "Plan-Check", group: "Mein Bitcoin", pro: true, render: render });
+  BN.page("plancheck", { title: "Plan-Check", group: "Mein Vermögen", pro: true, render: render });
 })(typeof window !== "undefined" ? window : globalThis);

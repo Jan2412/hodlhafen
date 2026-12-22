@@ -5,12 +5,12 @@
   BN.page = function (id, def) { pages[id] = def; order.push(id); };
   BN.pages = pages;
 
-  var GROUPS = ["Strategien", "Mein Bitcoin", "Analyse", "Tools"];
-  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "kaeufe", "steuer", "plancheck", "vermoegen", "etfsteuer", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
+  var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
+  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
   var HIDE = { tools: 1 };   // „Alle Tools“ steht unten als Link, nicht in der Gruppe
   var ICONS = {   // schlichte Linien-Symbole je Gruppe
     "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
-    "Mein Bitcoin": "M3 7h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0 2-3h11v3M16 13h1",
+    "Mein Vermögen": "M3 7h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0 2-3h11v3M16 13h1",
     "Analyse": "M3 17l5-6 4 3 7-9M15 5h4v4",
     "Übersicht": "M3 10l8-7 8 7v9h-5v-6H8v6H3z",
     "Vermögen": "M11 3a8 8 0 1 0 8 8h-8zM14 2.5A8 8 0 0 1 19.5 8H14z",
@@ -25,6 +25,7 @@
     var cur = (location.hash || "#start").slice(1), curGroup = pages[cur] && pages[cur].group;
     if (cur === "profis") curGroup = "Analyse";
     var openState = BN.store.get("nav:open", {});
+    if (openState["Mein Vermögen"] == null) openState["Mein Vermögen"] = openState["Mein Bitcoin"];   // so hieß die Gruppe bis 1.26
     var n = document.getElementById("nav"); n.innerHTML = "";
     n.appendChild(h("a", { href: "#start", class: "brand" }, [h("img", { class: "logo", src: "img/marke.png", alt: "" }), h("span", { class: "wort", role: "img", "aria-label": "Stackwise" })]));
     n.appendChild(h("a", { href: "#start", class: "navhome" + (cur === "start" || !pages[cur] ? " on" : "") }, [icon("Übersicht"), h("span", {}, ["Übersicht"])]));
@@ -49,7 +50,7 @@
     ]));
   }
   // Handy: Leiste am unteren Rand, mit dem Daumen erreichbar
-  var DOCK = [["start", "Übersicht", "Übersicht"], ["kaeufe", "Käufe", "Mein Bitcoin"], ["vermoegen", "Vermögen", "Vermögen"], ["chart", "Chart", "Analyse"]];
+  var DOCK = [["start", "Übersicht", "Übersicht"], ["kaeufe", "Käufe", "Mein Vermögen"], ["vermoegen", "Vermögen", "Vermögen"], ["chart", "Chart", "Analyse"]];
   function dock() {
     var cur = (location.hash || "#start").slice(1); if (!pages[cur]) cur = "start";
     var d = document.getElementById("dock"); d.innerHTML = "";
@@ -121,21 +122,25 @@
   };
 
   // Startseite: eigene Zahlen, Markt und Einstieg in die Rechner
-  function mineLists() {   // Zeilen „Mein Bitcoin“ und „Meine Pläne“; null, solange nichts eingetragen ist
+  function mineLists() {   // Zeilen „Mein Vermögen“ und „Meine Pläne“; null, solange nichts eingetragen ist
     var F = BN.fmt, c = BN.state.cur, L = BN.ledger, V = BN.vermoegen, R = BN.ui.listRow, H = BN.ui.listHead;
     var txs = L.store.txs(), D = V.data(), plans = BN.plans.all(), out = { hero: null, lists: [] }, mine = [];
+    if (D.items.length) {
+      var info = V.btcInfo(D), w = V.summary(D, info.btc * BN.model.spot("EUR"), new Date(), V.toEur), net = F.money(w.net * BN.model.fx(c) / BN.model.fx("EUR"));
+      out.hero = { value: net, label: "Dein Gesamtvermögen heute" + (w.debt > 0 ? ", nach Abzug der Schulden" : ""), tone: w.net < 0 ? "bad" : "neutral",
+        text: info.btc > 0 || txs.length ? ["Bitcoin: ", h("b", {}, [F.money(info.btc * BN.model.spot(c))]), " (" + F.btc(info.btc, 4) + ")."] : ["Bitcoin ist noch nicht eingetragen."] };
+      mine.push(R({ href: "#vermoegen", color: "violet", title: "Gesamtvermögen", sub: "Bitcoin-Anteil " + F.pct(w.share) + (w.target != null ? " · Ziel " + F.pct(w.target, 0) : ""), value: net }));
+    }
     if (txs.length) {
       var s = BN.kaeufe.summary(txs, L.store.wallets(), c, L.store.taxRules(), L.today()), pct = s.cost > 0 ? s.gain / s.cost : null;
-      out.hero = { value: F.money(s.value), label: "Dein Bitcoin heute", tone: pct == null ? "neutral" : s.gain >= 0 ? "good" : "bad",
-        text: F.btc(s.total, 4) + (pct == null ? "." : ", eingekauft für " + F.money(s.cost) + ". Das sind " + F.money(Math.abs(s.gain)) + " (" + F.pct(Math.abs(pct)) + ") " + (s.gain >= 0 ? "im Plus." : "im Minus.")) };
-      mine.push(R({ href: "#kaeufe", color: "btc", title: "Meine Käufe", sub: txs.length === 1 ? "1 Buchung" : txs.length + " Buchungen", value: F.btc(s.total, 4) }));
-      if (!s.noRule) mine.push(R({ href: "#steuer", color: "good", title: "Schon steuerfrei", sub: s.next ? "Nächster Posten am " + s.next.split("-").reverse().join(".") : "Keine Haltefrist offen", value: F.btc(s.freeBtc, 4) }));
+      var gain = pct == null ? null : F.money(Math.abs(s.gain)) + " (" + F.pct(Math.abs(pct)) + ") " + (s.gain >= 0 ? "im Plus" : "im Minus");
+      if (out.hero) { if (gain) out.hero.text.push(" Eingekauft für " + F.money(s.cost) + ", das sind ", h("span", { class: s.gain >= 0 ? "c-good" : "c-bad" }, [gain]), "."); }
+      else out.hero = { value: F.money(s.value), label: "Dein Bitcoin heute", tone: pct == null ? "neutral" : s.gain >= 0 ? "good" : "bad",   // nur Bitcoin eingetragen
+        text: [F.btc(s.total, 4) + (gain ? ", eingekauft für " + F.money(s.cost) + ". Das sind " + gain + "." : ".")] };
+      mine.push(R({ href: "#kaeufe", color: "btc", title: "Bitcoin-Käufe", sub: txs.length === 1 ? "1 Buchung" : txs.length + " Buchungen", value: F.btc(s.total, 4) }));
+      if (!s.noRule) mine.push(R({ href: "#steuer", color: "good", title: "Bitcoin schon steuerfrei", sub: s.next ? "Nächster Posten am " + s.next.split("-").reverse().join(".") : "Keine Haltefrist offen", value: F.btc(s.freeBtc, 4) }));
     }
-    if (D.items.length) {
-      var w = V.summary(D, V.btcInfo(D).btc * BN.model.spot("EUR"), new Date(), V.toEur);
-      mine.push(R({ href: "#vermoegen", color: "violet", title: "Gesamtvermögen", sub: "Bitcoin-Anteil " + F.pct(w.share) + (w.target != null ? " · Ziel " + F.pct(w.target, 0) : ""), value: F.money(w.net * BN.model.fx(c) / BN.model.fx("EUR")) }));
-    }
-    if (mine.length) out.lists.push(h("div", { class: "lst" }, [H("Mein Bitcoin")].concat(mine)));
+    if (mine.length) out.lists.push(h("div", { class: "lst" }, [H("Mein Vermögen")].concat(mine)));
     if (plans.length) out.lists.push(h("div", { class: "lst" }, [H("Meine Pläne")].concat(plans.slice().sort(function (a, b) { return a.updated < b.updated ? 1 : -1; }).slice(0, 4).map(function (p) {
       return R({ href: "#" + p.type, onclick: function () { openPlan(p); }, color: "blue", title: p.name, sub: ((pages[p.type] || {}).title || p.type) + " · " + new Date(p.updated).toLocaleDateString("de-DE") });
     }))));
@@ -154,7 +159,7 @@
         h("p", { class: "lead" }, ["Plane Sparen, Entnehmen und Beleihen mit dem Power Law, prüfe deinen Plan gegen Crashs und 10.000 simulierte Kursverläufe."]),
         h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#assistent" }, ["Plan-Assistent starten"]), h("a", { class: "btn", href: "#kaeufe" }, ["Käufe eintragen"])])
       ]));
-      if (mine && mine.hero) el.appendChild(h("div", { class: "hero t-" + mine.hero.tone }, [h("div", { class: "hv" }, [mine.hero.value]), h("div", { class: "hl" }, [mine.hero.label]), h("p", {}, [mine.hero.text])]));
+      if (mine && mine.hero) el.appendChild(h("div", { class: "hero t-" + mine.hero.tone }, [h("div", { class: "hv" }, [mine.hero.value]), h("div", { class: "hl" }, [mine.hero.label]), h("p", {}, mine.hero.text)]));
       el.appendChild(h("div", { class: "lst-cols" }, (mine ? mine.lists : []).concat([
         h("div", { class: "lst" }, [H("Markt"),
           R({ href: "#chart", color: "btc", title: "Kurs heute", sub: m.D.live ? "live" : "Stand " + m.D.today.toLocaleDateString("de-DE"), value: F.money(spot) }),
@@ -212,7 +217,7 @@
       if (S.on && S.info.haSensors) {
         var sl = h("div", {}, [h("p", { class: "mut" }, ["Lade Sensoren …"])]);
         el.appendChild(h("section", { class: "card", id: "ha-sensoren" }, [h("h2", {}, ["Sensoren in Home Assistant"]),
-          h("p", { class: "mut sm" }, ["Das Add-on meldet diese Werte alle paar Minuten an Home Assistant. Du findest sie unter Einstellungen → Entitäten und kannst sie in Dashboards und eigenen Automationen nutzen. Bestand, Gewinn und Steuerfrei-Termine kommen aus „Meine Käufe“, Nettovermögen und Bitcoin-Anteil aus dem Gesamtvermögen. Alles bleibt aktuell, auch wenn du die App nicht öffnest."]), sl]));
+          h("p", { class: "mut sm" }, ["Das Add-on meldet diese Werte alle paar Minuten an Home Assistant. Du findest sie unter Einstellungen → Entitäten und kannst sie in Dashboards und eigenen Automationen nutzen. Bestand, Gewinn und Steuerfrei-Termine kommen aus „Bitcoin-Käufe“, Nettovermögen und Bitcoin-Anteil aus dem Gesamtvermögen. Alles bleibt aktuell, auch wenn du die App nicht öffnest."]), sl]));
         BN.server.req("GET", "api/ha").then(function (r) {
           sl.innerHTML = "";
           if (r.error) sl.appendChild(h("p", { class: "sm" }, ["⚠ Letzte Meldung fehlgeschlagen: " + r.error]));

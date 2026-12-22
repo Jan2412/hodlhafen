@@ -87,7 +87,7 @@
     return { value: v1, start: start, end: last, short: short, gain: v1 - v0 - paid, twror: pts.length > 1 ? tw - 1 : null, izf: izf, inflation: inf, real: izf == null ? null : izf - inf };
   }
 
-  // Bitcoin aus „Meine Käufe“. price(tag) in EUR, fx(währung) → EUR
+  // Bitcoin aus „Bitcoin-Käufe“. price(tag) in EUR, fx(währung) → EUR
   function btcAsset(txs, price, fx) {
     var ev = [];
     (txs || []).forEach(function (t) {

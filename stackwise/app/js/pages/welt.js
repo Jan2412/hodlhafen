@@ -76,8 +76,8 @@
             return h("button", { type: "button", class: +S.effect === e ? "on" : "", onclick: function () { S.effect = e; save(); draw(); } }, [e + "×"]);
           }))]),
         h("div", { class: "row" }, [h("label", { for: "f-wl-my", class: "mut sm" }, ["Ich habe"]), myIn,
-          fromLedger != null && S.myBtc != null && Math.abs(S.myBtc - fromLedger) > 1e-9 ? h("button", { class: "lnk", onclick: function () { S.myBtc = null; save(); draw(); } }, ["Bestand aus Meine Käufe (" + F().btc(fromLedger, 4) + ")"]) :
-            h("small", { class: "mut" }, [fromLedger != null && S.myBtc == null ? "aus Meine Käufe" : fromLedger == null ? "Beispielwert – trag Käufe unter Meine Käufe ein" : ""])])
+          fromLedger != null && S.myBtc != null && Math.abs(S.myBtc - fromLedger) > 1e-9 ? h("button", { class: "lnk", onclick: function () { S.myBtc = null; save(); draw(); } }, ["Bestand aus deinen Bitcoin-Käufen (" + F().btc(fromLedger, 4) + ")"]) :
+            h("small", { class: "mut" }, [fromLedger != null && S.myBtc == null ? "aus deinen Bitcoin-Käufen" : fromLedger == null ? "Beispielwert – trag Käufe unter „Bitcoin-Käufe“ ein" : ""])])
       ]);
     }
 
