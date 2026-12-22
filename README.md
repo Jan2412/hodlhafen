@@ -8,10 +8,10 @@ Hodlhafen rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entne
 
 ### Planen
 - **DCA-Plan:** regelmäßiger Kauf mit Startbestand, Einmalbetrag, Sparziel und Vergleich mit dem S&P 500
-- **FIRE-Rechner:** benötigte Sparrate für einen Ruhestand zum Wunschtermin oder frühester möglicher Ausstieg
+- **FIRE-Rechner:** benötigte Sparrate für einen Ruhestand zum Wunschtermin oder frühester möglicher Ausstieg, auf Wunsch mit ETF-Depot und Mieteinnahmen
 - **Buy. Borrow. Die.:** von Krediten gegen Bitcoin leben, mit LTV-Verlauf, Margin-Call- und Liquidationskurs
 - **Entnahmeplan:** wie lange der Bestand reicht, mit vereinfachter Steuer für DE, AT, CH und USA
-- **Haushaltsplan:** Bitcoin, ETF, Rente, Miete und Partner in einem Plan
+- **Haushaltsplan:** Bitcoin, ETF, Rente, Miete und Partner in einem Plan; Depot, ETF-Sparrate und Miete kommen aus dem Gesamtvermögen
 - **Sparplan nach Bewertung:** Rückblick seit 2013, ob es sich gelohnt hätte, unter dem Fair Value mehr und darüber weniger zu kaufen
 - **Plan-Assistent:** führt mit wenigen Fragen zum passenden Rechner
 

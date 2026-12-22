@@ -1,12 +1,14 @@
-/* FIRE-Rechner – benötigte Sparrate (Standard) oder frühestes Ausstiegsjahr. Reine Rechenlogik (ohne DOM). */
+/* FIRE-Rechner – benötigte Sparrate (Standard) oder frühestes Ausstiegsjahr. Reine Rechenlogik (ohne DOM).
+   Ab dem Ausstieg deckt jedes Jahr: Miete → ETF → Bitcoin (Reihenfolge wie im Haushaltsplan). */
 (function (root) {
   var BN = root.BN = root.BN || {}; BN.calc = BN.calc || {};
 
+  // rate = Bitcoin-Gewinne, etf = ETF-Gewinne (Deutschland: Abgeltungsteuer nach 30 % Teilfreistellung); ohne etf gilt der eingetragene Steuersatz
   var TAX = {
-    DE: { label: "Deutschland", rate: 26 },
-    AT: { label: "Österreich", rate: 27.5 },
-    CH: { label: "Schweiz", rate: 0 },
-    US: { label: "USA", rate: 15 },
+    DE: { label: "Deutschland", rate: 26, etf: 18.5 },
+    AT: { label: "Österreich", rate: 27.5, etf: 27.5 },
+    CH: { label: "Schweiz", rate: 0, etf: 0 },
+    US: { label: "USA", rate: 15, etf: 15 },
     other: { label: "anderes Land", rate: 25 }
   };
   var DE_FREIGRENZE = 1000;
@@ -16,6 +18,7 @@
     age: 40, btc: 0, retireAge: 60, needMonthly: 3000, endAge: 80,
     saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "retire",
     tax: "DE", taxRate: 26, costBasis: 30000, startTaxFree: true,
+    etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
     bufferYears: 0, safety: 1, floorCheck: false,
     exitMode: "auto", exitYear: null,
     model: "cycle", cur: "EUR",
@@ -31,6 +34,8 @@
     return true;                                         // US (vereinfacht Langfrist-Satz), anderes Land
   }
 
+  function etfRate(I) { var t = TAX[I.tax]; return (t && t.etf != null ? t.etf : +I.taxRate || 0) / 100; }
+
   /* Eine Simulation mit festem Ausstiegsjahr X (ab X keine Sparrate, Entnahmen ab X).
      prices[k] = Kurs (Währung) am 1.1. des Jahres y0+k, k = 0..n (n = Folgejahr für den Kaufkurs). */
   function simulate(I, X, prices, y0, n, rowsOut) {
@@ -38,10 +43,12 @@
     var infl = (+I.inflation || 0) / 100, inc = (+I.saveIncrease || 0) / 100, ev = I.events || [];
     // Lose (FIFO)
     var lotY = [I.startTaxFree && (country === "DE" || country === "AT") ? -Infinity : cy], lotB = [+I.btc || 0], lotC = [+I.costBasis || 0], head = 0;
-    var brokeYear = null, shortTotal = 0, tot = { saved: 0, net: 0, tax: 0, income: 0, expense: 0 };
+    var brokeYear = null, shortTotal = 0, tot = { saved: 0, savedEtf: 0, net: 0, tax: 0, income: 0, expense: 0 };
+    // ETF-Depot: der heutige Wert gilt als Einstand, Steuer fällt nur auf künftige Gewinne an
+    var etf = +I.etf || 0, etfBas = etf, etfSave = 12 * (+I.etfSave || 0), rE = 1 + (+I.etfReturn || 0) / 100, tE = etfRate(I), rent = 12 * (+I.rent || 0);
     // Bedarf in Kaufkraft von heute (Basis aktuelles Jahr) oder ab Rentenbeginn (Basis Ausstiegsjahr)
     var infBase = I.needBase === "retire" ? X : cy;
-    var btcAt = null, valAt = null, btcPre = null, valPre = null, btc = +I.btc || 0, lastNeed = 0, lastValue = 0;
+    var btcAt = null, valAt = null, btcPre = null, valPre = null, etfPre = 0, btc = +I.btc || 0, lastNeed = 0, lastValue = 0;
 
     // Verkauf: netto-Betrag beschaffen; mutate=false = Probelauf
     function sell(net, P, y, r, mutate) {
@@ -73,7 +80,7 @@
     for (var k = 0; k < n; k++) {
       var y = y0 + k, P = prices[k], retired = y >= X;
       var needY = (+I.need || 0) * Math.pow(1 + infl, y - infBase);
-      var save = 0, part = null, extraOut = 0, extraIn = 0;
+      var save = 0, saveEtf = 0, rentY = 0, part = null, extraOut = 0, extraIn = 0;
       for (var j = 0; j < ev.length; j++) {
         var e = ev[j], a = +e.amount || 0;
         if (e.type === "parttime" && y >= +e.year && y <= +(e.to || e.year)) part = a;
@@ -85,28 +92,35 @@
         save = 12 * (part != null ? part : (+I.saveRate || 0) * Math.pow(1 + inc, k));
         bought = buy(save, P, y);   // Sparrate des Jahres zum Kurs am 1.1. (wie im DCA-Plan)
         tot.saved += save;
+        saveEtf = part != null ? 0 : etfSave * Math.pow(1 + inc, k);   // in Teilzeit zählt nur die dort eingetragene Rate
+        etf += saveEtf; etfBas += saveEtf; tot.savedEtf += saveEtf;
       } else {
-        netW = Math.max(0, needY - (part != null ? 12 * part : 0));
+        rentY = rent * (I.rentIndex ? Math.pow(1 + infl, y - cy) : 1);   // Miete in heutigen Beträgen
+        netW = Math.max(0, needY - (part != null ? 12 * part : 0) - rentY);
       }
       if (extraIn > 0) { bought += buy(extraIn, P, y); tot.income += extraIn; }
-      if (y === X && btcPre == null) { btcPre = btc; valPre = btc * P; }
-      var target = netW + extraOut, w = withdraw(target, P, y);
+      if (y === X && btcPre == null) { btcPre = btc; valPre = btc * P + etf; etfPre = etf; }
+      // zuerst aus dem ETF-Depot, der Rest aus Bitcoin; danach wächst das Depot übers Jahr
+      var target = netW + extraOut, d = etf > 0 && target > 0 ? BN.calc.haushalt.draw(etf, etfBas, tE, target) : [0, 0];
+      if (d[0] > 0) { etfBas *= 1 - d[0] / etf; etf -= d[0]; if (etf < 1e-6) etf = etfBas = 0; }
+      etf *= rE;
+      var w = withdraw(target - d[1], P, y);
       btc -= w.sold; if (btc < 1e-12) btc = 0;
-      tot.net += w.net; tot.tax += w.tax; tot.expense += extraOut;
+      tot.net += w.net + d[1]; tot.tax += w.tax + d[0] - d[1]; tot.expense += extraOut;
       if (w.short > 0) { shortTotal += w.short; if (brokeYear == null) brokeYear = y; }
-      if (y === X) { btcAt = btc; valAt = btc * P; }
-      if (y === X - 1) { btcPre = btc; valPre = btc * P; }   // Bestand bei Renteneintritt, bewertet mit dem Kurs des letzten Sparjahres
-      lastNeed = needY; lastValue = btc * P;
+      if (y === X) { btcAt = btc; valAt = btc * P + etf; }
+      if (y === X - 1) { btcPre = btc; valPre = btc * P + etf; etfPre = etf; }   // Bestand bei Renteneintritt, bewertet mit dem Kurs des letzten Sparjahres
+      lastNeed = needY; lastValue = btc * P + etf;
       if (rowsOut) rowsOut.push({
         year: y, age: +I.age + (y - cy), retired: retired, price: P, need: retired ? needY : 0, saved: save, bought: bought,
-        target: target, net: w.net, gross: w.gross, tax: w.tax, sold: w.sold, short: w.short, extraIn: extraIn, extraOut: extraOut,
-        part: part, btc: btc, value: btc * P
+        target: target, net: w.net + d[1], fromEtf: d[1], rent: Math.min(rentY, needY), savedEtf: saveEtf, gross: w.gross + d[0], tax: w.tax + d[0] - d[1], sold: w.sold, short: w.short, extraIn: extraIn, extraOut: extraOut,
+        part: part, btc: btc, btcValue: btc * P, etfValue: etf, value: btc * P + etf
       });
     }
     var bufferNeed = (+I.bufferYears || 0) * lastNeed;
     return {
       brokeYear: brokeYear, short: shortTotal, endBtc: btc, endValue: lastValue, lastNeed: lastNeed,
-      bufferNeed: bufferNeed, bufferOk: lastValue >= bufferNeed - 1e-6, btcAtExit: btcAt, valueAtExit: valAt, btcAtRetire: btcPre, valueAtRetire: valPre, totals: tot
+      bufferNeed: bufferNeed, bufferOk: lastValue >= bufferNeed - 1e-6, btcAtExit: btcAt, valueAtExit: valAt, btcAtRetire: btcPre, valueAtRetire: valPre, etfAtRetire: etfPre, totals: tot
     };
   }
 
@@ -120,7 +134,7 @@
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
     return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree,
-      I.bufferYears, I.safety, I.floorCheck, I.model, I.custom, I.cur, I.events, y0, n, fx, BN.model.D.spot.USD]);
+      I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.custom, I.cur, I.events, y0, n, fx, BN.model.D.spot.USD]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
   /* Tragfähig = das Geld reicht auch dann, wenn jedes Jahr Sicherheitsfaktor × Bedarf entnommen wird (wie die Referenz).
@@ -185,7 +199,7 @@
       mode: rateMode ? "rate" : "exit", needRate: needRate, rateFound: rateMode ? found : null, saveRate: I.saveRate,
       auto: auto, found: auto ? found != null : null, exitYear: X, exitAge: +I.age + (X - cy),
       brokeYear: s.brokeYear, short: s.short, endBtc: s.endBtc, endValue: s.endValue, endValueReal: s.endValue / Math.pow(1 + (+I.inflation || 0) / 100, y0 + n - 1 - cy), lastNeed: s.lastNeed,
-      bufferNeed: s.bufferNeed, bufferOk: s.bufferOk, btcAtExit: s.btcAtExit, valueAtExit: s.valueAtExit, btcAtRetire: s.btcAtRetire, valueAtRetire: s.valueAtRetire, firstNeed: I.need * Math.pow(1 + (+I.inflation || 0) / 100, I.needBase === "retire" ? 0 : X - cy), totals: s.totals,
+      bufferNeed: s.bufferNeed, bufferOk: s.bufferOk, btcAtExit: s.btcAtExit, valueAtExit: s.valueAtExit, btcAtRetire: s.btcAtRetire, valueAtRetire: s.valueAtRetire, etfAtRetire: s.etfAtRetire, firstNeed: I.need * Math.pow(1 + (+I.inflation || 0) / 100, I.needBase === "retire" ? 0 : X - cy), totals: s.totals,
       viable: s.brokeYear == null && s.bufferOk,
       ok: s.brokeYear == null
     };
@@ -201,5 +215,5 @@
     return searchRate(I, X, y0, n, fx, (I.crashes || []).concat([{ year: X, depth: 0.75, recovery: 4 }]));
   }
 
-  BN.calc.fire = { TAX: TAX, DEFAULTS: DEFAULTS, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
+  BN.calc.fire = { TAX: TAX, etfRate: etfRate, DEFAULTS: DEFAULTS, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
 })(typeof window !== "undefined" ? window : globalThis);

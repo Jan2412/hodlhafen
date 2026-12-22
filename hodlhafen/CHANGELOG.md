@@ -1,3 +1,11 @@
+## 1.22.0
+
+- Haushaltsplan und FIRE-Rechner übernehmen ETF-Depot, laufende ETF-Sparpläne und Mieteinnahmen aus dem Gesamtvermögen und bleiben damit aktuell. Trägst du selbst einen Wert ein, bleibt er. Gespeicherte Pläne ändern sich nicht. Was im Gesamtvermögen fehlt, behält im Rechner seinen bisherigen Wert.
+- FIRE-Rechner: rechnet jetzt auch mit ETF und Miete. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und danach aus Bitcoin. Ist beides im Gesamtvermögen eingetragen, sinkt die benötigte Sparrate. Ohne ETF und Miete bleibt das Ergebnis gleich. Die Steuer auf ETF-Gewinne ist stark vereinfacht.
+- Gesamtvermögen: Bei Immobilien lassen sich Mieteinnahmen eintragen.
+- Haushaltsplan: Das ETF-Depot steht jetzt mit im Satz über dem Ergebnis. Konten und Bargeld lassen sich unter „Weitere Anlagen“ per Knopf übernehmen.
+- Behoben: Der Bestand aus „Meine Käufe“ wuchs in den Rechnern nicht mehr mit, sobald du dort eine andere Angabe geändert hattest. Zeigt ein Rechner noch einen alten Bestand, übernimm ihn einmal über „Meinen Bestand übernehmen“.
+
 ## 1.21.0
 
 - Gesamtvermögen läuft im Hintergrund weiter, ohne dass du die App öffnest: Mehrmals am Tag holt das Add-on die ETF-Kurse, trägt fällige Sparplan-Käufe ein und merkt sich den Monatsstand für den Verlauf.
