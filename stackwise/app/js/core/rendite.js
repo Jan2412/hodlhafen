@@ -126,7 +126,8 @@
   // Immobilie: nur der Objektwert, ohne Kredit und Miete
   function houseAsset(it, today) {
     if (!(+it.buyPrice > 0) || !it.buyDate) return null;
-    var d = it.buyDate.length === 7 ? it.buyDate + "-01" : it.buyDate; if (d > iso(today)) return null;
+    var d = it.buyDate + "-01-01".slice(it.buyDate.length === 4 ? 0 : it.buyDate.length === 7 ? 3 : 6);   // auch nur Jahr oder Monat
+    if (d > iso(today)) return null;
     return { price: function (day) { return BN.vermoegen.propertyAt(it, new Date(day + "T00:00:00Z")); }, ev: [{ date: d, du: 1, pay: +it.buyPrice }], divs: [] };
   }
 
@@ -137,7 +138,8 @@
     var d = new Date(Date.UTC(today.getUTCFullYear() - range, today.getUTCMonth() + 1, 0)); d.setUTCDate(Math.min(d.getUTCDate(), today.getUTCDate())); return iso(d);
   }
 
-  /* Alle Gruppen. o: {txs, price, fx} wie bei vermoegen.series. → { rows: [{k, r}], all, out: [Posten ohne Rendite], est, noCost }
+  /* Alle Gruppen. o: {txs, price, fx} wie bei vermoegen.series. all = Bitcoin und ETFs zusammen, ohne Immobilien: Deren Wert ist geschätzt
+     und würde alles andere überdecken. → { rows: [{k, r}], all, out: [Posten ohne Rendite], est, noCost }
      r = Kennzahlen oder null (im Zeitraum nichts gehalten) */
   function groups(data, o, range, today) {
     today = today || new Date();
@@ -148,8 +150,8 @@
       var a = it.type === "etf" ? etfAsset(it, today, o.fx) : houseAsset(it, today);
       if (a) g[it.type].push(a); else out.push(it);
     });
-    var rows = Object.keys(g).filter(function (k) { return g[k].length; }).map(function (k) { return { k: k, r: measure(g[k], from, today) }; }), every = g.btc.concat(g.etf, g.immobilie);
-    return { rows: rows, all: rows.length > 1 ? measure(every, from, today) : null, out: out, est: g.etf.some(function (a) { return a.est; }), noCost: g.etf.some(function (a) { return a.noCost; }) };
+    var rows = Object.keys(g).filter(function (k) { return g[k].length; }).map(function (k) { return { k: k, r: measure(g[k], from, today) }; }), every = g.btc.concat(g.etf);
+    return { rows: rows, all: g.btc.length && g.etf.length ? measure(every, from, today) : null, out: out, est: g.etf.some(function (a) { return a.est; }), noCost: g.etf.some(function (a) { return a.noCost; }) };
   }
   BN.rendite = { cpi: cpi, cpiMonth: cpiMonth, irr: irr, measure: measure, btcAsset: btcAsset, etfAsset: etfAsset, houseAsset: houseAsset, since: since, groups: groups };
 })(typeof window !== "undefined" ? window : globalThis);

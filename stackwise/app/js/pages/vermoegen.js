@@ -354,14 +354,14 @@
       var names = { btc: "Bitcoin", etf: "ETFs", immobilie: "Immobilien" };
       card.appendChild(h("div", { class: "scroll vm-ret" }, [h("table", { class: "data" }, [
         h("thead", {}, [h("tr", {}, ["Anlagegruppe", "Wert", "Gewinn", "TWROR", "IZF", "Inflation", "Realrendite"].map(function (l) { return h("th", { scope: "col" }, [l]); }))]),
-        h("tbody", {}, g.rows.map(function (x) { return line(names[x.k], COL[x.k], x.r); }).concat(g.rows.length > 1 ? [line("Zusammen", null, g.all, "sum")] : []))])]));
+        h("tbody", {}, g.rows.map(function (x) { return line(names[x.k], COL[x.k], x.r); }).concat(g.rows.length > 1 && g.rows[0].k === "btc" && g.rows[1].k === "etf" ? [line("Bitcoin und ETFs", null, g.all, "sum")] : []))])]));
       card.appendChild(h("p", { class: "mut sm" }, BN.ui.terms("TWROR zeigt, wie sich die Anlagen selbst entwickelt haben. IZF berücksichtigt, wann du wie viel eingezahlt hast. Realrendite ist IZF minus Inflation. Der Gewinn enthält Verkäufe und Ausschüttungen, vor Steuern.", [
         { w: ["TWROR"], t: "TWROR", d: "Zeitgewichtete Rendite über den ganzen Zeitraum, nicht pro Jahr. Ein- und Auszahlungen verändern sie nicht, deshalb eignet sie sich für den Vergleich mit einem Index." },
         { w: ["IZF"], t: "Interner Zinsfuß", d: "Der jährliche Zins, mit dem deine Käufe, Verkäufe und Ausschüttungen auf den heutigen Wert kommen. Große Käufe kurz vor einem Kursrückgang drücken ihn." },
         { w: ["Inflation"], t: "Inflation", d: "Verbraucherpreisindex des Statistischen Bundesamts, für denselben Zeitraum wie die Rendite. Veröffentlicht bis " + mTxt(R.cpiMonth()) + ", spätere Monate sind mit der Teuerung der zwölf Monate davor fortgeschrieben." }])));
       var n = [];
       if (short) n.push("Bei weniger als einem Jahr gelten IZF, Inflation und Realrendite für den Zeitraum und sind nicht aufs Jahr hochgerechnet.");
-      if (g.est) n.push("Für ETFs ohne frühere Kurse zählen die Preise deiner Käufe, dazwischen ist geschätzt. Über „Gesamt“ wirkt sich das kaum aus, bei kürzeren Zeiträumen mehr.");
+      if (g.est) n.push("Für ETFs ohne frühere Kurse zählen die Preise deiner Käufe, dazwischen ist geschätzt. Der Gewinn und der IZF über „Gesamt“ sind davon nicht betroffen, kürzere Zeiträume und die TWROR schon.");
       if (g.noCost) n.push("ETF-Bestand ohne Buchung zählt erst ab der ersten Buchung, weil sein Kaufpreis fehlt.");
       if (g.rows.some(function (x) { return x.k === "btc"; }) && !BTCEUR.p && (BTCEUR.failed || !BN.server || !BN.server.on)) n.push("Frühere Bitcoin-Kurse sind mit dem heutigen Wechselkurs in Euro umgerechnet.");
       if (g.rows.some(function (x) { return x.k === "immobilie"; })) n.push("Bei Immobilien zählt nur dein geschätzter Objektwert, ohne Miete, Kredit und Nebenkosten.");

@@ -1,7 +1,7 @@
 ## 1.26.0
 
 - Gesamtvermögen: Der Verlauf zeigt neben Nettovermögen und Bitcoin jetzt auch deine ETFs als eigene Linie.
-- Gesamtvermögen: Neue Tabelle „Rendite je Anlagegruppe“ für Bitcoin, ETFs, Immobilien und alles zusammen, mit TWROR, IZF, Inflation und Realrendite. Wählbar sind laufendes Jahr, 1, 3 und 5 Jahre oder gesamt. Die Inflation stammt vom Statistischen Bundesamt.
+- Gesamtvermögen: Neue Tabelle „Rendite je Anlagegruppe“ für Bitcoin, ETFs, Immobilien sowie Bitcoin und ETFs zusammen, mit TWROR, IZF, Inflation und Realrendite. Wählbar sind laufendes Jahr, 1, 3 und 5 Jahre oder gesamt. Die Inflation stammt vom Statistischen Bundesamt.
 - ETFs ohne frühere Kurse rechnen im Verlauf jetzt mit den Preisen deiner Käufe statt mit dem heutigen Kurs.
 - Bitcoin zählt im Verlauf mit dem damaligen Euro-Kurs. Bisher galt der Dollarkurs mit heutigem Wechselkurs. Dafür fragt das Add-on Yahoo Finance zusätzlich nach dem Bitcoin-Kurs in Euro.
 

@@ -409,7 +409,7 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   // Ganze Rechnung mit Bitcoin, ETF und Immobilie
   const all = { items: [Object.assign({}, it, { dists: [{ date: "2026-03-01", fiat: 40 }] }), { id: "f", type: "etf", name: "ohne", value: 500 }, { id: "h", type: "immobilie", buyPrice: 100000, buyDate: "2024-12", growth: 2 }] };
   const G = R.groups(all, { txs: [{ id: "a", type: "buy", date: "2024-12-22", btc: 1, fiat: 1000, cur: "EUR" }], price: d => (d >= "2026-12-22" ? 1500 : 1000), fx: one }, 0, T), of = k => G.rows.find(r => r.k === k).r;
-  ok(eq(of("btc").twror, 0.5) && eq(of("etf").gain, 4000 - 2500 + 40) && eq(of("immobilie").izf, 0.02, 1e-4) && G.out.length === 1 && G.est && !G.noCost && eq(G.all.gain, of("btc").gain + of("etf").gain + of("immobilie").gain, 1e-6), "Rendite: alle Gruppen", G);
+  ok(eq(of("btc").twror, 0.5) && eq(of("etf").gain, 4000 - 2500 + 40) && eq(of("immobilie").izf, 0.02, 1e-4) && G.out.length === 1 && G.est && !G.noCost && eq(G.all.gain, of("btc").gain + of("etf").gain, 1e-6) && R.houseAsset({ buyPrice: 1, buyDate: "2015" }, T).ev[0].date === "2015-01-01" && R.houseAsset({ buyPrice: 1, buyDate: "2015-03" }, T).ev[0].date === "2015-03-01", "Rendite: alle Gruppen", G);
 }
 
 // ---------------------------------------------------------------- Steuer auf ETF
