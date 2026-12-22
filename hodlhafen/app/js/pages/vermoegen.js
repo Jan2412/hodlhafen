@@ -11,11 +11,17 @@
     ".vm-grid label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}",
     ".vm-grid input[type=month],.vm-grid input:not([type]),.vm-grid select{width:100%;box-sizing:border-box;min-width:0}",
     ".vm-grid .fw{display:flex;align-items:center;gap:6px}.vm-grid .fw input{flex:1;min-width:0}",
+    ".vm-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:16px}.vm-foot .del{margin-right:auto;color:var(--bad)}.vm-err{color:var(--bad);margin:10px 0 0}.vm-err:empty{display:none}",
+    ".vm-grid input[type=date]{width:100%;box-sizing:border-box;min-width:0}.vm-tx{margin-top:14px;max-height:46vh;overflow:auto}",
     ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("vm-css")) return; var s = document.createElement("style"); s.id = "vm-css"; s.textContent = CSS; document.head.appendChild(s); }
   function uid() { return "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function thisMonth() { return new Date().toISOString().slice(0, 7); }
+  function todayIso() { return new Date().toISOString().slice(0, 10); }
+  function dTxt(d) { return !d ? "–" : d.length === 7 ? mTxt(d) : d.split("-").reverse().join("."); }
+  function uTxt(n) { return (+n || 0).toLocaleString("de-DE", { maximumFractionDigits: 4 }); }
+  var DAYS = {};   // Tageskurse je ISIN, nur für diese Sitzung
   function mTxt(m) { return m ? m.slice(5, 7) + "/" + m.slice(0, 4) : "–"; }
   // Beträge sind in EUR gespeichert; Anzeige in der gewählten Währung
   function show(eur, dec) { var c = BN.state.cur, M = BN.model; return F().money(eur * M.fx(c) / M.fx("EUR"), c, dec); }
@@ -25,7 +31,7 @@
 
   function render(el) {
     injectCss();
-    var D = data(), fetched = {};
+    var D = data(), fetched = {}, histAsked = {}, range = 36;
     function save(redraw) {
       BN.store.set("vermoegen", D);
       if (BN.server && BN.server.on) {
@@ -40,12 +46,18 @@
       var id = it.id + "-" + key, o = {}; o[id] = it[key];
       return h("div", {}, [h("label", { for: "f-" + id }, [def.label]), BN.ui.input(Object.assign({}, def, { id: id }), o, function (k, v) {
         it[key] = v;
-        if (key === "isin") { it.isin = String(v || "").replace(/\s+/g, "").toUpperCase(); it.lastPrice = null; it.lastDate = null; it.quoteError = null; fetched[it.id] = false; }
+        if (key === "isin") { it.isin = String(v || "").replace(/\s+/g, "").toUpperCase(); it.lastPrice = null; it.lastDate = null; it.quoteError = null; it.hist = null; fetched[it.id] = histAsked[it.id] = false; }
+        if (it.type === "etf" && (key === "units" || key === "value")) it.date = todayIso();   // neuer Bestand gilt ab heute
         save();
       })]);
     }
     function monthFld(it, key, label) {
       var inp = h("input", { type: "month", id: "f-" + it.id + "-" + key, value: (it[key] || "").slice(0, 7), onchange: function () { it[key] = inp.value || null; save(); } });
+      return h("div", {}, [h("label", { for: inp.id }, [label]), inp]);
+    }
+    function dayFld(it, key, label) {
+      var v = it[key] || ""; if (v.length === 7) v = V().standDay(it, new Date());
+      var inp = h("input", { type: "date", id: "f-" + it.id + "-" + key, value: v, max: todayIso(), onchange: function () { it[key] = inp.value || null; save(); } });
       return h("div", {}, [h("label", { for: inp.id }, [label]), inp]);
     }
     var money = function (label) { return { type: "money", label: label, suffix: "€", min: 0 }; };
@@ -61,6 +73,133 @@
       }).catch(function (e) { if (!el.isConnected) return; it.quoteError = "Kurs nicht abrufbar" + (e && e.message && e.message.indexOf("HTTP") < 0 ? ": " + e.message : ""); save(); if (!silent) BN.ui.toast(it.quoteError); });
     }
 
+    /* Frühere Tageskurse: für Buchungen, Sparpläne und den Verlauf. Gespeichert werden nur die Monatsschlusskurse. done(ok) */
+    function loadHist(it, done) {
+      done = done || function () { };
+      if (!it.isin || !BN.server || !BN.server.on) return done(false);
+      if (DAYS[it.isin]) return done(true);
+      var isin = it.isin;
+      BN.server.req("GET", "api/quote-history?q=" + encodeURIComponent(isin)).then(function (q) {
+        if (q.error) throw new Error(q.error);
+        var ks = Object.keys(q.prices || {}).sort(), p = {}; ks.forEach(function (d) { p[d.slice(0, 7)] = q.prices[d]; });
+        DAYS[isin] = { cur: q.cur, ref: q.ref || null, list: ks.map(function (d) { return [d, q.prices[d]]; }) };
+        if (it.isin === isin && el.isConnected) it.hist = { month: thisMonth(), ref: q.ref || null, p: p };
+        done(true);
+      }).catch(function () { done(false); });
+    }
+    // Kurs in EUR an einem Tag; ohne frühere Kurse der heutige, als geschätzt markiert
+    function priceOn(it, date) {
+      var D0 = DAYS[it.isin], q = D0 && V().dayPrice(D0.list, date);
+      if (q) return { price: q.price * toEur(D0.cur), date: q.date, est: q.est || !!D0.ref };
+      return +it.lastPrice > 0 ? { price: +it.lastPrice * toEur(it.lastCur || "EUR"), date: date, est: date !== todayIso() } : null;
+    }
+    function pinStand(it) { if (!it.date || it.date.length === 7) it.date = V().standDay(it, new Date()); }
+    // fällige Sparplan-Käufe eintragen; Rückgabe: Anzahl
+    function runPlan(it) {
+      var r = V().planDue(it, new Date(), function (d) { return priceOn(it, d); }); if (!r.txs.length) return 0;
+      pinStand(it); it.plan.last = r.last; it.txs = (it.txs || []).concat(r.txs); return r.txs.length;
+    }
+    function planOpen(it) { return !!it.plan && V().planDue(it, new Date(), function (d) { return { price: 1, date: d }; }).txs.length > 0; }
+    // beim Öffnen: Kurse einmal im Monat erneuern, Sparpläne fortschreiben
+    function refreshEtf(it) {
+      if (histAsked[it.id] || !(planOpen(it) || (V().hasTx(it) && it.isin && !(it.hist && it.hist.month === thisMonth())))) return;
+      histAsked[it.id] = true;
+      loadHist(it, function (ok) {
+        if (!el.isConnected || D.items.indexOf(it) < 0) return;
+        var n = ok || !it.isin ? runPlan(it) : 0;   // Kurse gerade nicht erreichbar: beim nächsten Öffnen nachholen
+        if (n) BN.ui.toast(n + (n === 1 ? " Kauf" : " Käufe") + " aus dem Sparplan eingetragen");
+        if (n || ok) save();
+      });
+    }
+    function histNote(it) {
+      var hs = it.hist && Object.keys(it.hist.p || {}).length;
+      return !hs ? "Frühere Kurse liegen nicht vor, dafür zählt der heutige Kurs." : it.hist.ref ? "Zu diesem Fonds gibt es keine früheren Kurse. Ersatzweise dient der Verlauf eines anderen MSCI-World-ETF (" + it.hist.ref + "), das ist eine Schätzung." : "Frühere Monate rechnen mit den damaligen Kursen.";
+    }
+    function planTxt(it) { var p = it.plan; return "Sparplan: € " + F().num(p.amount, 0) + " am " + p.day + ". jeden Monats, seit " + mTxt(p.start) + (p.end ? " bis " + mTxt(p.end) : ""); }
+
+    /* Buchungen eines ETF: Liste, Kauf oder Verkauf, Sparplan */
+    function bookings(it, view, tx) {
+      var box = h("div"), dlg = BN.ui.modal("Buchungen: " + (it.name || "ETF"), box);
+      var commit = function () { save(); };
+      var show = function (v, t) { box.innerHTML = ""; box.appendChild(v === "tx" ? txForm(t) : v === "plan" ? planForm() : list()); };
+      var lab = function (label, inp, help) { return h("div", { class: "fld" }, [h("label", { for: inp.id }, [label]), inp, help ? h("small", {}, [help]) : null]); };
+      var numIn = function (id, v, dec) { return h("input", { id: id, inputmode: "decimal", value: v == null || v === "" ? "" : (+v).toLocaleString("de-DE", { maximumFractionDigits: dec }) }); };
+      var read = function (i) { var n = BN.ui.parseNum(i.value, "btc"); return isFinite(n) ? n : null; };
+      var foot = function (kids) { return h("div", { class: "vm-foot" }, kids); };
+      var err = h("p", { class: "vm-err", role: "alert" });
+
+      function list() {
+        var tx = (it.txs || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }), g = V().hasTx(it) ? V().etfGain(it, new Date(), toEur) : null, a = g && V().etfAt(it, todayIso(), new Date(), toEur);
+        var kids = [];
+        if (g) kids.push(BN.ui.kpis([{ label: "Bestand", value: uTxt(g.units) + " Stück", sub: showVal(g.value) }, { label: "Einstand", value: showVal(g.cost), sub: g.base > 0 ? "für " + uTxt(g.booked) + " gebuchte Stück" : g.booked > 0 ? "€ " + F().num(g.cost / g.booked, 2) + " je Stück" : null },
+          { label: "Gewinn", value: showVal(g.gain), sub: g.cost > 0 ? F().num(g.gain / g.cost * 100, 1) + "\u00a0%" : null, tone: g.gain >= 0 ? "good" : "bad" }]));
+        else kids.push(h("p", { class: "mut" }, ["Noch keine Buchungen. Trag Käufe einzeln ein oder lass sie von einem Sparplan eintragen, auch rückwirkend."]));
+        if (g && a.own > 0) kids.push(h("p", { class: "mut sm" }, ["Eingetragener Bestand am " + dTxt(a.stand) + ": " + uTxt(a.own) + " Stück. Buchungen bis zu diesem Tag sind darin enthalten, spätere kommen dazu." + (a.base > 0 ? " Ohne Buchung sind " + uTxt(a.base) + " Stück." : "")]));
+        kids.push(h("div", { class: "vm-add" }, [h("button", { class: "btn", onclick: function () { show("tx"); } }, ["+ Kauf oder Verkauf"]), h("button", { class: "btn", onclick: function () { show("plan"); } }, [it.plan ? "Sparplan ändern" : "+ Sparplan"])]));
+        if (it.plan) kids.push(h("p", { class: "sm" }, [planTxt(it) + "."]));
+        if (tx.length) kids.push(h("div", { class: "lst vm-tx" }, tx.map(function (t) {
+          return BN.ui.listRow({ color: t.type === "sell" ? "debt" : "teal", title: (t.type === "sell" ? "Verkauf " : "Kauf ") + uTxt(t.units) + " Stück", sub: dTxt(t.date) + (t.plan ? " · Sparplan" : "") + (t.est ? " · Stück geschätzt" : ""), value: showVal(+t.fiat || 0, 2), onclick: function () { show("tx", t); } });
+        })));
+        if (tx.some(function (t) { return t.est; })) kids.push(h("p", { class: "mut sm" }, [histNote(it) + " Geschätzte Stückzahlen kannst du nach deiner Abrechnung ändern."]));
+        return h("div", {}, kids);
+      }
+      function showVal(eur, dec) { return F().money(eur * BN.model.fx(BN.state.cur) / BN.model.fx("EUR"), BN.state.cur, dec); }
+
+      function txForm(t) {
+        var type = t ? t.type : "buy", date = h("input", { type: "date", id: "etx-d", max: todayIso(), value: t ? t.date : todayIso() }), units = numIn("etx-u", t && t.units, 6), fiat = numIn("etx-f", t && t.fiat, 2);
+        var seg = h("div"), del = false;
+        var drawSeg = function () { seg.innerHTML = ""; seg.appendChild(BN.ui.input({ id: "etx-t", type: "seg", label: "Art", options: [{ v: "buy", l: "Kauf" }, { v: "sell", l: "Verkauf" }] }, { "etx-t": type }, function (k, v) { type = v; drawSeg(); })); }; drawSeg();
+        var delBtn = t ? h("button", { class: "lnk del", onclick: function () { if (!del) { del = true; delBtn.textContent = "Wirklich löschen"; return; } it.txs = it.txs.filter(function (x) { return x !== t; }); commit(); show("list"); } }, ["Löschen"]) : null;
+        var go = function () {
+          var u = read(units), f = read(fiat), d = date.value, est = false;
+          if (!d || d > todayIso()) { err.textContent = "Wähle ein Datum, das nicht in der Zukunft liegt."; return; }
+          if (!(u > 0) && !(f > 0)) { err.textContent = "Trag Stück und Betrag ein, eins von beiden genügt mit bekanntem Kurs."; return; }
+          var fin = function () {
+            if (!(u > 0) || !(f > 0)) {
+              var q = priceOn(it, d); if (!q) { err.textContent = "Ohne Kurs lässt sich der fehlende Wert nicht ausrechnen. Trag Stück und Betrag ein."; return; }
+              if (!(u > 0)) u = Math.round(f / q.price * 1e4) / 1e4; else f = Math.round(u * q.price * 100) / 100; est = true;
+            }
+            pinStand(it); it.txs = it.txs || [];
+            var n = t || { id: uid() }; if (t && t.units === u && t.fiat === f) est = !!t.est;
+            n.date = d; n.type = type; n.units = u; n.fiat = f; n.est = est; if (!t) it.txs.push(n);
+            commit(); show("list");
+          };
+          if (u > 0 && f > 0) fin(); else loadHist(it, fin);
+        };
+        return h("div", {}, [seg, h("div", { class: "vm-grid" }, [lab("Datum", date), lab("Stück", units), lab("Betrag in €", fiat, "Kauf inklusive, Verkauf nach Gebühren")]),
+          h("p", { class: "mut sm" }, ["Fehlt Stück oder Betrag, rechnet Hodlhafen den Wert mit dem Kurs vom Tag aus."]), err,
+          foot([delBtn, h("button", { class: "btn", onclick: function () { show("list"); } }, ["Zurück"]), h("button", { class: "btn pri", onclick: go }, ["Speichern"])])]);
+      }
+
+      function planForm() {
+        var p = it.plan, mine = function () { return (it.txs || []).filter(function (x) { return p && x.plan === p.id; }); }, del = false;
+        var amt = numIn("ep-a", p && p.amount, 2), day = numIn("ep-d", p ? p.day : 1, 0), st = h("input", { type: "month", id: "ep-s", value: p ? p.start : thisMonth(), disabled: !!p }), en = h("input", { type: "month", id: "ep-e", value: p && p.end || "" });
+        var delBtn = p ? h("button", { class: "lnk del", onclick: function () {
+          if (!del) { del = true; delBtn.textContent = "Wirklich löschen, mit " + mine().length + " Käufen"; return; }
+          it.txs = it.txs.filter(function (x) { return x.plan !== p.id; }); it.plan = null; commit(); show("list");
+        } }, ["Sparplan löschen"]) : null;
+        var go = function () {
+          var a = read(amt), d = Math.round(read(day) || 1);
+          if (!(a > 0)) { err.textContent = "Trag die Rate ein."; return; }
+          if (!/^\d{4}-\d{2}$/.test(st.value)) { err.textContent = "Trag den ersten Monat ein."; return; }
+          if (d < 1 || d > 28) { err.textContent = "Der Tag muss zwischen 1 und 28 liegen."; return; }
+          if (en.value && en.value < st.value) { err.textContent = "Das Ende liegt vor dem Beginn."; return; }
+          var next = Object.assign({}, p || { id: uid(), last: null }, { amount: a, day: d, start: st.value, end: en.value || null });
+          loadHist(it, function (ok) {
+            var old = it.plan; it.plan = next;
+            if (it.isin && BN.server && BN.server.on && !ok) { it.plan = old; err.textContent = "Die früheren Kurse sind gerade nicht abrufbar. Versuch es später noch einmal."; return; }
+            var n = runPlan(it);
+            if (!n && planOpen(it)) { it.plan = old; err.textContent = "Ohne Kurs lässt sich die Stückzahl nicht ausrechnen. Mit ISIN holt das Add-on die Kurse, sonst trag die Käufe einzeln ein."; return; }
+            commit(); if (n) BN.ui.toast(n + (n === 1 ? " Kauf" : " Käufe") + " eingetragen"); show("list");
+          });
+        };
+        return h("div", {}, [h("div", { class: "vm-grid" }, [lab("Rate in €", amt), lab("Tag im Monat", day), lab("Seit", st), lab("Bis (optional)", en)]),
+          h("p", { class: "mut sm" }, [p ? "Änderungen gelten für die nächsten Käufe. Schon eingetragene bleiben, wie sie sind." : "Hodlhafen trägt für jeden Monat seit dem Beginn einen Kauf zum Kurs des Tages ein und danach jeden Monat weiter, sobald du diese Seite öffnest. Jeden Kauf kannst du einzeln ändern oder löschen."]), err,
+          foot([delBtn, h("button", { class: "btn", onclick: function () { show("list"); } }, ["Zurück"]), h("button", { class: "btn pri", onclick: go }, [p ? "Speichern" : "Käufe eintragen"])])]);
+      }
+      show(view || "list", tx); return dlg;
+    }
+
     function fields(it, v) {
       var g = [], note = null;
       g.push(h("div", {}, [h("label", { for: "f-" + it.id + "-name" }, ["Bezeichnung"]), BN.ui.input({ id: it.id + "-name", type: "text", label: "Bezeichnung" }, (function () { var o = {}; o[it.id + "-name"] = it.name; return o; })(), function (k, x) { it.name = x; save(); })]));
@@ -68,11 +207,15 @@
       if (it.type === "etf") {
         g.push(fld(it, "isin", { type: "text", label: "ISIN (optional)" }));
         g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
-        g.push(fld(it, "value", money(+it.units > 0 && it.lastPrice ? "Summe (nur ohne Kurs)" : "Summe"))); g.push(monthFld(it, "date", "Summe vom"));
+        g.push(fld(it, "value", money(+it.units > 0 && it.lastPrice ? "Summe (nur ohne Kurs)" : "Summe"))); g.push(dayFld(it, "date", "Stand vom"));
         if (+it.units > 0 && it.lastPrice) note = "Wert aus " + (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + (it.symbol ? " (" + it.symbol + ")" : "") + " vom " + it.lastDate.split("-").reverse().join(".") + "." + (isNaN(toEur(it.lastCur)) ? " Diese Währung kann Hodlhafen nicht umrechnen, trag die Summe von Hand ein." : "");
         else if (it.isin && +it.units > 0) note = it.quoteError || (BN.server && BN.server.on ? "Kurs wird geholt …" : "Den Kurs holt nur das Home-Assistant-Add-on. Hier zählt die Summe.");
         else if (it.isin) note = (it.quoteError ? it.quoteError + ". " : "") + "Trag noch die Stückzahl ein, dann rechnet Hodlhafen mit dem aktuellen Kurs" + (it.lastPrice ? " (zuletzt " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + ")" : "") + ". Bis dahin zählt die Summe.";
         else note = "Mit ISIN und Stückzahl holt das Add-on den Kurs selbst. Ohne beides zählt die Summe.";
+        if (V().hasTx(it)) {
+          var e = V().etfAt(it, todayIso(), new Date(), toEur);
+          note = "Bestand aus " + it.txs.length + (it.txs.length === 1 ? " Buchung" : " Buchungen") + (e.base > 0 ? " und " + uTxt(e.base) + " Stück ohne Buchung" : "") + ". " + (e.own > 0 ? "Die eingetragenen " + uTxt(e.own) + " Stück gelten am " + dTxt(e.stand) + " und enthalten alle Buchungen bis dahin. " : "") + (it.plan ? planTxt(it) + ". " : "") + histNote(it) + (it.quoteError ? " " + it.quoteError + "." : "");
+        }
       }
       if (it.type === "immobilie") {
         g.push(fld(it, "buyPrice", money("Kaufpreis"))); g.push(monthFld(it, "buyDate", "Gekauft"));
@@ -93,7 +236,11 @@
     }
     function subline(it, v) {
       if (it.type === "konto" || it.type === "sonstiges") return it.date ? "Stand " + mTxt(it.date) : "";
-      if (it.type === "etf") return +it.units > 0 && it.lastPrice ? (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? "⚠ " + it.quoteError : "Summe" + (it.date ? ", Stand " + mTxt(it.date) : "");
+      if (V().hasTx(it)) {
+        var g = V().etfGain(it, new Date(), toEur);
+        return uTxt(g.units) + " Stück" + (it.lastPrice ? " × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? " · ⚠ " + it.quoteError : " zum letzten gebuchten Preis") + (g.cost > 0 && !(g.base > 0) ? " · " + (g.gain >= 0 ? "+" : "−") + F().num(Math.abs(g.gain / g.cost * 100), 1) + "\u00a0%" : "") + (it.plan ? " · Sparplan" : "");
+      }
+      if (it.type === "etf") return +it.units > 0 && it.lastPrice ? (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? "⚠ " + it.quoteError : "Summe" + (it.date ? ", Stand " + dTxt(it.date) : "");
       if (it.type === "immobilie") return +it.buyPrice > 0 ? "seit Kauf " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + "\u00a0%" + (+it.growth ? " · " + F().num(+it.growth, 1) + " % im Jahr" : "") : "Kaufpreis fehlt";
       if (it.type === "kredit") { var L = V().loan(it, new Date()); return F().num(+it.rate || 0, 2) + " % · " + show(+it.payment || 0) + " im Monat · " + (L.never ? "sinkt nicht" : L.payoff ? "abbezahlt " + mTxt(L.payoff) : "abbezahlt"); }
       return "";
@@ -108,6 +255,7 @@
           h("span", { class: "lst-v" + (T.debt ? " neg" : "") }, [(T.debt ? "−" : "") + show(v)])]),
         h("div", { class: "lst-body" }, [h("div", { class: "vm-grid" }, f.g), f.note ? h("p", { class: "lst-note" }, [f.note]) : null,
           h("div", { class: "lst-act" }, [
+            it.type === "etf" ? h("button", { class: "lnk", onclick: function () { bookings(it); } }, [V().hasTx(it) ? "Buchungen (" + it.txs.length + ")" : "Käufe und Sparplan eintragen"]) : null,
             it.type === "etf" && it.isin && BN.server && BN.server.on ? h("button", { class: "lnk", onclick: function () { fetchQuote(it); } }, ["Kurs jetzt holen"]) : null,
             del ? h("button", { class: "lnk", onclick: function () { confirmDel = null; draw(); } }, ["Abbrechen"]) : null,
             h("button", { class: "lnk del", onclick: function () {
@@ -163,6 +311,48 @@
         h("p", { class: "mut sm" }, ["Kredite rechnet Hodlhafen ab dem eingetragenen Stand mit Zins und Monatsrate fort, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]);
     }
 
+    /* Verlauf: gespeicherte Monate durchgezogen, zurückgerechnete gestrichelt */
+    function historyCard(s, b) {
+      var cur = BN.state.cur, k = BN.model.fx(cur) / BN.model.fx("EUR"), L = BN.ledger;
+      var all = V().series(D, { btcNow: s.btc, txs: b.src === "ledger" ? L.store.txs() : [], btcManual: D.btcManual, fx: toEur, price: function (d) { return L.priceAt(d, "EUR"); } }, new Date());
+      var card = h("section", { class: "card" }, [h("h2", {}, ["Verlauf"])]);
+      if (all.length < 2) {
+        card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Hodlhafen ihn aus, sobald Buchungen in „Meine Käufe“ stehen, ein ETF Buchungen oder eine Immobilie ein Kaufdatum hat."]));
+        return card;
+      }
+      var opts = [[12, "1 Jahr"], [36, "3 Jahre"], [60, "5 Jahre"]].filter(function (r) { return all.length > r[0] + 1; });
+      if (opts.length) {
+        opts.push([0, "Alles"]);
+        var on = opts.some(function (r) { return r[0] === range; }) ? range : 0;
+        card.appendChild(BN.ui.input({ id: "vm-range", type: "seg", label: "Zeitraum", options: opts.map(function (r) { return { v: r[0], l: r[1] }; }) }, { "vm-range": on }, function (id, v) { range = v; draw(); }));
+        if (on) all = all.slice(-on - 1);
+      }
+      var est = all.some(function (p) { return !p.saved; }), dots = all.map(function (p, i) { return p.saved && !(all[i - 1] && all[i - 1].saved) && !(all[i + 1] && all[i + 1].saved) ? 4 : 0; });   // einzelner Stand ohne Nachbarn wäre sonst unsichtbar
+      var line = function (label, key, color, w) {
+        return { label: label, data: all.map(function (p) { return p[key] * k; }), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: w, pointRadius: dots, pointHoverRadius: 5,
+          segment: { borderDash: function (c) { return all[c.p0DataIndex].saved && all[c.p1DataIndex].saved ? undefined : [5, 4]; } } };
+      };
+      card.appendChild(BN.ui.chart({ type: "line", data: { labels: all.map(function (p) { return mTxt(p.month); }), datasets: [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)] },
+        options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { tooltip: { callbacks: {
+          title: function (t) { return t[0].label + (all[t[0].dataIndex].saved ? "" : " (zurückgerechnet)"); },
+          label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, 300));
+      if (est) {
+        var has = function (f) { return D.items.some(f); }, fix = [];
+        if (has(function (x) { return x.type === "konto"; })) fix.push("Konten");
+        var txd = D.items.filter(function (x) { return V().hasTx(x); });
+        if (has(function (x) { return x.type === "etf" && !V().hasTx(x); })) fix.push(txd.length ? "Depots ohne Buchungen" : "Depots");
+        if (has(function (x) { return x.type === "sonstiges"; })) fix.push("Sonstiges");
+        if (has(function (x) { return x.type === "kredit" && !has(function (p) { return p.type === "immobilie" && p.id === x.linkTo; }); })) fix.push("Kredite ohne Immobilie");
+        if (b.src === "manual" && b.btc > 0) fix.push("dein Bitcoin-Bestand");
+        var calc = [b.src === "ledger" ? "Bitcoin aus deinen Käufen und dem damaligen Kurs" : null, has(function (x) { return x.type === "immobilie"; }) ? "Immobilien aus Kaufdatum, Wertänderung und Tilgung" : null,
+          txd.length ? "Depots aus deren Buchungen und " + (txd.every(function (x) { return x.hist && Object.keys(x.hist.p || {}).length; }) ? txd.some(function (x) { return x.hist.ref; }) ? "teils geschätzten Kursen" : "damaligem Kurs" : "heutigem Kurs, soweit frühere fehlen") : null].filter(Boolean);
+        card.appendChild(h("p", { class: "mut sm" }, ["Gestrichelt ist zurückgerechnet" + (calc.length ? ": " + calc.join(", ") : "") + "." +
+          (fix.length ? " Für " + fix.join(", ").replace(/, ([^,]*)$/, " und $1") + " gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand." : "") +
+          " Ab jetzt merkt sich Hodlhafen jeden Monat, in dem du diese Seite öffnest."]));
+      }
+      return card;
+    }
+
     function draw() {
       BN.ui.clearCharts();
       var s = sum(), b = btcInfo(D), cur = BN.state.cur;
@@ -184,23 +374,18 @@
 
       el.appendChild(postenCard(s, b));
 
-      // Aufteilung und Verlauf
+      el.appendChild(historyCard(s, b));
+
+      // Aufteilung
       var parts = [{ k: "btc", l: "Bitcoin", v: s.btc }].concat(["konto", "etf", "immobilie", "sonstiges"].map(function (k) { return { k: k, l: V().TYPES[k].plural, v: s.by[k] || 0 }; })).filter(function (p) { return p.v > 0; });
-      var hist = Object.keys(D.history || {}).sort(), charts = [];
-      if (parts.length) charts.push(h("div", {}, [h("h3", {}, ["Aufteilung"]), BN.ui.chart({ type: "doughnut", data: { labels: parts.map(function (p) { return p.l; }), datasets: [{ data: parts.map(function (p) { return p.v * BN.model.fx(cur) / BN.model.fx("EUR"); }), backgroundColor: parts.map(function (p) { return BN.ui.col(COL[p.k]); }), borderWidth: 0 }] },
-        options: { scales: { x: { display: false }, y: { display: false } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.label + ": " + F().money(c.parsed, cur) + " (" + F().num(c.parsed / (s.gross * BN.model.fx(cur) / BN.model.fx("EUR")) * 100, 1) + " %)"; } } } } } }, 260)]));
-      if (hist.length >= 2) charts.push(h("div", {}, [h("h3", {}, ["Verlauf"]), BN.ui.chart({ type: "line", data: { labels: hist.map(mTxt), datasets: [
-        { label: "Nettovermögen", data: hist.map(function (k) { return D.history[k].net * BN.model.fx(cur) / BN.model.fx("EUR"); }), borderColor: BN.ui.col("blue"), pointRadius: 2, borderWidth: 2.5 },
-        { label: "davon Bitcoin", data: hist.map(function (k) { return D.history[k].btc * BN.model.fx(cur) / BN.model.fx("EUR"); }), borderColor: BN.ui.col("btc"), pointRadius: 2, borderWidth: 2 }] },
-        options: { interaction: { mode: "index", intersect: false }, scales: { y: { ticks: { callback: function (v) { return F().money(v, cur, "short"); } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, 260)]));
-      if (charts.length) el.appendChild(h("section", { class: "card" }, [h("div", { class: "two" }, charts),
-        hist.length < 2 ? h("p", { class: "mut sm" }, ["Den Verlauf merkt sich Hodlhafen ab jetzt jeden Monat, sobald du diese Seite öffnest."]) : null]));
+      if (parts.length) el.appendChild(h("section", { class: "card" }, [h("div", { class: "two" }, [h("div", {}, [h("h3", {}, ["Aufteilung"]), BN.ui.chart({ type: "doughnut", data: { labels: parts.map(function (p) { return p.l; }), datasets: [{ data: parts.map(function (p) { return p.v * BN.model.fx(cur) / BN.model.fx("EUR"); }), backgroundColor: parts.map(function (p) { return BN.ui.col(COL[p.k]); }), borderWidth: 0 }] },
+        options: { scales: { x: { display: false }, y: { display: false } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.label + ": " + F().money(c.parsed, cur) + " (" + F().num(c.parsed / (s.gross * BN.model.fx(cur) / BN.model.fx("EUR")) * 100, 1) + " %)"; } } } } } }, 260)])])]));
 
       el.appendChild(h("p", { class: "disc" }, ["Deine eigene Aufstellung, keine Bewertung durch Dritte. Keine Anlageberatung."]));
 
       // ETF-Kurse einmal am Tag automatisch holen
       var today = new Date().toISOString().slice(0, 10);
-      D.items.forEach(function (it) { if (it.type === "etf" && it.isin && it.lastDate !== today && !fetched[it.id]) fetchQuote(it, true); });
+      D.items.forEach(function (it) { if (it.type === "etf" && it.isin && it.lastDate !== today && !fetched[it.id]) fetchQuote(it, true); if (it.type === "etf") refreshEtf(it); });
     }
     BN.onChange(function () { if (el.isConnected) draw(); });
     draw();

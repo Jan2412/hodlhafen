@@ -211,6 +211,17 @@ try:
     S.quote("<script>"); ok(False, "Kurs: ungültige Eingabe abgelehnt")
 except ValueError:
     pass
+def _hist(url):
+    if "search" in url:
+        return {"quotes": [{"symbol": "IE000CNSFAR2.SG", "shortname": "Amundi MSCI World UCITS ETF DR "}]}
+    if "range=5d" in url or "IE000CNSFAR2" in url:
+        return {"chart": {"result": [{"meta": {"regularMarketPrice": 20.0, "currency": "EUR"}, "indicators": {"quote": [{}]}}]}}
+    return {"chart": {"result": [{"meta": {"gmtoffset": 3600}, "timestamp": [1764543600, 1767222000, 1769900400], "indicators": {"quote": [{"close": [80.0, None, 100.0]}]}}]}}
+S.yahoo = _hist
+hq = S.quote_history("IE000CNSFAR2")
+ok(hq["ref"] == "EUNL.DE" and hq["prices"] == {"2025-12-01": 16.0, "2026-02-01": 20.0}, "Kurs: früherer Verlauf ersatzweise vom selben Index", hq)
+S.QUOTES.clear(); ok(S.quote_history("EUNL.DE")["ref"] is None and S.quote_history("EUNL.DE")["prices"]["2025-12-01"] == 80.0, "Kurs: eigener Verlauf", S.QHIST)
+ok(not S.WORLD_RE.search("iShares MSCI World Small Cap UCITS ETF") and S.WORLD_RE.search("Xtrackers MSCI World UCITS ETF 1C"), "Kurs: nur der normale MSCI World")
 S.yahoo = _y
 st = {e: (v, a) for e, v, a in S.ha_states({"ha:snapshot": {"btc": 1.0, "cost": 1}, "ha:vermoegen": {"assets": 100000, "debt": 50000, "target": 30}}, dt.date(2026, 12, 21))}
 ok(abs(st["sensor.hodlhafen_nettovermoegen"][0] - (100000 + 43566 - 50000)) < 0.01 and st["sensor.hodlhafen_bitcoin_anteil"][0] == round(43566 / 143566 * 100, 1), "HA: Nettovermögen und Bitcoin-Anteil", st.get("sensor.hodlhafen_nettovermoegen"))
