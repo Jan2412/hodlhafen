@@ -30,6 +30,7 @@ async function open(srv, disk) {
       if (srv.refuse) return answer({ error: "voll" }, 400);
       srv.puts++;
       if (method === "DELETE") delete srv.store[decodeURIComponent(key)]; else srv.store[decodeURIComponent(key)] = JSON.parse(o.body);
+      if (srv.merge && method === "PUT") return answer({ ok: true, value: srv.store[decodeURIComponent(key)] = srv.merge(JSON.parse(o.body)) });
       return answer({ ok: true });
     }
     if (/api\/store/.test(url)) return answer(srv.store);
@@ -91,6 +92,20 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(ids(srv.store.purchases) === "sicherung" && !("stapel-offen" in disk), "zurückgespielter Stand bleibt", srv.store);
   p.close(); p = await open(srv, disk); ok(ids(p.BN.store.get("purchases")) === "sicherung", "und wird geladen");
   p.close();
+
+  // Gesamtvermögen: der Dienst schreibt im Hintergrund mit, seine Läufe sind keine fremde Änderung
+  srv = addon({ vermoegen: { edit: "a", items: [], n: 1 } }); disk = {}; p = await open(srv, disk);
+  p.BN.store.set("vermoegen", { edit: "b", items: ["neu"], n: 1 }); p.close(); await wait(350);
+  srv.store.vermoegen = { edit: "a", items: [], n: 2 };
+  p = await open(srv, disk); await wait(350);
+  ok(srv.store.vermoegen.edit === "b" && p.toasts.length === 0, "offene Eingabe überlebt einen Lauf des Dienstes", srv.store);
+  srv.store.vermoegen = { edit: "b", items: ["neu"], n: 3 };
+  ok((await p.BN.server.refresh()).join() === "vermoegen" && p.BN.store.get("vermoegen").n === 3, "Lauf des Dienstes wird geholt");
+  let merged = 0; p.BN.server.onMerged = () => merged++; srv.merge = v => Object.assign({}, v, { n: 4 });
+  p.BN.store.set("vermoegen", { edit: "c", items: [], n: 1 }); await wait(350);
+  ok(p.BN.store.get("vermoegen").n === 4 && p.BN.store.get("vermoegen").edit === "c" && merged === 1 && !("stapel-offen" in disk), "Ergänzung des Dienstes beim Speichern übernommen", p.BN.store.get("vermoegen"));
+  srv.merge = null; p.BN.store.set("vermoegen", { edit: "d", items: [] }); p.close(); await wait(350); srv.store.vermoegen = { edit: "handy", items: [] };
+  p = await open(srv, disk); await wait(350); ok(p.BN.store.get("vermoegen").edit === "handy" && p.toasts.length === 1, "Eingabe auf einem anderen Gerät gilt weiterhin", p.toasts); p.close();
 
   // Erstes Öffnen: Browserdaten ins leere Add-on
   srv = addon(); p = await open(srv, { "stapel:purchases": '[{"id":"alt"}]' }); await wait(350);
