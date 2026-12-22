@@ -36,6 +36,25 @@ const bbd = BN.calc.bbd.run({});
 near(bbd.maxLtv.v, 0.573, 0.01, "BBD: höchster LTV");
 ok(bbd.maxLtv.year === 2027, "BBD: höchster LTV im Jahr 2027", bbd.maxLtv.year);
 near(bbd.rows[bbd.rows.length - 1].debt, 3150125, 0.001, "BBD: Schulden am Ende");
+{ // Es wird nie Bitcoin verkauft; gezahlte Zinsen und Reinvestition kommen aus der Auszahlung
+  const run = o => BN.calc.bbd.run(Object.assign({ inflation: 0 }, o)), pay = run({ payMode: "pay" }), y = pay.rows;
+  ok(y.every(x => x.btc === 2), "BBD: Bestand bleibt bei gezahlten Zinsen gleich");
+  near(y[19].debt, 1e6, 1e-9, "BBD: Schulden wachsen nur um die Auszahlungen");
+  near(y[0].cash, 45000, 1e-9, "BBD: Zinsen gehen von der Auszahlung ab");
+  ok(Math.abs(y[9].cash) < 0.01 && y[9].shortfall < 0.01 && pay.shortfallYear === y[10].year, "BBD: nach zehn Jahren ist die Auszahlung für Zinsen weg", pay.shortfallYear);
+  near(pay.totals.income, 225000, 1e-9, "BBD: Summe zum Leben"); near(pay.totals.shortfall, 275000, 1e-9, "BBD: Fehlbetrag");
+  const oth = run({ payMode: "pay", interestFrom: "other" });
+  ok(oth.totals.income === 1e6 && oth.totals.shortfall === 0 && oth.shortfallYear == null, "BBD: Zinsen aus anderem Einkommen", oth.totals);
+  near(oth.totals.interest, 1050000, 1e-9, "BBD: Zinsen wie im Original");
+  ok(run({ payMode: "pay", events: [{ type: "pause", year: y[3].year, to: y[3].year }] }).rows[3].shortfall > 0, "BBD: Pause lässt die Zinsen offen");
+  const off = run({}), re = run({ reinvestMode: "amount", reinvestAmount: 10000 });
+  ok(re.totals.debt === off.totals.debt && re.rows[0].cash === 40000, "BBD: Reinvestieren erhöht die Schulden nicht", re.rows[0]);
+  near(re.rows[0].btc, 2 + 10000 / re.rows[0].price, 1e-9, "BBD: Reinvestieren erhöht den Bestand");
+  const max = run({ reinvestMode: "pct", reinvestPct: 150 });
+  ok(max.rows[0].reinvest === 50000 && max.rows[0].cash === 0 && max.reinvestCutYear === max.startYear, "BBD: höchstens die Auszahlung wird reinvestiert", max.rows[0]);
+  const both = run({ payMode: "pay", reinvestMode: "amount", reinvestAmount: 20000 });
+  ok(both.rows[8].reinvest < 20000 && both.rows.every(x => x.cash >= 0 && Math.abs(x.cash + x.reinvest + Math.min(x.withdrawal, x.interest) - x.withdrawal) < 0.01), "BBD: Zinsen gehen vor Reinvestieren", both.rows[8]);
+}
 
 const dca = BN.calc.dca.run({});
 near(dca.btc, 0.2839, 0.01, "DCA 500 €/Monat, 10 Jahre: BTC");

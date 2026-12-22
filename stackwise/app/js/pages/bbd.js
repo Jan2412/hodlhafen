@@ -10,7 +10,8 @@
     { w: ["Liquidationsgrenze", "Liquidation"], t: "Liquidation (Zwangsverkauf)", d: "Erreicht der LTV diese Grenze, verkauft der Kreditgeber deine Bitcoin, um den Kredit zu decken. Das passiert automatisch und meist zu einem schlechten Kurs. Die verkauften Bitcoin sind weg, und der Verkauf kann Steuern auslösen." },
     { w: ["unteres Band", "unteren Band", "untere Band"], t: "Unteres Band", d: "Ein sehr niedriger Kurs, wie er in früheren Bärenmärkten ungefähr am Tiefpunkt stand. Der Rechner nimmt dafür einen festen Teil des Fair Value, einstellbar unter „Weitere Angaben“ beim Kursmodell. So siehst du, ob dein Kredit einen Absturz aushält. Der Kurs kann auch tiefer fallen." },
     { w: ["Bitcoin-Sicherheit", "als Sicherheit"], t: "Sicherheit (Collateral)", d: "Die Bitcoin, die du beim Kreditgeber hinterlegst. Sie gehören weiter dir, du kannst aber nicht darüber verfügen, bis der Kredit zurückgezahlt ist. Geht der Anbieter pleite, können sie verloren sein." },
-    { w: ["Zinsen"], t: "Zinsen", d: "Der Preis für den Kredit. Beim „Anschreiben“ zahlst du sie nicht, sie kommen zu den Schulden dazu und kosten im nächsten Jahr selbst Zinsen. Beim „jährlich Zahlen“ verkaufst du dafür jedes Jahr etwas Bitcoin." },
+    { w: ["Zinsen"], t: "Zinsen", d: "Der Preis für den Kredit. Beim „Anschreiben“ zahlst du sie nicht, sie kommen zu den Schulden dazu und kosten im nächsten Jahr selbst Zinsen. Beim „jährlich Zahlen“ bleiben die Schulden kleiner, dafür gehen die Zinsen von deiner Auszahlung ab oder du zahlst sie aus anderem Einkommen. Bitcoin verkaufst du in keinem Fall." },
+    { w: ["Zum Leben"], t: "Zum Leben", d: "Was von deiner jährlichen Auszahlung übrig bleibt, nachdem Zinsen (falls du sie daraus zahlst) und Reinvestition abgezogen sind." },
     { w: ["Schulden"], t: "Schulden", d: "Alles, was du dir bis dahin geliehen hast, plus angeschriebene Zinsen. Im Plan zahlst du nichts zurück, deshalb wachsen sie jedes Jahr." },
     { w: ["Nettovermögen"], t: "Nettovermögen", d: "Der Wert deiner Bitcoin minus Schulden. So viel bliebe übrig, wenn du am Ende alles verkaufst und den Kredit tilgst, vor Steuern." }
   ];
@@ -21,6 +22,11 @@
     else if (x.ltv >= I.liq / 100) ex += "<p>Das liegt schon über deiner Liquidationsgrenze von " + F.num(I.liq, 0) + " %. So einen Kredit bekämst du nicht: Du brauchst mehr Bitcoin als Sicherheit oder musst weniger leihen.</p>";
     else if (x.ltv >= I.mc / 100) ex += "<p>Das liegt schon über deiner Margin-Call-Schwelle von " + F.num(I.mc, 0) + " %. Unter einem Kurs von " + F.money(at(I.liq)) + " würde der Kreditgeber verkaufen.</p>";
     else ex += "<ul><li>Fällt der Kurs auf " + F.money(at(I.mc)) + " (−" + F.pct(1 - at(I.mc) / x.price, 0) + "), sind es " + F.num(I.mc, 0) + " %: <b>Margin Call</b>, du musst nachlegen.</li><li>Fällt er auf " + F.money(at(I.liq)) + " (−" + F.pct(1 - at(I.liq) / x.price, 0) + "), sind es " + F.num(I.liq, 0) + " %: <b>Liquidation</b>, der Kreditgeber verkauft.</li></ul>";
+    if (I.payMode === "pay" && x.interest > 0) {
+      ex += I.interestFrom === "other"
+        ? "<p>Die Zinsen von " + F.money(x.interest) + " zahlst du " + x.year + " aus anderem Einkommen. Bis " + r.endYear + " sind das zusammen " + F.money(r.totals.interest) + ", die du zusätzlich aufbringen musst.</p>"
+        : "<p>" + x.year + " leihst du dir " + F.money(x.withdrawal) + ". Davon gehen " + F.money(Math.min(x.withdrawal, x.interest)) + " für Zinsen weg. Weil der Kredit jedes Jahr wächst, wird dieser Teil immer größer" + (r.shortfallYear ? ". Ab " + r.shortfallYear + " reicht die Auszahlung nicht mehr für die Zinsen" : "") + ".</p>";
+    }
     return "<h3>Das Prinzip</h3><ol><li><b>Buy (kaufen):</b> Du kaufst Bitcoin und behältst sie.</li>" +
       "<li><b>Borrow (leihen):</b> Brauchst du Geld, verkaufst du nicht, sondern nimmst einen Kredit auf und hinterlegst Bitcoin als Sicherheit. Ein Kredit ist kein Verkauf, deshalb fällt darauf in der Regel keine Steuer an. Steigt der Kurs schneller als die Schulden, wächst dein Vermögen trotzdem.</li>" +
       "<li><b>Die (sterben):</b> Du zahlst den Kredit zu Lebzeiten nicht zurück. Er wird aus dem Nachlass getilgt, den Rest bekommen deine Erben.</li></ol>" +
@@ -48,7 +54,7 @@
       return [
         { label: "Grunddaten", items: [
           { id: "btc", mine: true, label: "BTC als Sicherheit", type: "btc", dec: 4, min: 0.001, max: 10000 },
-          { id: "income", label: "Jährliches Einkommen (Entnahme)", type: "money", min: 0 },
+          { id: "income", label: "Jährliche Auszahlung (Entnahme)", type: "money", min: 0 },
           { id: "startYear", label: "Startjahr", type: "year", min: cy, max: cy + 40 },
           { id: "years", label: "Dauer", type: "num", suffix: "Jahre", min: 1, max: 60 }
         ] },
@@ -60,16 +66,17 @@
         ] },
         { label: "Zinsen", open: false, items: [
           { id: "rate", label: "Zinssatz p. a.", type: "pct", dec: 1, min: 0, max: 40 },
-          { id: "payMode", label: "Zinsen", type: "seg", options: [{ v: "capitalize", l: "anschreiben (kapitalisiert)" }, { v: "pay", l: "jährlich zahlen (BTC verkaufen)" }], help: "Anschreiben: Zinsen kommen zu den Schulden dazu und werden selbst verzinst. Jährlich zahlen: Du verkaufst jedes Jahr etwas Bitcoin für die Zinsen, dafür wachsen die Schulden langsamer." }
+          { id: "payMode", label: "Zinsen", type: "seg", options: [{ v: "capitalize", l: "anschreiben (kapitalisiert)" }, { v: "pay", l: "jährlich zahlen" }], help: "Anschreiben: Zinsen kommen zu den Schulden dazu und werden selbst verzinst. Jährlich zahlen: Die Schulden wachsen nur um das, was du dir leihst. Dein Bitcoin-Bestand bleibt in beiden Fällen unangetastet." },
+          { id: "interestFrom", label: "Zinsen zahlen aus", type: "seg", options: [{ v: "draw", l: "der Auszahlung" }, { v: "other", l: "anderem Einkommen" }], show: function (I) { return I.payMode === "pay"; }, help: "Aus der Auszahlung: Die Zinsen gehen von dem Geld ab, das du dir leihst. Reicht es nicht, siehst du den Fehlbetrag. Aus anderem Einkommen: Du zahlst sie zum Beispiel vom Gehalt, und die Auszahlung bleibt dir voll." }
         ] },
         { label: "Inflation", open: false, items: [
-          { id: "inflation", label: "Einkommen steigt jährlich um", type: "pct", dec: 1, min: 0, max: 20 },
-          { id: "realTerms", label: "Einkommen in Kaufkraft des Startjahrs zeigen", type: "check", help: "Rechnet spätere Beträge auf Preise des Startjahrs herunter, damit du sie vergleichen kannst." }
+          { id: "inflation", label: "Auszahlung steigt jährlich um", type: "pct", dec: 1, min: 0, max: 20 },
+          { id: "realTerms", label: "„Zum Leben“ in Kaufkraft des Startjahrs zeigen", type: "check", help: "Rechnet spätere Beträge auf Preise des Startjahrs herunter, damit du sie vergleichen kannst." }
         ] },
         { label: "Reinvestieren („Saylor-Modus“)", open: false, items: [
-          { id: "reinvestMode", label: "Zurück in Bitcoin", type: "seg", options: [{ v: "off", l: "aus" }, { v: "amount", l: "fester Betrag" }, { v: "pct", l: "% der Entnahme" }], help: "Du leihst dir mehr, als du zum Leben brauchst, und kaufst davon weitere Bitcoin. Das erhöht Bestand und Schulden zugleich, also auch das Risiko. Benannt nach Michael Saylor, der so für seine Firma Bitcoin auf Kredit kauft." },
+          { id: "reinvestMode", label: "Zurück in Bitcoin", type: "seg", options: [{ v: "off", l: "aus" }, { v: "amount", l: "fester Betrag" }, { v: "pct", l: "% der Entnahme" }], help: "Du kaufst von einem Teil deiner Auszahlung weitere Bitcoin. Die Schulden bleiben dadurch gleich, dir bleibt aber weniger zum Leben. Zahlst du die Zinsen aus der Auszahlung, gehen sie vor. Benannt nach Michael Saylor, der so für seine Firma Bitcoin auf Kredit kauft." },
           { id: "reinvestAmount", label: "Betrag pro Jahr", type: "money", min: 0, show: function (I) { return I.reinvestMode === "amount"; } },
-          { id: "reinvestPct", label: "Anteil der Entnahme", type: "pct", dec: 0, min: 0, max: 500, show: function (I) { return I.reinvestMode === "pct"; } }
+          { id: "reinvestPct", label: "Anteil der Entnahme", type: "pct", dec: 0, min: 0, max: 100, show: function (I) { return I.reinvestMode === "pct"; } }
         ] },
         { label: "Vermögenssteuer", open: false, items: [
           { id: "wealthTax", label: "Vermögenssteuer einrechnen (wird mitgeliehen)", type: "check", help: "Manche Länder besteuern jedes Jahr dein Vermögen. Deutschland erhebt derzeit keine Vermögenssteuer." },
@@ -89,23 +96,29 @@
       var t = "Dein Kredit liegt höchstens bei " + F.pct(r.maxLtv.v) + " des Bitcoin-Werts (" + r.maxLtv.year + "). ";
       t += "Fällt der Kurs so tief wie in früheren Bärenmärkten (unteres Band), wären es " + F.pct(r.maxLtvFloor.v) + " (" + r.maxLtvFloor.year + ")" +
         (r.maxLtvFloor.v >= I.liq / 100 ? " – über der Liquidationsgrenze von " + F.num(I.liq, 0) + " %: dein Kreditgeber würde Bitcoin verkaufen." : r.maxLtvFloor.v >= I.mc / 100 ? " – über der Margin-Call-Schwelle." : ".");
+      if (r.shortfallYear) {
+        if (tone === "good") { tone = "warn"; word = "Zinsen nicht gedeckt"; }
+        t += " Ab " + r.shortfallYear + " reicht deine Auszahlung nicht für die Zinsen. Bis " + r.endYear + " fehlen zusammen " + F.money(r.totals.shortfall) + ", die du aus anderem Geld zahlen musst.";
+      } else if (I.payMode === "pay" && I.interestFrom === "other" && r.totals.interest > 0) t += " Die Zinsen von zusammen " + F.money(r.totals.interest) + " zahlst du aus anderem Einkommen.";
+      if (r.reinvestCutYear) t += " Ab " + r.reinvestCutYear + " reicht die Auszahlung nicht für den vollen Betrag, den du reinvestieren willst.";
       return { value: F.pct(r.maxLtv.v), label: "höchster LTV · " + word, tone: tone, text: t };
     },
     kpis: function (r) {
       return [
-        { label: "Einkommen gesamt", value: F.money(r.totals.income) },
+        { label: "Zum Leben gesamt", value: F.money(r.totals.income) },
         { label: "Zinsen gesamt", value: F.money(r.totals.interest) },
         { label: "Schulden " + r.endYear, value: F.money(r.totals.debt) },
         { label: "Nettovermögen " + r.endYear, value: F.money(r.totals.net), sub: F.btc(r.rows[r.rows.length - 1].btc) + " als Sicherheit" }
-      ];
+      ].concat(r.totals.shortfall > 0.5 ? [{ label: "Fehlbetrag für Zinsen", value: F.money(r.totals.shortfall), sub: "ab " + r.shortfallYear + ", aus anderem Geld zu zahlen", tone: "bad" }] : []);
     },
     compareKpis: function (r) {
       return [
         { label: "höchster LTV", value: F.pct(r.maxLtv.v) + " (" + r.maxLtv.year + ")", n: r.maxLtv.v, better: -1 },
         { label: "LTV am unteren Band", value: F.pct(r.maxLtvFloor.v), n: r.maxLtvFloor.v, better: -1 },
-        { label: "Einkommen gesamt", value: F.money(r.totals.income), n: r.totals.income, better: 1 },
+        { label: "Zum Leben gesamt", value: F.money(r.totals.income), n: r.totals.income, better: 1 },
         { label: "Zinsen gesamt", value: F.money(r.totals.interest), n: r.totals.interest, better: -1 },
-        { label: "Nettovermögen " + r.endYear, value: F.money(r.totals.net), n: r.totals.net, better: 1 }
+        { label: "Nettovermögen " + r.endYear, value: F.money(r.totals.net), n: r.totals.net, better: 1 },
+        { label: "Fehlbetrag für Zinsen", value: F.money(r.totals.shortfall), n: r.totals.shortfall, better: -1 }
       ];
     },
     scenario: {
@@ -113,7 +126,8 @@
       goals: [
         { id: "crash", label: "Sicherer im Crash", name: function (r) { return "LTV im Crash, Kurs am unteren Band (Margin Call " + r.input.mc + " %)"; }, get: function (r) { return Math.round(r.maxLtvFloor.v * 1000) / 10; }, fmt: function (v) { return F.num(v, 1) + "\u00a0%"; }, diff: function (v) { return F.num(v, 1) + " Punkte"; }, better: -1 },
         { id: "net", label: "Mehr Vermögen", name: function (r) { return "Nettovermögen " + r.endYear; }, get: function (r) { return r.totals.net; }, fmt: F.money, diff: F.money, better: 1 },
-        { id: "interest", label: "Weniger Zinsen", name: function () { return "Zinsen gesamt"; }, get: function (r) { return r.totals.interest; }, fmt: F.money, diff: F.money, better: -1 }
+        { id: "interest", label: "Weniger Zinsen", name: function () { return "Zinsen gesamt"; }, get: function (r) { return r.totals.interest; }, fmt: F.money, diff: F.money, better: -1 },
+        { id: "live", label: "Mehr zum Leben", name: function () { return "Zum Leben gesamt"; }, get: function (r) { return r.totals.income; }, fmt: F.money, diff: F.money, better: 1 }
       ],
       changes: function (I) {
         var y0 = I.startYear || BN.model.currentYear() + 1, n = function (v) { return F.num(v, 4).replace(/,?0+$/, ""); }, out = [
@@ -125,7 +139,7 @@
           { group: "Zins", label: "Zins " + F.num(Math.max(0, I.rate - 2), 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + "\u00a0%", I: { rate: Math.max(0, I.rate - 2) } },
           { group: "Zins", label: "Zins " + F.num(+I.rate + 2, 1).replace(/,0$/, "") + " % statt " + F.num(+I.rate, 1).replace(/,0$/, "") + "\u00a0%", I: { rate: +I.rate + 2 } }
         ];
-        out.splice(3, 0, I.payMode === "pay" ? { group: "Zinszahlung", label: "Zinsen anwachsen lassen statt jährlich zahlen", I: { payMode: "capitalize" } } : { group: "Zinszahlung", label: "Zinsen jährlich zahlen statt anwachsen lassen", I: { payMode: "pay" } });
+        out.splice(3, 0, I.payMode === "pay" ? { group: "Zinszahlung", label: "Zinsen anwachsen lassen statt jährlich zahlen", I: { payMode: "capitalize" } } : { group: "Zinszahlung", label: "Zinsen jährlich aus der Auszahlung zahlen statt anwachsen lassen", I: { payMode: "pay", interestFrom: "draw" } });
         return out;
       }
     },
@@ -168,7 +182,8 @@
         { id: "wealthTax", label: "Vermögenssteuer", fmt: function (x) { return F.money(x.wealthTax); }, def: false },
         { id: "debt", label: "Schulden", fmt: function (x) { return F.money(x.debt); } },
         { id: "reinvest", label: "Reinvestiert", fmt: function (x) { return F.money(x.reinvest); }, def: false },
-        { id: "cash", label: "Einkommen", fmt: function (x) { return F.money(x.cash); } },
+        { id: "cash", label: "Zum Leben", fmt: function (x) { return F.money(x.cash); } },
+        { id: "shortfall", label: "Fehlbetrag", fmt: function (x) { return F.money(x.shortfall); }, cls: function (x) { return x.shortfall > 0.5 ? "c-bad" : ""; }, def: r.totals.shortfall > 0.5 },
         { id: "mcPrice", label: "Margin Call bei", fmt: function (x) { return F.money(x.mcPrice); }, def: false },
         { id: "liqPrice", label: "Liquidation bei", fmt: function (x) { return F.money(x.liqPrice); }, def: false },
         { id: "net", label: "Nettovermögen", fmt: function (x) { return F.money(x.net); }, def: false }
@@ -185,10 +200,10 @@
       { type: "pause", label: "Pause (keine Entnahme)", range: true, amount: false }
     ],
     stress: {
-      rule: "Grün heißt: Der LTV bleibt unter der Margin-Call-Schwelle.",
+      rule: "Grün heißt: Der LTV bleibt unter der Margin-Call-Schwelle. Ob deine Auszahlung für die Zinsen reicht, zählt dabei nicht mit.",
       success: function (r) { return r.ok; },
       score: function (r) { return r.maxLtv.v; },
-      metric: function (r) { var I = r.input; return F.pct(r.maxLtv.v) + " (" + r.maxLtv.year + ")" + (r.maxLtv.v >= I.liq / 100 ? ", Liquidation" : r.maxLtv.v >= I.mc / 100 ? ", Margin Call" : ""); },
+      metric: function (r) { var I = r.input; return F.pct(r.maxLtv.v) + " (" + r.maxLtv.year + ")" + (r.maxLtv.v >= I.liq / 100 ? ", Liquidation" : r.maxLtv.v >= I.mc / 100 ? ", Margin Call" : "") + (r.shortfallYear ? ", Zinsen ab " + r.shortfallYear + " nicht gedeckt" : ""); },
       value: function (r) { return r.rows.map(function (x) { return Math.max(0, x.net); }); },
       mcLabel: "der Verläufe ohne Margin Call bis zum Ende",
       levers: [

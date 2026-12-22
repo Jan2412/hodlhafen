@@ -1,3 +1,10 @@
+## 1.25.0
+
+- Buy. Borrow. Die. verkauft keine Bitcoin mehr. Bei „Zinsen jährlich zahlen“ gehen die Zinsen jetzt von deiner Auszahlung ab, und du siehst, was dir zum Leben bleibt. Reicht die Auszahlung nicht, zeigt Stackwise den Fehlbetrag. Alternativ zahlst du die Zinsen aus anderem Einkommen.
+- Buy. Borrow. Die.: Beim Reinvestieren kommt der Betrag aus der Auszahlung. Bisher wurde er zusätzlich geliehen. Mehr als die Auszahlung lässt sich nicht reinvestieren, und Zinsen aus der Auszahlung gehen vor.
+- Gespeicherte Pläne mit „Zinsen jährlich zahlen“ oder Reinvestieren zeigen dadurch andere Zahlen. Pläne mit angeschriebenen Zinsen ohne Reinvestieren bleiben gleich.
+- „Verkaufen oder beleihen?“ im Entnahmeplan rechnet mit derselben Regel.
+
 ## 1.24.2
 
 - Behoben: Im DCA-Plan zählte Bitcoin, die du schon hast, beim Vergleich mit dem S&P 500 nur auf der Bitcoin-Seite. Bitcoin sah dadurch zu gut aus. Jetzt startet der S&P 500 mit demselben Wert. Ohne Startbestand ändert sich nichts.
