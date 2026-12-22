@@ -33,11 +33,8 @@
     injectCss();
     var D = data(), fetched = {}, histAsked = {}, range = 36;
     function save(redraw) {
+      D.edit = uid();   // Kennung dieser Eingabe, siehe base() in util.js
       BN.store.set("vermoegen", D);
-      if (BN.server && BN.server.on) {
-        var s = sum();
-        BN.store.set("ha:vermoegen", { assets: Math.round(s.assets * 100) / 100, debt: Math.round(s.debt * 100) / 100, btcManual: btcInfo(D).src === "manual" ? +D.btcManual || 0 : null, target: D.target, updated: new Date().toISOString().slice(0, 10) });
-      }
       if (redraw !== false) draw();
     }
     function sum() { var b = btcInfo(D); return V().summary(D, b.btc * BN.model.spot("EUR"), new Date(), toEur); }
@@ -100,13 +97,15 @@
       pinStand(it); it.plan.last = r.last; it.txs = (it.txs || []).concat(r.txs); return r.txs.length;
     }
     function planOpen(it) { return !!it.plan && V().planDue(it, new Date(), function (d) { return { price: 1, date: d }; }).txs.length > 0; }
-    // beim Öffnen: Kurse einmal im Monat erneuern, Sparpläne fortschreiben
+    /* Beim Öffnen: Kurse einmal im Monat erneuern, Sparpläne fortschreiben. Mit Add-on bucht nur der Dienst im Hintergrund,
+       sonst könnten beide denselben Monat eintragen oder einen gelöschten Kauf zurückholen. */
     function refreshEtf(it) {
-      if (histAsked[it.id] || !(planOpen(it) || (V().hasTx(it) && it.isin && !(it.hist && it.hist.month === thisMonth())))) return;
+      var addon = BN.server && BN.server.on;
+      if (histAsked[it.id] || !((!addon && planOpen(it)) || (V().hasTx(it) && it.isin && !(it.hist && it.hist.month === thisMonth())))) return;
       histAsked[it.id] = true;
       loadHist(it, function (ok) {
         if (!el.isConnected || D.items.indexOf(it) < 0) return;
-        var n = ok || !it.isin ? runPlan(it) : 0;   // Kurse gerade nicht erreichbar: beim nächsten Öffnen nachholen
+        var n = !addon && (ok || !it.isin) ? runPlan(it) : 0;   // Kurse gerade nicht erreichbar: beim nächsten Öffnen nachholen
         if (n) BN.ui.toast(n + (n === 1 ? " Kauf" : " Käufe") + " aus dem Sparplan eingetragen");
         if (n || ok) save();
       });
@@ -188,13 +187,13 @@
           loadHist(it, function (ok) {
             var old = it.plan; it.plan = next;
             if (it.isin && BN.server && BN.server.on && !ok) { it.plan = old; err.textContent = "Die früheren Kurse sind gerade nicht abrufbar. Versuch es später noch einmal."; return; }
-            var n = runPlan(it);
-            if (!n && planOpen(it)) { it.plan = old; err.textContent = "Ohne Kurs lässt sich die Stückzahl nicht ausrechnen. Mit ISIN holt das Add-on die Kurse, sonst trag die Käufe einzeln ein."; return; }
+            var later = p && BN.server && BN.server.on, n = later ? 0 : runPlan(it);   // Änderung am laufenden Plan: weiter bucht der Dienst
+            if (!n && !later && planOpen(it)) { it.plan = old; err.textContent = "Ohne Kurs lässt sich die Stückzahl nicht ausrechnen. Mit ISIN holt das Add-on die Kurse, sonst trag die Käufe einzeln ein."; return; }
             commit(); if (n) BN.ui.toast(n + (n === 1 ? " Kauf" : " Käufe") + " eingetragen"); show("list");
           });
         };
         return h("div", {}, [h("div", { class: "vm-grid" }, [lab("Rate in €", amt), lab("Tag im Monat", day), lab("Seit", st), lab("Bis (optional)", en)]),
-          h("p", { class: "mut sm" }, [p ? "Änderungen gelten für die nächsten Käufe. Schon eingetragene bleiben, wie sie sind." : "Hodlhafen trägt für jeden Monat seit dem Beginn einen Kauf zum Kurs des Tages ein und danach jeden Monat weiter, sobald du diese Seite öffnest. Jeden Kauf kannst du einzeln ändern oder löschen."]), err,
+          h("p", { class: "mut sm" }, [p ? "Änderungen gelten für die nächsten Käufe. Schon eingetragene bleiben, wie sie sind." : "Hodlhafen trägt für jeden Monat seit dem Beginn einen Kauf zum Kurs des Tages ein und danach jeden Monat weiter" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest" : ", sobald du diese Seite öffnest") + ". Jeden Kauf kannst du einzeln ändern oder löschen."]), err,
           foot([delBtn, h("button", { class: "btn", onclick: function () { show("list"); } }, ["Zurück"]), h("button", { class: "btn pri", onclick: go }, [p ? "Speichern" : "Käufe eintragen"])])]);
       }
       show(view || "list", tx); return dlg;
@@ -350,7 +349,7 @@
           txd.length ? "Depots aus deren Buchungen und " + (txd.every(function (x) { return x.hist && Object.keys(x.hist.p || {}).length; }) ? txd.some(function (x) { return x.hist.ref; }) ? "teils geschätzten Kursen" : "damaligem Kurs" : "heutigem Kurs, soweit frühere fehlen") : null].filter(Boolean);
         card.appendChild(h("p", { class: "mut sm" }, ["Gestrichelt ist zurückgerechnet" + (calc.length ? ": " + calc.join(", ") : "") + "." +
           (fix.length ? " Für " + fix.join(", ").replace(/, ([^,]*)$/, " und $1") + " gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand." : "") +
-          " Ab jetzt merkt sich Hodlhafen jeden Monat, in dem du diese Seite öffnest."]));
+          " Ab jetzt merkt sich Hodlhafen jeden Monat" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest." : ", in dem du diese Seite öffnest.")]));
       }
       return card;
     }

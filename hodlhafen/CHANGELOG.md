@@ -6,6 +6,19 @@
 - Haushaltsplan: Das ETF-Depot steht jetzt mit im Satz über dem Ergebnis. Konten und Bargeld lassen sich unter „Weitere Anlagen“ per Knopf übernehmen.
 - Behoben: Der Bestand aus „Meine Käufe“ wuchs in den Rechnern nicht mehr mit, sobald du dort eine andere Angabe geändert hattest. Zeigt ein Rechner noch einen alten Bestand, übernimm ihn einmal über „Meinen Bestand übernehmen“.
 
+## 1.21.0
+
+- Gesamtvermögen läuft im Hintergrund weiter, ohne dass du die App öffnest: Mehrmals am Tag holt das Add-on die ETF-Kurse, trägt fällige Sparplan-Käufe ein und merkt sich den Monatsstand für den Verlauf.
+- Sparplan: Ein Kauf erscheint am Tag nach der Ausführung, dann steht der Schlusskurs fest. Fällt der Kauftag auf ein Wochenende oder einen Feiertag, zählt der nächste Handelstag. Gelöschte und geänderte Käufe bleiben, wie sie sind.
+- Sensoren: Nettovermögen und Bitcoin-Anteil rechnen mit dem heutigen Stand, also mit aktuellen ETF-Kursen, laufender Tilgung und Wertänderung. Bisher blieben sie auf dem Stand vom letzten Speichern in der App.
+- Ist die App noch mit einem älteren Stand offen und du änderst dort etwas, bleiben die im Hintergrund eingetragenen Käufe erhalten. Eine lange geöffnete App holt sich Änderungen alle paar Minuten.
+
+## 1.20.0
+
+- Updates kommen als fertig gebautes Paket von GitHub. Home Assistant lädt es nur noch herunter und baut Hodlhafen nicht mehr bei jedem Update selbst. Das geht schneller und ist weniger fehleranfällig.
+- Home Assistant zeigt ein Update erst an, wenn das Paket getestet und abrufbar ist.
+- Deine Daten und Einstellungen bleiben beim Umstieg unverändert.
+
 ## 1.19.0
 
 - Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.

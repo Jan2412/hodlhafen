@@ -1,0 +1,226 @@
+"""Gesamtvermögen im Hintergrund: Sparplan-Käufe, Monatsstand und Werte für die Sensoren, ohne Netz und ohne Dateien.
+Rechnet wie app/js/core/vermoegen.js; tests/test_vermoegen.py vergleicht beide. Tage und Monate sind wie dort in UTC."""
+import calendar
+import datetime as dt
+import math
+
+TYPES = ("konto", "etf", "immobilie", "sonstiges", "kredit")
+WAIT_DAYS = 7  # so lange wartet ein Sparplan-Kauf auf einen Schlusskurs ab dem Kauftag (Wochenende, Feiertage)
+
+
+def num(x):
+    try:
+        v = float(x or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return v if math.isfinite(v) else 0.0
+
+
+def js_round(x, digits=0):
+    k = 10 ** digits
+    v = math.floor(x * k + 0.5) / k
+    return int(v) if digits == 0 else v
+
+
+def ym(day):
+    return day.isoformat()[:7]
+
+
+def months_between(a, b):
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
+
+
+def month_add(m, n):
+    t = int(m[:4]) * 12 + int(m[5:7]) - 1 + n
+    return "%04d-%02d" % (t // 12, t % 12 + 1)
+
+
+def items_of(data):
+    return [x for x in (data.get("items") or []) if isinstance(x, dict) and x.get("type") in TYPES]
+
+
+# ---------------------------------------------------------------- Werte der Posten
+def loan(it, today):
+    bal, r, pay = num(it.get("balance")), num(it.get("rate")) / 100 / 12, num(it.get("payment"))
+    for _ in range(max(0, months_between((it.get("date") or ym(today))[:7], ym(today)))):
+        if bal <= 0:
+            break
+        bal = max(0.0, bal * (1 + r) - pay)
+    return bal
+
+
+def property_value(it, now):
+    own = num(it.get("value")) > 0
+    v, g = num(it.get("value")) if own else num(it.get("buyPrice")), num(it.get("growth")) / 100
+    d = (it.get("date") or it.get("buyDate")) if own else it.get("buyDate")
+    if not g or not d:
+        return v
+    start = dt.datetime.fromisoformat(d + "-01" if len(d) == 7 else d).replace(tzinfo=dt.timezone.utc)
+    yrs = (now - start).total_seconds() / (365.25 * 86400)
+    return v * (1 + g) ** yrs if yrs > 0 else v
+
+
+def has_tx(it):
+    return it.get("type") == "etf" and bool(it.get("txs"))
+
+
+def stand_day(it, today):
+    t, d = today.isoformat(), it.get("date") or today.isoformat()
+    if len(d) == 7:
+        d = "%s-%02d" % (d, calendar.monthrange(int(d[:4]), int(d[5:7]))[1])
+    return min(d, t)
+
+
+def booked(it, day):
+    return sum((-1 if t.get("type") == "sell" else 1) * num(t.get("units")) for t in it.get("txs") or [] if t["date"] <= day)
+
+
+def etf_price(it, m, today, fx):
+    last = num(it.get("lastPrice"))
+    if m >= ym(today) and last > 0:
+        return last
+    p = (it.get("hist") or {}).get("p") or {}
+    if num(p.get(m)) > 0:
+        return num(p[m])
+    if p:
+        return num(p[max((k for k in p if k < m), default=min(p))])
+    if last > 0:
+        return last
+    ts = [t for t in sorted(it.get("txs") or [], key=lambda t: (t["date"], t.get("type") == "sell")) if num(t.get("units")) > 0 and num(t.get("fiat")) > 0]
+    return num(ts[-1]["fiat"]) / num(ts[-1]["units"]) / fx if ts else 0.0
+
+
+def etf_value(it, today, to_eur):
+    fx = to_eur((it.get("lastCur") or "EUR") if num(it.get("lastPrice")) > 0 else "EUR")
+    s = stand_day(it, today)
+    ps = etf_price(it, s[:7], today, fx) * fx
+    own = num(it.get("units")) if num(it.get("units")) > 0 else num(it.get("value")) / ps if num(it.get("value")) > 0 and ps > 0 else 0.0
+    base = max(0.0, own - max(0.0, booked(it, s)))
+    return max(0.0, base + booked(it, today.isoformat())) * etf_price(it, ym(today), today, fx) * fx
+
+
+def value(it, now, to_eur):
+    today = now.date()
+    if has_tx(it):
+        return etf_value(it, today, to_eur)
+    if it["type"] == "kredit":
+        return loan(it, today)
+    if it["type"] == "immobilie":
+        return property_value(it, now)
+    if it["type"] == "etf" and num(it.get("units")) > 0 and num(it.get("lastPrice")) > 0:
+        return num(it["units"]) * num(it["lastPrice"]) * to_eur(it.get("lastCur") or "EUR")
+    return num(it.get("value"))
+
+
+def summary(data, btc_eur, now, to_eur):
+    """assets ohne Bitcoin, debt, btc, net in EUR; None, wenn sich ein Posten nicht umrechnen lässt (fremde Währung)."""
+    assets = debt = 0.0
+    for it in items_of(data):
+        v = value(it, now, to_eur)
+        if it["type"] == "kredit":
+            debt += v
+        else:
+            assets += v
+    net = assets + btc_eur - debt
+    return {"assets": assets, "debt": debt, "btc": btc_eur, "net": net} if math.isfinite(net) else None
+
+
+def remember(data, s, today):
+    """Monatsstand für den Verlauf; True, wenn sich etwas geändert hat."""
+    h = data.get("history") or {}
+    data["history"] = h
+    n = {k: js_round(s[k]) for k in ("net", "btc", "assets", "debt")}
+    n["ids"] = [x.get("id") for x in data.get("items") or [] if isinstance(x, dict)]
+    if h.get(ym(today)) == n:
+        return False
+    h[ym(today)] = n
+    return True
+
+
+# ---------------------------------------------------------------- Sparplan
+def price_on(it, days, date, today, to_eur):
+    """Kurs in EUR für einen Kauftag: Schlusskurs des Tages oder des nächsten Handelstags. days = [[datum, kurs], …].
+    None heißt: noch warten. Der Kurs von heute zählt nicht, er kann sich bis Börsenschluss ändern."""
+    fx = to_eur(it.get("lastCur") or "EUR")
+    if not days:
+        p = num(it.get("lastPrice")) * fx
+        return {"price": p, "date": date, "est": date != today.isoformat()} if p > 0 else None
+    if date < days[0][0]:
+        return {"price": days[0][1] * fx, "date": date, "est": True}
+    for d, p in days:
+        if date <= d < today.isoformat():
+            return {"price": p * fx, "date": d, "est": False}
+    if (today - dt.date.fromisoformat(date)).days >= WAIT_DAYS:
+        return {"price": days[-1][1] * fx, "date": max(date, days[-1][0]), "est": False}
+    return None
+
+
+def plan_due(it, today, price):
+    """Fällige Käufe wie planDue in der App, mit denselben IDs. price(datum) → {price, date, est} oder None.
+    plan.last ist der letzte eingetragene Monat; davor wird nie wieder gebucht, auch wenn ein Kauf gelöscht wurde."""
+    p, out = it.get("plan"), []
+    if not isinstance(p, dict) or not num(p.get("amount")) > 0 or not p.get("start"):
+        return out, None
+    last = p.get("last") or None
+    m = month_add(last, 1) if last and last >= p["start"] else p["start"]
+    while m <= ym(today) and (not p.get("end") or m <= p["end"]):
+        d = "%s-%02d" % (m, max(1, min(28, int(num(p.get("day")) or 1))))
+        if d > today.isoformat():
+            break
+        q = price(d)
+        if not q or not q["price"] > 0:
+            break
+        out.append({"id": "sp%s-%s" % (p["id"], m), "date": q["date"], "type": "buy", "units": js_round(num(p["amount"]) / q["price"], 4),
+                    "fiat": num(p["amount"]), "est": bool(q["est"]), "plan": p["id"]})
+        last, m = m, month_add(m, 1)
+    return out, last
+
+
+def book_plan(it, today, price):
+    """Fällige Käufe eintragen; Rückgabe: Anzahl."""
+    txs, last = plan_due(it, today, price)
+    if txs:
+        if len(it.get("date") or "") != 10:
+            it["date"] = stand_day(it, today)  # Bestand gilt ab hier fest, sonst zählten neue Käufe als schon enthalten
+        have = {t.get("id") for t in it.get("txs") or []}
+        it["txs"] = (it.get("txs") or []) + [t for t in txs if t["id"] not in have]
+        it["plan"]["last"] = last
+    return len(txs)
+
+
+# ---------------------------------------------------------------- Abgleich mit der App
+def merge(old, new):
+    """Die App speichert immer den ganzen Stand. War er schon geladen, bevor der Dienst etwas ergänzt hat, fehlt das darin.
+    Hier kommt nur zurück, was die App nachweislich nicht kannte: Sparplan-Käufe aus Monaten nach ihrem plan.last,
+    neuere Kurse und fehlende Monatsstände. Alles andere gilt so, wie die App es schickt. True = etwas ergänzt."""
+    if not isinstance(old, dict) or not isinstance(new, dict):
+        return False
+    before = {x["id"]: x for x in items_of(old) if x.get("id")}
+    changed = shared = False
+    for it in items_of(new):
+        o = before.get(it.get("id"))
+        if not o:
+            continue
+        shared = True
+        p, q = it.get("plan"), o.get("plan")
+        if isinstance(p, dict) and isinstance(q, dict) and p.get("id") == q.get("id") and (q.get("last") or "") > (p.get("last") or ""):
+            have = {t.get("id") for t in it.get("txs") or []}
+            it["txs"] = (it.get("txs") or []) + [t for t in o.get("txs") or [] if t.get("plan") == q["id"] and str(t.get("id"))[-7:] > (p.get("last") or "") and t.get("id") not in have]
+            p["last"] = q["last"]
+            if len(it.get("date") or "") != 10:
+                it["date"] = o.get("date")
+            changed = True
+        if it.get("type") == "etf" and it.get("isin") and it["isin"] == o.get("isin"):
+            if (o.get("lastDate") or "") > (it.get("lastDate") or ""):
+                it.update({k: o.get(k) for k in ("lastPrice", "lastCur", "lastDate", "symbol", "quoteError")})
+                changed = True
+            if ((o.get("hist") or {}).get("month") or "") > ((it.get("hist") or {}).get("month") or ""):
+                it["hist"] = o["hist"]
+                changed = True
+    if shared:  # sonst ist es ein ganz anderer Datenstand, etwa aus einer Sicherungsdatei
+        h = new.get("history") or {}
+        miss = {m: v for m, v in (old.get("history") or {}).items() if m not in h}
+        if miss:
+            new["history"] = dict(h, **miss)
+            changed = True
+    return changed

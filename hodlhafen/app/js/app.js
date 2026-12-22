@@ -75,7 +75,20 @@
     BN.state.cur = BN.store.get("cur", "EUR");
     BN.model.setFloor(BN.store.get("pl:floor", null) || BN.model.FLOOR_DEFAULT);   // eigener Faktor fürs untere Band
   }
+  // Neu zeichnen, sobald niemand gerade tippt oder einen Dialog offen hat
+  var redrawDue = false;
+  function busy() { var a = document.activeElement; return !!document.querySelector(".modalbg") || !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); }
+  function redraw() {
+    redrawDue = busy(); if (redrawDue) return;
+    applyStored(); var y = window.scrollY; BN.route(true); window.scrollTo(0, y);
+  }
   function watchDevices() {
+    // Bleibt die App lange offen (etwa auf einem Tablet), kommen Änderungen des Dienstes und anderer Geräte auch ohne Wechsel an
+    BN.server.onMerged = function () { setTimeout(redraw, 0); };
+    setInterval(function () {
+      if (document.visibilityState === "hidden" || busy()) return;
+      BN.server.refresh().then(function (keys) { if (redrawDue || keys.some(BN.store.isData)) redraw(); });
+    }, 5 * 60000);
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden") { BN.server.flush(true); return; }
       BN.server.refresh().then(function (keys) {
@@ -199,7 +212,7 @@
       if (S.on && S.info.haSensors) {
         var sl = h("div", {}, [h("p", { class: "mut" }, ["Lade Sensoren …"])]);
         el.appendChild(h("section", { class: "card", id: "ha-sensoren" }, [h("h2", {}, ["Sensoren in Home Assistant"]),
-          h("p", { class: "mut sm" }, ["Das Add-on meldet diese Werte alle paar Minuten an Home Assistant. Du findest sie unter Einstellungen → Entitäten und kannst sie in Dashboards und eigenen Automationen nutzen. Bestand, Gewinn und Steuerfrei-Termine kommen aus „Meine Käufe“ und werden aktualisiert, sobald du dort etwas änderst."]), sl]));
+          h("p", { class: "mut sm" }, ["Das Add-on meldet diese Werte alle paar Minuten an Home Assistant. Du findest sie unter Einstellungen → Entitäten und kannst sie in Dashboards und eigenen Automationen nutzen. Bestand, Gewinn und Steuerfrei-Termine kommen aus „Meine Käufe“, Nettovermögen und Bitcoin-Anteil aus dem Gesamtvermögen. Alles bleibt aktuell, auch wenn du die App nicht öffnest."]), sl]));
         BN.server.req("GET", "api/ha").then(function (r) {
           sl.innerHTML = "";
           if (r.error) sl.appendChild(h("p", { class: "sm" }, ["⚠ Letzte Meldung fehlgeschlagen: " + r.error]));
