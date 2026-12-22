@@ -268,6 +268,20 @@ for i in range(20):
 S.prune_backups(); names = os.listdir(bdir)
 ok(len([n for n in names if "vorher" in n]) == S.BACKUP_DAYS and len([n for n in names if "vorher" not in n]) == S.BACKUP_DAYS, "Sicherungen: getrennt gezählt", sorted(names))
 
+# Vollständige Sicherung
+for n in os.listdir(bdir): os.remove(os.path.join(bdir, n))
+ev = lambda t, d="2026-01-02": {"time": d + "T10:00:00Z", "title": t}
+S.save_json("live_events.json", [ev("Eins")]); S.save_json("live_headlines.json", [{"link": "l1", "date": "2026-01-01"}])
+S.store_put("in:fire", {"btc": 1}); full = json.loads(json.dumps(S.full_export())); S.store_put("in:fire", {"btc": 9}); before = S.store_all()
+S.save_json("live_events.json", [ev("eins!"), ev("Zwei", "2026-01-03")]); S.save_json("live_headlines.json", [])
+S.full_import(full)
+ok(S.store_all() == full["store"] and [e["title"] for e in S.load_json("live_events.json", [])] == ["eins!", "Zwei"] and len(S.load_json("live_headlines.json", [])) == 1, "Vollsicherung: Stand ersetzt, Archiv ergänzt", S.load_json("live_events.json", []))
+ok(any(json.load(open(os.path.join(bdir, n))) == before for n in os.listdir(bdir) if "vorher" in n), "Vollsicherung: bisheriger Stand aufgehoben")
+for bad in ({}, None, {"store": {}}, {"store": []}, {"store": {"a/b": 1}}, {"store": {"a": 1}, "events": [{"x": 1}]}):
+    try: S.full_import(bad); ok(False, "Vollsicherung: ungültige Datei abgelehnt", bad)
+    except ValueError: pass
+ok(S.store_all() == full["store"], "Vollsicherung: ungültige Datei ändert nichts")
+
 # Zugriff: als Add-on nur über Ingress, auch wenn das Supervisor-Token fehlt
 h = S.Handler.__new__(S.Handler); h.client_address = ("172.30.33.5", 1)
 opt, had = S.path("options.json"), os.path.exists(S.path("options.json"))

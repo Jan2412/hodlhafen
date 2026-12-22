@@ -1,3 +1,9 @@
+## 1.23.1
+
+- „Als Datei sichern“ unter „Meine Daten“ enthält jetzt den kompletten Stand. Bisher fehlten die Eingaben der Rechner, die gemeinsamen Annahmen, die Positionen im Break-even-Rechner, die Währung und das News-Archiv. „Ersetzen“ stellt alles wieder her und legt den bisherigen Stand vorher als Sicherung ab. Ältere Dateien lassen sich weiter einlesen.
+- „Meine Daten“ zeigt, wie viele Buchungen, Wallets, Pläne, Vermögensposten und Ereignisse gespeichert sind.
+- Das ist die letzte Version unter dem Namen Hodlhafen. Die App heißt künftig Stackwise und kommt als neues Add-on. Deine Daten ziehst du mit dieser Datei um.
+
 ## 1.23.0
 
 - Neue Seite „ETF-Steuer“ unter „Mein Bitcoin“ für Deutschland: Vorabpauschale, Ausschüttungen und Verkäufe mit Teilfreistellung, Steuer je Jahr und ein Ausblick auf die Abbuchung im Januar. „Verkauf durchspielen“ zeigt, was nach Steuer bleibt.

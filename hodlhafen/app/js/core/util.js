@@ -46,6 +46,8 @@
   BN.store.isData = function (k) { return !!DATA[k] || k.indexOf("in:") === 0; };
   function localKeys() { var out = []; for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf("stapel:") === 0) out.push(lk); } return out; }
 
+  function localAll() { var o = {}; try { localKeys().forEach(function (lk) { o[lk.slice(7)] = JSON.parse(localStorage.getItem(lk)); }); } catch (e) { } Object.keys(mem).forEach(function (k) { o[k] = JSON.parse(mem[k]); }); return o; }
+
   function setLocal(k, v) { // nur Zwischenspeicher, ohne Meldung ans Add-on; undefined = löschen
     if (v === undefined) { delete mem[k]; try { localStorage.removeItem("stapel:" + k); } catch (e) { } return; }
     var s = JSON.stringify(v); mem[k] = s; try { localStorage.setItem("stapel:" + k, s); } catch (e) { }
@@ -205,6 +207,27 @@
     },
     remove: function (id) { BN.store.set("plans", BN.plans.all().filter(function (p) { return p.id !== id; })); },
     exportAll: function () { return JSON.stringify({ app: "hodlhafen", version: 1, exported: new Date().toISOString(), plans: BN.plans.all(), purchases: BN.store.get("purchases", []), wallets: BN.store.get("wallets", []), taxRules: BN.store.get("taxRules", null), plancheckEntries: BN.store.get("plancheck:entries", []), vermoegen: BN.store.get("vermoegen", null) }, null, 2); },
+    /* Vollständige Sicherung: zusätzlich der ganze Datenstand („store“: auch Eingaben der Rechner, gemeinsame Annahmen, Währung, Ansichten)
+       und im Add-on das News-Archiv. Die einzelnen Listen bleiben dabei, damit „Ergänzen“ und ältere Versionen die Datei lesen können. */
+    exportFull: function () {
+      var S = BN.server, tries = 0;
+      function saved() {   // erst offene Änderungen ins Add-on, sonst fehlten sie in der Datei
+        if (!Object.keys(S.pending).length) return Promise.resolve();
+        if (S.failed || tries++ > 40) return Promise.reject(new Error("Die letzten Änderungen sind noch nicht im Add-on gespeichert. Bitte gleich noch einmal versuchen."));
+        S.flush(); return new Promise(function (r) { setTimeout(r, 250); }).then(saved);
+      }
+      var full = S.on && S.info && S.info.fullBackup ? saved().then(function () { return S.req("GET", "api/export"); }) : Promise.resolve({ store: localAll() });
+      return full.then(function (f) { return JSON.stringify(Object.assign(JSON.parse(BN.plans.exportAll()), { version: 2 }, f)); });
+    },
+    // „Ersetzen“: vollständige Sicherungen stellen alles wieder her (Rückgabe true: Seite neu laden), ältere Dateien wie bisher
+    replaceAll: function (text) {
+      var S = BN.server, j;
+      try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error("Keine gültige Sicherungsdatei")); }
+      if (!j || !j.store || typeof j.store !== "object" || Array.isArray(j.store)) return new Promise(function (r) { BN.plans.importAll(text, "replace"); r(false); });
+      if (S.on) return S.req("POST", "api/import", { store: j.store, events: j.events, headlines: j.headlines }).then(function () { BN.store.clearLocal(); return true; });
+      BN.store.clearLocal(); Object.keys(j.store).forEach(function (k) { setLocal(k, j.store[k]); });
+      return Promise.resolve(true);
+    },
     importAll: function (text, mode) {   // mode: 'merge' (Standard: Buchungen ergänzen) | 'replace'
       var j = JSON.parse(text);
       if (!j || (!Array.isArray(j.plans) && !Array.isArray(j.purchases) && !Array.isArray(j.txs))) throw new Error("Keine gültige Sicherungsdatei");
