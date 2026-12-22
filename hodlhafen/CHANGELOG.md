@@ -5,12 +5,26 @@
 - Ausschüttungen kommen aus den Kursdaten oder von Hand. Für Bestand ohne Buchung kannst du Kaufdatum und Kaufpreis angeben. Was geschätzt oder unvollständig ist, trägt ein ≈ mit Begründung.
 - Amundi Core MSCI World (IE000CNSFAR2): Hodlhafen nutzt jetzt die echten Kurse und Ausschüttungen seit 2022 statt eines Ersatzverlaufs. Geschätzte Sparplan-Käufe rechnet es damit einmal nach, von Hand geänderte bleiben.
 
+## 1.22.0
+
+- Haushaltsplan und FIRE-Rechner übernehmen ETF-Depot, laufende ETF-Sparpläne und Mieteinnahmen aus dem Gesamtvermögen und bleiben damit aktuell. Trägst du selbst einen Wert ein, bleibt er. Gespeicherte Pläne ändern sich nicht. Was im Gesamtvermögen fehlt, behält im Rechner seinen bisherigen Wert.
+- FIRE-Rechner: rechnet jetzt auch mit ETF und Miete. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und danach aus Bitcoin. Ist beides im Gesamtvermögen eingetragen, sinkt die benötigte Sparrate. Ohne ETF und Miete bleibt das Ergebnis gleich. Die Steuer auf ETF-Gewinne ist stark vereinfacht.
+- Gesamtvermögen: Bei Immobilien lassen sich Mieteinnahmen eintragen.
+- Haushaltsplan: Das ETF-Depot steht jetzt mit im Satz über dem Ergebnis. Konten und Bargeld lassen sich unter „Weitere Anlagen“ per Knopf übernehmen.
+- Behoben: Der Bestand aus „Meine Käufe“ wuchs in den Rechnern nicht mehr mit, sobald du dort eine andere Angabe geändert hattest. Zeigt ein Rechner noch einen alten Bestand, übernimm ihn einmal über „Meinen Bestand übernehmen“.
+
 ## 1.21.0
 
 - Gesamtvermögen läuft im Hintergrund weiter, ohne dass du die App öffnest: Mehrmals am Tag holt das Add-on die ETF-Kurse, trägt fällige Sparplan-Käufe ein und merkt sich den Monatsstand für den Verlauf.
 - Sparplan: Ein Kauf erscheint am Tag nach der Ausführung, dann steht der Schlusskurs fest. Fällt der Kauftag auf ein Wochenende oder einen Feiertag, zählt der nächste Handelstag. Gelöschte und geänderte Käufe bleiben, wie sie sind.
 - Sensoren: Nettovermögen und Bitcoin-Anteil rechnen mit dem heutigen Stand, also mit aktuellen ETF-Kursen, laufender Tilgung und Wertänderung. Bisher blieben sie auf dem Stand vom letzten Speichern in der App.
 - Ist die App noch mit einem älteren Stand offen und du änderst dort etwas, bleiben die im Hintergrund eingetragenen Käufe erhalten. Eine lange geöffnete App holt sich Änderungen alle paar Minuten.
+
+## 1.20.0
+
+- Updates kommen als fertig gebautes Paket von GitHub. Home Assistant lädt es nur noch herunter und baut Hodlhafen nicht mehr bei jedem Update selbst. Das geht schneller und ist weniger fehleranfällig.
+- Home Assistant zeigt ein Update erst an, wenn das Paket getestet und abrufbar ist.
+- Deine Daten und Einstellungen bleiben beim Umstieg unverändert.
 
 ## 1.19.0
 

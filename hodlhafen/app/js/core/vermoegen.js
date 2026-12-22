@@ -189,5 +189,21 @@
     if (txs.length) { var r = L.compute(txs); return { btc: r.total, src: "ledger" }; }
     return { btc: +d.btcManual || 0, src: "manual" };
   }
-  BN.vermoegen = { toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  /* Angaben für die Rechner, in EUR. null = dazu ist nichts eingetragen, dann behält der Rechner seinen Startwert.
+     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien, konto = Konten und Bargeld */
+  function forCalc(d, today, fxToEur) {
+    today = today || new Date();
+    var now = ym(today), out = { etf: null, etfSave: null, rent: null, konto: null };
+    var add = function (k, v) { if (v > 0) out[k] = (out[k] || 0) + v; };
+    (d.items || []).forEach(function (it) {
+      if (it.type === "konto") add("konto", +it.value);
+      if (it.type === "immobilie") add("rent", +it.rent);
+      if (it.type !== "etf") return;
+      var v = value(it, today, fxToEur), p = it.plan;
+      add("etf", isFinite(v) ? v : +it.value);   // Währung nicht umrechenbar: die Summe von Hand
+      if (p && p.start && p.start <= now && (!p.end || p.end >= now)) add("etfSave", +p.amount);
+    });
+    return out;
+  }
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

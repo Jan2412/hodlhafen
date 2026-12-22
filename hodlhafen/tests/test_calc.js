@@ -170,6 +170,32 @@ ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne
   ok(r.endValue > plain.endValue * 2 && r.ok, "FIRE: Sicherheitsfaktor bleibt als Reserve übrig, entnommen wird der echte Bedarf", [r.endValue, plain.endValue]);
 }
 
+{ // FIRE mit ETF und Miete
+  const FI = BN.calc.fire, X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: 2030, age: 40, endAge: 60, needMonthly: 1000, inflation: 0, saveRate: 0, btc: 0, tax: "CH" }, o || {}));
+  const a = X({ etf: 100000, etfSave: 100, etfReturn: 0 });
+  // 3 Sparjahre (2027–2029) à 1.200 €, dann 12.000 € im Jahr
+  ok(a.etfAtRetire === 103600 && a.valueAtRetire === 103600 && a.totals.savedEtf === 3600, "FIRE: ETF-Depot zum Ausstieg", a.etfAtRetire);
+  ok(a.brokeYear === 2038 && Math.abs(a.rows.find(r => r.year === 2030).etfValue - 91600) < 1e-6, "FIRE: Entnahme aus dem ETF-Depot", a.brokeYear);
+  ok(X({ etf: 100000, etfReturn: 0, rent: 500 }).rows.find(r => r.year === 2030).net === 6000, "FIRE: Miete senkt die Entnahme ab dem Ausstieg");
+  ok(X({ rent: 1000 }).ok && X({ rent: 1000 }).rows[0].rent === 0, "FIRE: Miete deckt den Bedarf, vor dem Ausstieg zählt sie nicht");
+  const rI = i => X({ rent: 1000, rentIndex: i, inflation: 2, needBase: "today" }).ok; ok(rI(true) && !rI(false), "FIRE: Miete mit und ohne Inflation");
+  const b = X({ btc: 1, etf: 12000, etfReturn: 0, exitYear: 2027 });
+  ok(b.rows[0].sold === 0 && b.rows[1].sold > 0 && b.rows[1].fromEtf === 0, "FIRE: erst ETF, dann Bitcoin", b.rows.slice(0, 2));
+  // 100.000 € verdoppeln sich bis zum Ausstieg: halber Gewinnanteil, 18,5 % darauf
+  const t = X({ tax: "DE", etf: 100000, etfReturn: (Math.pow(2, 1 / 3) - 1) * 100 }).rows.find(r => r.year === 2030);
+  near(t.tax, 12000 / (1 - 0.185 / 2) - 12000, 1e-6, "FIRE: Steuer auf ETF-Gewinne", t.tax);
+  const need = o => FI.run(Object.assign({}, o)).needRate;
+  ok(need({ etf: 50000 }) < need({}) && need({ rent: 1000 }) < need({}) && need({ etfSave: 200 }) < need({}), "FIRE: ETF und Miete senken die nötige Sparrate", [need({}), need({ etf: 50000 }), need({ rent: 1000 }), need({ etfSave: 200 })]);
+}
+{ // Angaben aus dem Gesamtvermögen für die Rechner
+  const T = new Date("2026-12-21T12:00:00Z"), q = items => BN.vermoegen.forCalc({ items }, T, c => (c === "EUR" ? 1 : c === "USD" ? 0.5 : NaN));
+  ok(JSON.stringify(q([])) === '{"etf":null,"etfSave":null,"rent":null,"konto":null}', "Rechnerwerte: ohne Einträge leer", q([]));
+  const P = (start, end) => ({ type: "etf", value: 1000, plan: { amount: 100, start, end } });
+  const r = q([P("2025-01", null), P("2025-01", "2026-12"), P("2025-01", "2026-11"), P("2027-01", null), { type: "etf", units: 10, lastPrice: 100, lastCur: "USD" }, { type: "etf", units: 10, lastPrice: 100, lastCur: "JPY", value: 700 },
+    { type: "immobilie", rent: 600 }, { type: "immobilie", rent: 150 }, { type: "immobilie" }, { type: "konto", value: 5000 }, { type: "kredit", balance: 9 }]);
+  ok(r.etf === 5200 && r.etfSave === 200 && r.rent === 750 && r.konto === 5000, "Rechnerwerte: Depots, laufende Sparpläne, Miete, Konten", r);
+}
+
 // Steuerplaner: Verlustvortrag, Rücktrag und Erträge (DE)
 const TX = (id, type, date, btc, fiat, w) => ({ id, type, date, wallet: w || "w", btc, fiat, cur: "EUR" });
 const lossTx = [TX("a", "buy", "2023-01-10", 1, 20000), TX("b", "sell", "2023-06-01", 0.1, 3000),   // 2023: +1.000 steuerpflichtig

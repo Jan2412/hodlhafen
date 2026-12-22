@@ -192,6 +192,6 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .pro{display:none!important}
 
 .mine{display:inline-block;align-self:flex-start;font:inherit;font-size:13px;color:var(--acc);background:none;border:0;padding:2px 0;margin-top:3px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-align:left}.mine.on{color:var(--good);text-decoration:none;cursor:default}
-.mine-row{margin:-6px 0 10px}
+.mine-row{display:flex;flex-wrap:wrap;gap:0 18px;margin:-6px 0 10px}
 input[type=file]{max-width:100%}
 #offline-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;max-width:min(680px,94vw);background:var(--bad);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.35)}#offline-banner button{margin-left:10px;font:inherit;border:1px solid #fff;background:transparent;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}

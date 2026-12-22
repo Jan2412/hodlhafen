@@ -218,9 +218,11 @@
       if (it.type === "immobilie") {
         g.push(fld(it, "buyPrice", money("Kaufpreis"))); g.push(monthFld(it, "buyDate", "Gekauft"));
         g.push(fld(it, "growth", { type: "pct", label: "Wertänderung pro Jahr", dec: 1, min: -20, max: 20 }));
+        g.push(fld(it, "rent", money("Miete im Monat (optional)")));
         g.push(fld(it, "value", money("Marktwert (optional)"))); g.push(monthFld(it, "date", "Marktwert vom"));
         note = +it.value > 0 ? "Gerechnet ab deinem Marktwert" + (it.date ? " vom " + mTxt(it.date) : "") + " mit der Wertänderung pro Jahr. Ohne Marktwert rechnet Hodlhafen ab Kaufpreis und Kaufdatum." :
           "Gerechnet ab Kaufpreis" + (it.buyDate ? " und Kaufdatum" : " (ohne Kaufdatum ohne Wertänderung)") + " mit der Wertänderung pro Jahr. Kennst du einen aktuellen Marktwert, etwa aus einem Gutachten, trag ihn ein, dann rechnet Hodlhafen ab dort.";
+        note += " Mieteinnahmen trägst du ohne Nebenkosten und nach laufenden Ausgaben ein. Haushaltsplan und FIRE-Rechner zählen sie ab dem Ruhestand. Eine Kreditrate zieh nur ab, wenn der Kredit dann noch läuft.";
       }
       if (it.type === "kredit") {
         g.push(fld(it, "balance", money("Restschuld"))); g.push(monthFld(it, "date", "Restschuld vom"));
@@ -239,7 +241,7 @@
         return uTxt(g.units) + " Stück" + (it.lastPrice ? " × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? " · ⚠ " + it.quoteError : " zum letzten gebuchten Preis") + (g.cost > 0 && !(g.base > 0) ? " · " + (g.gain >= 0 ? "+" : "−") + F().num(Math.abs(g.gain / g.cost * 100), 1) + "\u00a0%" : "") + (it.plan ? " · Sparplan" : "");
       }
       if (it.type === "etf") return +it.units > 0 && it.lastPrice ? (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? "⚠ " + it.quoteError : "Summe" + (it.date ? ", Stand " + dTxt(it.date) : "");
-      if (it.type === "immobilie") return +it.buyPrice > 0 ? "seit Kauf " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + "\u00a0%" + (+it.growth ? " · " + F().num(+it.growth, 1) + " % im Jahr" : "") : "Kaufpreis fehlt";
+      if (it.type === "immobilie") return +it.buyPrice > 0 ? "seit Kauf " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + "\u00a0%" + (+it.growth ? " · " + F().num(+it.growth, 1) + " % im Jahr" : "") + (+it.rent > 0 ? " · Miete " + show(+it.rent) + " im Monat" : "") : "Kaufpreis fehlt";
       if (it.type === "kredit") { var L = V().loan(it, new Date()); return F().num(+it.rate || 0, 2) + " % · " + show(+it.payment || 0) + " im Monat · " + (L.never ? "sinkt nicht" : L.payoff ? "abbezahlt " + mTxt(L.payoff) : "abbezahlt"); }
       return "";
     }

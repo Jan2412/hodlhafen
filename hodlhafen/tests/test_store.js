@@ -148,10 +148,32 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(start("fire").btc === 0, "selbst eingetragene 0 bleibt", start("fire"));
   B.holding.mark("fire", { btc: 0.4 }); mine = 0.5;
   ok(start("fire").btc === 0.5, "übernommener Bestand wächst mit", start("fire"));
-  B.store.set("in:entnahme", { btc: 1.5 });
+  B.holding.reset("entnahme"); B.store.set("in:entnahme", { btc: 1.5 });
   ok(start("entnahme").btc === 1.5, "älterer eigener Wert ohne Vermerk bleibt", start("entnahme"));
+  B.holding.reset("bbd"); B.store.set("in:bbd", Object.assign(start("bbd"), { income: 1 })); mine = 0.6;   // andere Angabe geändert, dabei wird der Bestand mitgespeichert
+  ok(start("bbd").btc === 0.6, "Bestand wächst auch nach einer anderen Änderung mit", start("bbd"));
   B.store.set("in:bbd", { btc: 2, inflation: 0 }); B.store.set("plan:bbd", "p1");
   ok(start("bbd").btc === 2 && start("bbd").inflation === 0, "geöffneter Plan bleibt unverändert", start("bbd"));
+
+  // Werte aus dem Gesamtvermögen
+  let w = { etf: 84000.4, etfSave: 250, rent: null, konto: 9000 }; const X = { EUR: 1, USD: 1.2 };
+  B.model = { fx: k => X[k] }; B.state.cur = "EUR";
+  B.vermoegen = { data: () => ({}), toEur: () => 1, forCalc: () => w };
+  const HD = { btc: 0.03, etf: 120000, etfSave: 300, rent: 650, other: 0, inflation: 2 };
+  B.calc.haushalt.DEFAULTS = HD; B.calc.fire.DEFAULTS = { btc: 0, etf: 0, etfSave: 0, rent: 0, inflation: 3 };
+  B.store.set("in:haushalt", {}); B.store.set("in:fire", {}); B.holding.reset("haushalt"); B.holding.reset("fire");
+  let H = start("haushalt");
+  ok(H.etf === 84000 && H.etfSave === 250 && H.rent === 650 && H.other === 0, "Vermögen: Depot und Sparrate übernommen, ohne Miete bleibt der Startwert, Konten nur angeboten", H);
+  ok(start("fire").etf === 84000 && start("fire").rent === 0, "Vermögen: auch im FIRE-Rechner", start("fire"));
+  H.etfSave = 400; B.holding.mark("haushalt", H, "etfSave"); B.store.set("in:haushalt", H); w = { etf: 90000, etfSave: 260, rent: 700, konto: 9000 };
+  H = start("haushalt"); ok(H.etf === 90000 && H.etfSave === 400 && H.rent === 700, "Vermögen: eigene Eingabe bleibt, der Rest folgt", H);
+  B.state.cur = "USD"; ok(start("haushalt").etf === 108000 && start("haushalt").etfSave === 400, "Vermögen: in der angezeigten Währung", start("haushalt")); B.state.cur = "EUR";
+  H.other = 9000; B.holding.mark("haushalt", H, "other"); w = { etf: null, etfSave: 260, rent: 700, konto: 9500 };
+  H = start("haushalt"); ok(H.etf === 0 && H.other === 9500, "Vermögen: entferntes Depot zählt nicht weiter, übernommene Konten folgen", H);
+  w = { etf: 90000, etfSave: null, rent: null, konto: null };
+  const old = { btc: 0.6, inflation: 3 }; B.holding.mark("fire", old); B.store.set("in:fire", old); B.store.set("plan:fire", "p2");
+  ok(start("fire").etf === 0, "Vermögen: älterer gespeicherter Plan rechnet weiter ohne ETF", start("fire"));
+  B.store.set("plan:fire", null); ok(start("fire").etf === 0, "Vermögen: auch nach dem Lösen vom Plan", start("fire"));
 
   console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
   process.exit(fails ? 1 : 0);
