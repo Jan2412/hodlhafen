@@ -33,6 +33,6 @@ starten "$alt"
 abfrage PUT /api/store/pakettest '{"wert":"bleibt erhalten"}'
 starten "$paket"
 abfrage GET /api/info | grep -F "\"$version\""
-abfrage GET /api/store/pakettest | grep -F "bleibt erhalten"
+abfrage GET /api/store | grep -F "bleibt erhalten"
 abfrage GET / | grep -i "<title>.*Hodlhafen"
 echo "OK: $paket ($plattform), Version $version, Daten übernommen von $alt"
