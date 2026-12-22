@@ -260,6 +260,29 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const sold = VM.series({ items: [], history: { "2026-11": { net: 305000, btc: 0, ids: ["h"] }, "2026-12": { net: 310000, btc: 0, ids: [] } } }, { price: P }, T);
   ok(sold[0].net === 305000 && sold[1].net === 310000, "Verlauf: gelöschte Posten ändern gespeicherte Stände nicht", sold);
   ok(VM.series({ items: [] }, { price: P }, T).length === 0, "Verlauf: ohne Daten leer");
+
+  // ETF mit Buchungen
+  const F1 = { id: "e", type: "etf", units: 100, lastPrice: 100, lastCur: "EUR", date: "2026-10-31", hist: { p: { "2026-08": 40, "2026-09": 50, "2026-10": 80, "2026-11": 50 } },
+    txs: [{ id: "1", date: "2026-08-03", type: "buy", units: 10, fiat: 400 }, { id: "2", date: "2026-09-01", type: "buy", units: 20, fiat: 1000 }, { id: "3", date: "2026-11-02", type: "buy", units: 4, fiat: 200 }] };
+  const eu = d => VM.etfAt(F1, d, T, () => 1);
+  ok(eu("2026-12-21").units === 104 && eu("2026-12-21").base === 70 && VM.value(F1, T, () => 1) === 10400, "ETF: Buchungen vor dem Stand sind enthalten, spätere kommen dazu", eu("2026-12-21"));
+  ok(eu("2026-08-31").units === 80 && eu("2026-08-31").value === 3200 && eu("2026-07-31").units === 70, "ETF: früherer Bestand", eu("2026-08-31"));
+  const more = Object.assign({}, F1, { txs: F1.txs.concat({ id: "0", date: "2026-05-04", type: "buy", units: 30, fiat: 900 }) });
+  ok(VM.value(more, T, () => 1) === 10400, "ETF: nachgetragener alter Kauf ändert den Bestand heute nicht");
+  const only = { id: "e", type: "etf", lastPrice: 100, txs: [{ date: "2026-01-02", type: "buy", units: 10, fiat: 500 }, { date: "2026-02-02", type: "buy", units: 10, fiat: 800 }, { date: "2026-03-02", type: "sell", units: 15, fiat: 1500 }] };
+  const eg = VM.etfGain(only, T); ok(eg.units === 5 && eg.cost === 400 && eg.gain === 100 && eg.realized === 600 && eg.base === 0, "ETF: Einstand und Gewinn, älteste zuerst verkauft", eg);
+  ok(VM.etfGain(F1, T, () => 1).cost === 1600 && Math.abs(VM.etfGain(F1, T, () => 1).gain - 1800) < 1e-6, "ETF: Gewinn nur für gebuchte Stücke", VM.etfGain(F1, T, () => 1));
+  ok(VM.value(Object.assign({}, only, { lastPrice: null }), T) === 5 * 100, "ETF: ohne Kurs zählt der letzte gebuchte Preis");
+  ok(VM.etfAt(Object.assign({}, only, { lastCur: "USD" }), "2026-12-21", T, () => 0.5).value === 250, "ETF: Kurs in Dollar");
+  const plan = { type: "etf", plan: { id: "p", amount: 200, day: 15, start: "2026-09", end: null, last: null }, txs: [] }, days = [["2026-09-14", 40], ["2026-09-16", 50], ["2026-10-15", 80], ["2026-11-16", 100]];
+  const due = VM.planDue(plan, T, d => VM.dayPrice(days, d));
+  ok(due.txs.length === 4 && due.txs[0].date === "2026-09-16" && due.txs[0].units === 4 && due.txs[1].units === 2.5 && due.last === "2026-12", "Sparplan: Käufe am nächsten Handelstag", due);
+  plan.plan.last = "2026-12"; ok(VM.planDue(plan, T, d => VM.dayPrice(days, d)).txs.length === 0, "Sparplan: gelöschte Käufe kommen nicht wieder");
+  plan.plan.last = null; plan.plan.end = "2026-10"; ok(VM.planDue(plan, T, d => VM.dayPrice(days, d)).txs.length === 2 && VM.planDue(plan, T, () => null).txs.length === 0, "Sparplan: Ende, und ohne Kurs kein Kauf");
+  ok(VM.planDue({ plan: { id: "p", amount: 5, day: 28, start: "2026-12" } }, T, () => ({ price: 1 })).txs.length === 0, "Sparplan: Kauftag noch nicht erreicht");
+  const G = { items: [{ id: "g", type: "konto", value: 5000 }, F1], history: {} }; VM.remember(G, VM.summary(G, 0, T, () => 1), T);
+  const g = VM.series(G, { price: P, fx: () => 1 }, T);
+  ok(g[0].month === "2026-08" && g[0].net === 5000 + 3200 && g[4].net === 15400, "Verlauf: ETF aus Buchungen", g);
 }
 
 // ---------------------------------------------------------------- Zusammenveranlagung: Freigrenze je Person

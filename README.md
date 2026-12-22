@@ -20,7 +20,7 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 ### Mein Bitcoin
 - **Meine Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
-- **Gesamtvermögen:** Konten, Depot (mit Kursabruf per ISIN), Immobilien und Kredite mit Tilgung neben deinem Bitcoin, Nettovermögen mit Verlauf und Bitcoin-Anteil mit Ziel
+- **Gesamtvermögen:** Konten, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung neben deinem Bitcoin, Nettovermögen mit Verlauf und Bitcoin-Anteil mit Ziel
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Home Assistant

@@ -1,6 +1,8 @@
 ## 1.19.0
 
-- Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
+- Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
+- ETF und Depots: Buchungen wie bei „Meine Käufe“, mit Datum, Stück und Betrag. Bestand, Einstand, Gewinn und Verlauf ergeben sich daraus. Ein Sparplan trägt die monatlichen Käufe selbst ein, auch rückwirkend; jeder Kauf lässt sich ändern oder löschen. Wer nur Stück oder Summe einträgt, kann das weiterhin tun.
+- Fehlen zu einem MSCI-World-Fonds frühere Kurse, dient ersatzweise der Verlauf eines anderen ETF auf denselben Index. Solche Käufe sind als geschätzt markiert. Steuern auf ETF rechnet Hodlhafen nicht.
 - Monate, in denen du die Seite nicht geöffnet hast, füllt Hodlhafen im Verlauf auf.
 
 ## 1.18.0

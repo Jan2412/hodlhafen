@@ -590,6 +590,38 @@ def quote(q):
     return out
 
 
+# Frühere Tageskurse für ETF-Buchungen, Sparpläne und den Verlauf. Kennt Yahoo zu einem Fonds nur den aktuellen Kurs, dient bei Fonds
+# auf den MSCI World ein lange notierter Fonds auf denselben Index als Ersatz, umgerechnet auf den heutigen Kurs.
+QHIST = {}
+WORLD_RE = re.compile(r"MSCI World(?=$|\s+(UCITS|ETF|II|Swap|Acc|Dist)\b)", re.I)
+WORLD_REF = "EUNL.DE"
+
+
+def daily_closes(sym):
+    url = "https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym) + "?period1=946684800&period2=%d&interval=1d" % time.time()
+    r = yahoo(url)["chart"]["result"][0]
+    ts, off = r.get("timestamp") or [], (r.get("meta") or {}).get("gmtoffset") or 0
+    closes = (((r.get("indicators") or {}).get("quote") or [{}])[0] or {}).get("close") or []
+    div = 100 if (r.get("meta") or {}).get("currency") in ("GBp", "GBX") else 1
+    return {time.strftime("%Y-%m-%d", time.gmtime(t + off)): round(c / div, 4) for t, c in zip(ts, closes) if c}
+
+
+def quote_history(q):
+    now = quote(q)
+    hit = QHIST.get(now["q"])
+    if hit and time.time() - hit[0] < 6 * 3600:
+        return hit[1]
+    p, ref = daily_closes(now["symbol"]), None
+    if len(p) < 2 and now["cur"] == "EUR" and WORLD_RE.search(now["name"]) and "hedged" not in now["name"].lower():
+        w = daily_closes(WORLD_REF)
+        if w:
+            k = now["price"] / w[max(w)]
+            p, ref = {m: round(v * k, 4) for m, v in w.items()}, WORLD_REF
+    out = {"symbol": now["symbol"], "cur": now["cur"], "ref": ref, "prices": p if len(p) > 1 else {}}
+    QHIST[now["q"]] = (time.time(), out)
+    return out
+
+
 # ---------------------------------------------------------------- Sensoren in Home Assistant
 # Die App legt bei jeder Änderung an „Meine Käufe“ eine kleine Zusammenfassung unter „ha:snapshot“ ab
 # (Bestand, Einstand, Steuerfrei-Termine). Der Dienst verbindet sie mit dem Live-Kurs und meldet sie an Home Assistant.
@@ -1282,10 +1314,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"events": load_json("live_events.json", [])[-1500:]})
             if p == "/api/headlines" and method == "GET":
                 return self.send_json(headlines("force=1" in self.path))
-            if p == "/api/quote" and method == "GET":
+            if p in ("/api/quote", "/api/quote-history") and method == "GET":
                 q = urllib.parse.parse_qs(self.path.split("?", 1)[1] if "?" in self.path else "")
                 try:
-                    return self.send_json(quote((q.get("q") or [""])[0]))
+                    return self.send_json((quote if p == "/api/quote" else quote_history)((q.get("q") or [""])[0]))
                 except ValueError as e:
                     log("Kurs für", (q.get("q") or [""])[0][:20], "nicht gefunden:", e)
                     raise
