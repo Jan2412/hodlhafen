@@ -1,3 +1,9 @@
+## 1.25.2
+
+- Altersvorsorge-Vergleich: Die Immobilie wird jetzt sofort zu Beginn gekauft, auch ganz ohne Eigenkapital. Bisher hat Stackwise das Eigenkapital zuerst angespart. Das Darlehen richtet sich weiter nach deiner Sparrate.
+- Neues Feld „Startkapital“: Bei der Immobilie ist es das Eigenkapital. Damit der Vergleich fair bleibt, fließt derselbe Betrag auch in Bitcoin, ETF und alle anderen Pfade.
+- Die Felder „Finanzierung“ und „Zins in der Ansparphase“ entfallen.
+
 ## 1.25.1
 
 - Stress-Test im DCA-Plan und im Haushaltsplan: „Langer Bärenmarkt“ beginnt jetzt dort, wo er am meisten schadet, also am Planende oder am Ruhestandsbeginn. Bisher lag er am Planbeginn und wirkte zu harmlos. FIRE, Entnahmeplan und Buy Borrow Die rechnen unverändert.

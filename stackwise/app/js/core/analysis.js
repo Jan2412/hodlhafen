@@ -150,7 +150,8 @@
   var VDEFAULTS = {
     rate: 500, years: 20, country: "DE", model: "cycle", cur: "EUR", floorOnly: false, real: false, inflation: 2,
     paths: ["btc", "etf", "immo", "gold", "avd"], ret: {}, mixShare: 50,
-    immoLtv: 80, immoRate: 3.5, immoGrowth: 2, immoSave: 0
+    start: 0,                        // Startkapital: fließt zu Beginn in jeden Pfad, bei der Immobilie ist es das Eigenkapital
+    immoRate: 3.5, immoGrowth: 2
   };
   // Zulage für Jahresbeitrag Y (in Landeswährung des Produkts)
   function bonusFor(prod, Y) {
@@ -161,22 +162,24 @@
   // Umrechnung Landeswährung → Anzeigewährung (heutiger Kurs)
   function ccyFactor(from, to) { var m = M(); return m.fx(to) / m.fx(from); }
 
-  /* Sparplan mit monatlicher Verzinsung: Einzahlung am Monatsanfang, dann ein Monat Rendite.
+  /* Sparplan mit monatlicher Verzinsung: Startkapital zu Beginn, Einzahlung am Monatsanfang, dann ein Monat Rendite.
      Zulage einmal je Jahr am Jahresende (nach Dezember). Rückgabe je Jahr {year, k, deposit, bonus, value} */
-  function ratePath(rate, years, retPct, bonusFn) {
-    var g = 1 + retPct / 100 / 12, bal = 0, dep = 0, bon = 0, rows = [];   // nominaler Jahreszins / 12, monatlich verzinst
+  function ratePath(rate, years, retPct, bonusFn, start) {
+    start = start || 0;
+    var g = 1 + retPct / 100 / 12, bal = start, dep = start, bon = 0, rows = [];   // nominaler Jahreszins / 12, monatlich verzinst
     for (var k = 1; k <= years; k++) {
       for (var mo = 0; mo < 12; mo++) { bal = (bal + rate) * g; dep += rate; }
-      var b = bonusFn ? bonusFn(rate * 12) : 0; bal += b; bon += b;
+      var b = bonusFn ? bonusFn(rate * 12 + (k === 1 ? start : 0)) : 0; bal += b; bon += b;
       rows.push({ k: k, deposit: dep, bonus: bon, value: bal });
     }
     return rows;
   }
   /* Bitcoin wie DCA-Plan: Monatskäufe ab Januar startYear zum Modellkurs des Jahres (1.1.); Wert im Planjahr y
      = BTC × Kurs am 1.1. dieses Jahres – dieselbe Konvention wie BN.calc.dca (Endwert = BTC × Kurs 1.1. des letzten Sparjahres). */
-  function btcPath(rate, years, startYear, opt, cur) {
+  function btcPath(rate, years, startYear, opt, cur, start) {
     var m = M(), fx = m.fx(cur), P = BN.calc.dca.monthPricer(opt, startYear, startYear + years + 1, fx), btc = 0, dep = 0, rows = [];
     var cy = m.currentYear(), spot = (opt && opt.override && opt.override[cy] != null ? opt.override[cy] : m.D.spot.USD) * fx;
+    if (start > 0) { btc = start / (startYear === cy ? spot : P(startYear, 0)); dep = start; }
     for (var k = 1; k <= years; k++) {
       var y = startYear + k - 1;
       // laufendes Jahr: alle zwölf Raten ab heute zum aktuellen Kurs (vergangene Monate zählen nicht)
@@ -186,64 +189,52 @@
     }
     return rows;
   }
-  /* Immobilie, Eigenkapital-Sicht (vereinfachtes Annuitätenmodell) mit Ansparphase:
-     1) Die Sparrate wird zuerst angespart (Zins savePct, Standard 0 % wie Tagesgeld ohne Zins). Wert = Angespartes.
-     2) Gekauft wird im ersten Monat m, in dem das Angesparte als Eigenkapital-Anteil (1−ltv) reicht: Darlehen L so groß,
-        dass die Monatsrate = Sparrate ist und L bis zum Ende genau getilgt wird (Annuität über N−m Monate).
-        Kaufpreis K = Angespartes + L (Beleihung damit höchstens ltv). Kommt kein solcher Monat, wird nicht gekauft.
-     3) Danach Wert = K × (1+Wertsteigerung)^t − Restschuld.
+  /* Immobilie, Eigenkapital-Sicht (vereinfachtes Annuitätenmodell): Kauf sofort zu Planbeginn.
+     Eigenkapital = Startkapital (auch 0, dann ist der Kauf voll finanziert). Das Darlehen ist so groß, dass die Monatsrate = Sparrate ist
+     und es bis zum Ende genau getilgt wird. Kaufpreis K = Startkapital + Darlehen, Wert = K × (1+Wertsteigerung)^t − Restschuld.
      Annahmen: Miete/Nutzungswert deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern. */
-  function immoPath(rate, years, ltvPct, ratePct, growthPct, savePct) {
-    var N = years * 12, i = ratePct / 100 / 12, ltv = Math.min(0.99, Math.max(0, ltvPct / 100)), gs = Math.pow(1 + (savePct || 0) / 100, 1 / 12);
-    var gm = Math.pow(1 + growthPct / 100, 1 / 12);
-    function pv(n) { return i > 0 ? (1 - Math.pow(1 + i, -n)) / i : n; }
-    var save = 0, dep = 0, buyAt = null, K = 0, loan = 0, debt = 0, rows = [];
+  function immoPath(rate, years, start, ratePct, growthPct) {
+    var N = years * 12, i = ratePct / 100 / 12, gm = Math.pow(1 + growthPct / 100, 1 / 12);
+    var loan = rate * (i > 0 ? (1 - Math.pow(1 + i, -N)) / i : N), K = start + loan, debt = loan, rows = [];
     for (var t = 1; t <= N; t++) {
-      dep += rate;
-      if (buyAt == null) {
-        save = (save + rate) * gs;
-        if (t < N && rate > 0) {
-          var L = rate * pv(N - t);
-          if (ltv <= 0 || save * ltv / (1 - ltv) >= L) { buyAt = t; loan = debt = ltv > 0 ? L : 0; K = save + loan; }
-        }
-      } else debt = Math.max(0, debt * (1 + i) - rate);
+      debt = Math.max(0, debt * (1 + i) - rate);
       if (t % 12 === 0) {
-        var prop = buyAt != null ? K * Math.pow(gm, t - buyAt) : 0;
         if (debt < 1e-6 * Math.max(1, K)) debt = 0;
-        rows.push({ k: t / 12, deposit: dep, bonus: 0, value: buyAt != null ? prop - debt : save, debt: debt, propValue: prop, saving: buyAt == null ? save : 0 });
+        var prop = K * Math.pow(gm, t);
+        rows.push({ k: t / 12, deposit: start + rate * t, bonus: 0, value: prop - debt, debt: debt, propValue: prop });
       }
     }
-    return { rows: rows, price: K, loan: loan, annuity: buyAt != null && loan > 0 ? rate : 0, equity0: buyAt != null ? K - loan : 0, buyMonth: buyAt, ltvActual: K > 0 ? loan / K : 0 };
+    return { rows: rows, price: K, loan: loan, annuity: loan > 0 ? rate : 0, equity0: start, ltvActual: K > 0 ? loan / K : 0 };
   }
 
   function compare(inp, priceOverride) {
     var m = M(), I = Object.assign({}, VDEFAULTS, inp), cy = m.currentYear(), y0 = cy;   // Start im laufenden Jahr (erste Rate zum heutigen Kurs)
-    var n = Math.max(1, Math.min(50, Math.round(+I.years || 1))), rate = Math.max(0, +I.rate || 0), cur = I.cur || "EUR";
+    var n = Math.max(1, Math.min(50, Math.round(+I.years || 1))), rate = Math.max(0, +I.rate || 0), start = Math.max(0, +I.start || 0), cur = I.cur || "EUR";
     var allowed = COUNTRY_PATHS[I.country] || COUNTRY_PATHS.other;
     var ids = (I.paths || []).filter(function (id) { return allowed.indexOf(id) >= 0; });
     var opt = { model: I.floorOnly ? "floor" : I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var infl = I.real ? (+I.inflation || 0) / 100 : 0;
     function ret(id) { var r = I.ret && I.ret[id] != null ? +I.ret[id] : PRODUCTS[id].ret; return isFinite(r) ? r : 0; }
     var btcRows = null;
-    function getBtc(r) { return btcPath(r, n, y0, opt, cur); }
+    function getBtc(r, st) { return btcPath(r, n, y0, opt, cur, st); }
     var out = ids.map(function (id) {
       var P = PRODUCTS[id], rows, extra = {};
-      if (P.kind === "btc") rows = btcRows = getBtc(rate);
-      else if (P.kind === "immo") { var im = immoPath(rate, n, +I.immoLtv, +I.immoRate, +I.immoGrowth, +I.immoSave || 0); rows = im.rows; extra = im; }
+      if (P.kind === "btc") rows = btcRows = getBtc(rate, start);
+      else if (P.kind === "immo") { var im = immoPath(rate, n, start, +I.immoRate, +I.immoGrowth); rows = im.rows; extra = im; }
       else if (P.kind === "mix") {
-        var s = Math.min(100, Math.max(0, +I.mixShare)) / 100, a = getBtc(rate * s), b = ratePath(rate * (1 - s), n, ret("etf"));
+        var s = Math.min(100, Math.max(0, +I.mixShare)) / 100, a = getBtc(rate * s, start * s), b = ratePath(rate * (1 - s), n, ret("etf"), null, start * (1 - s));
         rows = a.map(function (r, j) { return { k: r.k, deposit: r.deposit + b[j].deposit, bonus: 0, value: r.value + b[j].value, btcPart: r.value, etfPart: b[j].value }; });
         extra.share = s;
       } else {
         var f = P.ccy ? ccyFactor(P.ccy, cur) : 1, bfn = P.bonusRate || P.tiered ? function (Y) { return bonusFor(P, Y / f) * f; } : null;
         extra.capDisplay = P.cap && isFinite(P.cap) ? P.cap * f : null;
         extra.overCap = extra.capDisplay != null && rate * 12 > extra.capDisplay + 1e-9;
-        if (P.hardCap && extra.overCap) {
-          // gesetzliche Einzahlungsgrenze: ins Produkt nur bis Höchstbetrag, Überschuss in den ETF (ETF-Rendite)
-          var inRate = extra.capDisplay / 12, a2 = ratePath(inRate, n, ret(id), bfn), b2 = ratePath(rate - inRate, n, ret("etf"));
+        if (P.hardCap && (extra.overCap || start > 0)) {
+          // gesetzliche Einzahlungsgrenze: ins Produkt nur bis Höchstbetrag, Überschuss und Startkapital in den ETF (ETF-Rendite)
+          var inRate = Math.min(rate, extra.capDisplay / 12), a2 = ratePath(inRate, n, ret(id), bfn), b2 = ratePath(rate - inRate, n, ret("etf"), null, start);
           rows = a2.map(function (r, j) { return { k: r.k, deposit: r.deposit + b2[j].deposit, bonus: r.bonus, value: r.value + b2[j].value, productPart: r.value, etfPart: b2[j].value }; });
           extra.excessRate = rate - inRate; extra.inRate = inRate; extra.excessEtf = true;
-        } else rows = ratePath(rate, n, ret(id), bfn);
+        } else rows = ratePath(rate, n, ret(id), bfn, start);
       }
       rows.forEach(function (r) { r.year = y0 + r.k - 1; r.real = r.value / Math.pow(1 + infl, r.k); r.shown = I.real ? r.real : r.value; });
       var last = rows[rows.length - 1];
@@ -252,7 +243,7 @@
     });
     var ranking = out.slice().sort(function (a, b) { return b.final - a.final; });
     return { input: I, startYear: y0, endYear: y0 + n - 1, valueDate: (y0 + n - 1) + "-01-01", years: n, paths: out, ranking: ranking,
-      btc: out.find(function (p) { return p.id === "btc"; }) || null, deposits: rate * 12 * n, ok: true };
+      btc: out.find(function (p) { return p.id === "btc"; }) || null, start: start, deposits: start + rate * 12 * n, ok: true };
   }
 
   /* ======================= Bitcoin vs. Welt ======================= */

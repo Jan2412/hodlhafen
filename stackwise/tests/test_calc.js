@@ -31,6 +31,23 @@ ok(m.spot("EUR") > 0 && m.spot("USD") > 0, "Spot-Kurs im Snapshot");
 const d2030 = m.jan1 ? m.jan1(2030) : (Date.UTC(2030, 0, 1) - Date.UTC(2009, 0, 1)) / 864e5;
 near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.PL.b * Math.log10(d2030)), 1e-9, "Power-Law-Formel");
 
+// ---------------------------------------------------------------- Altersvorsorge: Immobilie sofort, Startkapital in jedem Pfad
+{
+  const alle = I => BN.analysis.compare(Object.assign({ rate: 300, years: 25, cur: "EUR", country: "DE", paths: BN.analysis.COUNTRY_PATHS.DE }, I));
+  const p = (r, id) => r.paths.find(x => x.id === id), ohne = alle({}), E = 14981.35, mit = alle({ start: E });
+  const kredit = 300 * (1 - Math.pow(1 + 0.035 / 12, -300)) / (0.035 / 12);
+  near(p(ohne, "immo").final, kredit * Math.pow(1.02, 25), 1e-9, "Immobilie ohne Eigenkapital: Objektwert, Darlehen getilgt");
+  ok(p(ohne, "immo").extra.equity0 === 0 && p(ohne, "immo").extra.ltvActual === 1, "Immobilie ohne Eigenkapital voll finanziert");
+  near(p(mit, "immo").rows[0].value, 18006, 0.001, "Immobilie mit 20 % Eigenkapital nach einem Jahr");
+  near(p(mit, "immo").final, 122892, 0.001, "Immobilie mit 20 % Eigenkapital nach 25 Jahren");
+  ok(mit.paths.every(x => Math.abs(x.deposit - (90000 + E)) < 1e-6), "Startkapital zählt in jedem Pfad als Einzahlung", mit.paths.map(x => x.deposit));
+  near(p(mit, "etf").final - p(ohne, "etf").final, E * Math.pow(1 + 0.08 / 12, 300), 1e-9, "Startkapital im ETF");
+  near(p(mit, "btc").rows[24].btc - p(ohne, "btc").rows[24].btc, E / m.spot("EUR"), 1e-9, "Startkapital in Bitcoin zum heutigen Kurs");
+  const ch = alle({ country: "CH", paths: ["s3a"], start: 10000 }).paths[0];
+  ok(Math.abs(ch.deposit - 100000) < 1e-6 && Math.abs(ch.rows[0].etfPart - 10000 * Math.pow(1 + 0.08 / 12, 12)) < 1e-6, "Säule 3a: Startkapital geht in den ETF", ch.rows[0]);
+  ok(alle({ rate: 0 }).paths.every(x => x.final === 0), "Altersvorsorge ohne Geld bleibt bei 0");
+}
+
 // ---------------------------------------------------------------- Stress-Test: der lange Bärenmarkt beginnt, wo er am meisten schadet
 {
   const cfg = id => ({ id: id, calc: BN.calc[id], stress: { success: r => r.ok, metric: () => "" } });
