@@ -79,7 +79,7 @@
       if (t === 0 && +I.startAmount > 0) { amt += +I.startAmount; row.oneOff += +I.startAmount; }
       // Einmalkauf: im ersten Planmonat des Jahres
       if (t === 0 || mo === 0) for (var j = 0; j < ev.length; j++) if (ev[j].type === "buy" && +ev[j].year === y) { amt += +ev[j].amount; row.oneOff += +ev[j].amount; }
-      if (spOn) sp *= spM;                               // S&P: erst Monatsrendite, dann Einzahlung
+      if (spOn) sp = t === 0 ? startValue : sp * spM;    // S&P: startet mit dem Wert des Startbestands; dann je Monat erst Rendite, dann Einzahlung
       if (amt > 0) { var b = amt / p; btc += b; bought += b; invested += amt; row.deposit += amt; row.boughtBtc += b; if (spOn) sp += amt; }
       row.months++;
       if (p < minP) minP = p; if (p > maxP) maxP = p;
