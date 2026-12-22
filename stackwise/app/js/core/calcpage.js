@@ -733,8 +733,8 @@
       var lastB = rB.rows[rB.rows.length - 1], lastML = rML.rows[rML.rows.length - 1];
       var col = [
         { name: "Verkaufen", live: rS.totals.net, btc: rS.totals.btcLeft, net: rS.totals.valueLeft, cost: rS.totals.tax + rS.totals.wealthTax, costTxt: "Steuern" },
-        { name: "Beleihen", live: rB.totals.income, btc: lastB.btc, net: rB.totals.net, cost: rB.totals.interest, costTxt: "Zinsen" },
-        { name: "Mischung, " + Math.round(s * 100) + " % verkaufen", live: rMS.totals.net + rML.totals.income, btc: rMS.totals.btcLeft + lastML.btc, net: rMS.totals.valueLeft + rML.totals.net, cost: rMS.totals.tax + rMS.totals.wealthTax + rML.totals.interest, costTxt: "Steuern und Zinsen" }
+        { name: "Beleihen", live: rB.totals.income, miss: rB.totals.shortfall, btc: lastB.btc, net: rB.totals.net, cost: rB.totals.interest, costTxt: "Zinsen" },
+        { name: "Mischung, " + Math.round(s * 100) + " % verkaufen", live: rMS.totals.net + rML.totals.income, miss: rML.totals.shortfall, btc: rMS.totals.btcLeft + lastML.btc, net: rMS.totals.valueLeft + rML.totals.net, cost: rMS.totals.tax + rMS.totals.wealthTax + rML.totals.interest, costTxt: "Steuern und Zinsen" }
       ];
       // gleicher Crash für alle: −75 % im ersten Jahr, Erholung in 4 Jahren
       var cr = { crashes: (I0.crashes || []).concat([{ year: y0, depth: 0.75, recovery: 4 }]) };
@@ -744,21 +744,22 @@
       var risk = [reach(cS), ltv(cB), (mixSellBtc > 0 ? reach(cMS) + " · " : "") + (mixLoanBtc > 0 ? ltv(cML) : "")];
       var bestOf = function (key, dir) { var b = 0; col.forEach(function (c, i) { if ((c[key] - col[b][key]) * dir > 0) b = i; }); return b; };
       var bN = bestOf("net", 1), bC = bestOf("cost", -1), bBtc = bestOf("btc", 1);
+      var pays = bbdIn.payMode === "pay", other = bbdIn.interestFrom === "other";
       var box = h("section", { class: "card" });
-      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need) + " im Jahr ab " + y0 + ", " + I0.years + " Jahre, " + BN.model.MODELS.find(function (m) { return m.id === I0.model; }).label + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (bbdIn.payMode === "pay" ? "jährlich gezahlt" : "anwachsend") + ") aus dem BBD-Rechner."]));
+      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need) + " im Jahr ab " + y0 + ", " + I0.years + " Jahre, " + BN.model.MODELS.find(function (m) { return m.id === I0.model; }).label + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (!pays ? "anwachsend" : other ? "jährlich aus anderem Einkommen gezahlt" : "jährlich aus der Auszahlung gezahlt") + ") aus dem BBD-Rechner."]));
       box.appendChild(h("div", { class: "sc-3" }, [
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Verkaufen · Entnahmeplan"]), h("small", {}, ["Du verkaufst jedes Jahr so viel Bitcoin, wie du brauchst. Keine Schulden, kein Margin Call. Steuern je nach Land und Haltefrist."])]),
-        h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Beleihen · Buy. Borrow. Die."]), h("small", {}, ["Du behältst alle Bitcoin und lebst von einem Kredit. Zinsen wachsen mit, im Crash steigt der LTV. Dafür bleibt der ganze Bestand."])]),
+        h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Beleihen · Buy. Borrow. Die."]), h("small", {}, ["Du behältst alle Bitcoin und lebst von einem Kredit. " + (!pays ? "Zinsen wachsen mit" : other ? "Die Zinsen zahlst du zusätzlich aus anderem Einkommen" : "Die Zinsen gehen von der Auszahlung ab") + ", im Crash steigt der LTV. Dafür bleibt der ganze Bestand."])]),
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Mischung · " + Math.round(s * 100) + " % aus Verkauf"]), h("small", {}, [F.btc(mixSellBtc) + " zum Verkaufen, den Rest beleihen. Der Verkaufsteil reicht genau bis zum Ende, für den Rest nimmst du weniger Kredit auf."])])]));
       box.appendChild(h("div", { class: "row" }, [h("span", { class: "kl" }, ["Anteil aus Verkauf"]), BN.ui.tabs([{ id: 0.25, label: "25 %" }, { id: 0.5, label: "50 %" }, { id: 0.75, label: "75 %" }], function (v) { mixShare = v; draw(); }, mixShare)]));
       var tr = function (lab, f, bi) { return h("tr", {}, [h("td", {}, [lab])].concat(col.map(function (c, i) { return h("td", { class: i === bi ? "best" : "" }, [f(c) + (i === bi ? " ★" : "")]); }))); };
       box.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp" }, [h("thead", {}, [h("tr", {}, [h("th", {}, ["Was zählt"])].concat(col.map(function (c) { return h("th", {}, [c.name]); })))]),
-        h("tbody", {}, [tr("Zum Leben", function (c) { return F.money(c.live); }, -1), tr("Bitcoin " + endY, function (c) { return F.btc(c.btc, 2); }, bBtc), tr("Nettovermögen " + endY, function (c) { return F.money(c.net); }, bN),
+        h("tbody", {}, [tr("Zum Leben", function (c) { return F.money(c.live) + (c.miss > 0.5 ? " (für Zinsen fehlen " + F.money(c.miss) + ")" : ""); }, -1), tr("Bitcoin " + endY, function (c) { return F.btc(c.btc, 2); }, bBtc), tr("Nettovermögen " + endY, function (c) { return F.money(c.net); }, bN),
           tr("Kosten", function (c) { return F.money(c.cost) + " " + c.costTxt; }, bC),
           h("tr", {}, [h("td", {}, ["Risiko im Crash", h("small", { class: "mut", style: "display:block" }, ["−75 % im ersten Jahr, Erholung in 4 Jahren"])])].concat(risk.map(function (t) { return h("td", {}, [t]); })))])])]));
       var diffNet = col[1].net - col[0].net;
       box.appendChild(h("div", { class: "sc-verdict" }, [h("small", {}, ["Der Unterschied in einem Satz"]),
-        "Beide geben dir rund " + F.money(col[0].live) + " zum Leben. Beleihen lässt dir am Ende " + F.money(Math.abs(diffNet)) + (diffNet >= 0 ? " mehr" : " weniger") + ", weil die Bitcoin bleiben, kostet aber " + F.money(col[1].cost) + " Zinsen" + (cB.ok ? "." : " und gerät im Crash über den Margin Call.") +
+        (pays && !other ? "Verkaufen gibt dir " + F.money(col[0].live) + " zum Leben, Beleihen nach Abzug der Zinsen " + F.money(col[1].live) + (col[1].miss > 0.5 ? ", und für die Zinsen fehlen noch " + F.money(col[1].miss) : "") + "." : "Beide geben dir rund " + F.money(col[0].live) + " zum Leben" + (pays ? ", beim Beleihen zahlst du die Zinsen aber zusätzlich aus anderem Einkommen." : ".")) + " Beleihen lässt dir am Ende " + F.money(Math.abs(diffNet)) + (diffNet >= 0 ? " mehr" : " weniger") + ", weil die Bitcoin bleiben, kostet aber " + F.money(col[1].cost) + " Zinsen" + (cB.ok ? "." : " und gerät im Crash über den Margin Call.") +
         " Verkaufen kostet " + F.money(col[0].cost) + " Steuern und hat keinen Margin Call, der Bestand schrumpft aber auf " + F.btc(col[0].btc, 2) + "."]));
       var years = rS.rows.map(function (x) { return x.year; });
       var netS = rS.rows.map(function (x) { return x.valueLeft; }), netB = rB.rows.map(function (x) { return x.net; }), netM = rMS.rows.map(function (x, i) { return x.valueLeft + (rML.rows[i] ? rML.rows[i].net : 0); });
