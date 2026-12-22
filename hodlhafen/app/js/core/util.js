@@ -56,6 +56,9 @@
     var s = JSON.stringify(v), x = 2166136261; for (var i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619);
     return s.length + ":" + (x >>> 0).toString(36);
   }
+  /* Stand, auf dem eine Änderung aufbaut. Das Gesamtvermögen schreibt auch der Dienst im Hintergrund fort (Kurse, Sparplan, Monatsstand).
+     Dafür trägt es eine Kennung der letzten Eingabe („edit“), die der Dienst nicht ändert: So gilt sein Lauf nicht als fremde Änderung. */
+  function base(v) { return v && v.edit ? "e:" + v.edit : mark(v); }
   var PENDING = "stapel-offen";   // Schlüssel, deren Änderung das Add-on noch nicht bestätigt hat
 
   /* Home-Assistant-Add-on: Dienst unter relativer Adresse api/… (Ingress). Ohne Add-on schlägt api/info fehl → normaler Modus. */
@@ -78,14 +81,16 @@
     send: function (k, last) { // last: Seite wird gerade verlassen, die Anfrage soll das überleben
       var S = BN.server, epoch = S.epoch; clearTimeout(S.timers[k]); delete S.timers[k];
       if (!S.pending[k] || (S.busy[k] && !last)) return;   // läuft schon eine Anfrage, schickt sie danach den neuen Stand
-      var v = BN.store.get(k, null), m = mark(v), url = "api/store/" + encodeURIComponent(k);
-      if (S.pending[k].indexOf(m) < 0) { S.pending[k].push(m); S.keep(); }
+      var v = BN.store.get(k, null), m = mark(v), b = base(v), url = "api/store/" + encodeURIComponent(k);
+      if (S.pending[k].indexOf(b) < 0) { S.pending[k].push(b); S.keep(); }
       S.busy[k] = true;
-      return (v === null ? S.req("DELETE", url, undefined, last) : S.req("PUT", url, v, last)).then(function () {
+      return (v === null ? S.req("DELETE", url, undefined, last) : S.req("PUT", url, v, last)).then(function (r) {
         if (epoch !== S.epoch) return;
-        S.busy[k] = false; S.known[k] = m; S.failed = false;
-        if (mark(BN.store.get(k, null)) === m) delete S.pending[k]; else { S.pending[k] = [m]; if (!S.timers[k]) S.put(k); }
+        S.busy[k] = false; S.known[k] = b; S.failed = false;
+        var same = mark(BN.store.get(k, null)) === m;
+        if (same) delete S.pending[k]; else { S.pending[k] = [b]; if (!S.timers[k]) S.put(k); }
         S.keep();
+        if (same && r && r.value !== undefined) { setLocal(k, r.value); if (S.onMerged) S.onMerged(); }   // der Dienst hat inzwischen etwas ergänzt
       }, function (e) {
         if (epoch !== S.epoch) return;
         S.busy[k] = false;
@@ -104,10 +109,10 @@
       try { localKeys().forEach(function (lk) { seen[lk.slice(7)] = 1; }); } catch (e) { }
       Object.keys(mem).forEach(function (k) { seen[k] = 1; }); Object.keys(store).forEach(function (k) { seen[k] = 1; }); Object.keys(S.pending).forEach(function (k) { seen[k] = 1; });
       Object.keys(seen).forEach(function (k) {
-        var v = Object.prototype.hasOwnProperty.call(store, k) ? store[k] : undefined, ms = mark(v), ml = mark(BN.store.get(k, null)), p = S.pending[k];
-        S.known[k] = ms;
+        var v = Object.prototype.hasOwnProperty.call(store, k) ? store[k] : undefined, ms = mark(v), ml = mark(BN.store.get(k, null)), p = S.pending[k], b = base(v);
+        S.known[k] = b;
         if (ms === ml) { delete S.pending[k]; return; }
-        if (p && p.indexOf(ms) >= 0) { S.put(k); return; }
+        if (p && p.indexOf(b) >= 0) { S.put(k); return; }
         if (p) { delete S.pending[k]; lost.push(k); }
         setLocal(k, v == null ? undefined : v); changed.push(k);
       });

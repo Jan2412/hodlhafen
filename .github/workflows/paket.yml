@@ -59,6 +59,7 @@ jobs:
           node hodlhafen/tests/test_calc.js
           node hodlhafen/tests/test_store.js
           python3 hodlhafen/tests/test_server.py
+          python3 hodlhafen/tests/test_vermoegen.py
 
       - uses: docker/setup-qemu-action@v4
         with:
