@@ -1,3 +1,17 @@
+## 1.23.0
+
+- Neue Seite „ETF-Steuer“ unter „Mein Bitcoin“ für Deutschland: Vorabpauschale, Ausschüttungen und Verkäufe mit Teilfreistellung, Steuer je Jahr und ein Ausblick auf die Abbuchung im Januar. „Verkauf durchspielen“ zeigt, was nach Steuer bleibt.
+- Der Sparerpauschbetrag gilt bei gemeinsamer Veranlagung zusammen (2.000 €), auch wenn das Depot nur einer Person gehört. Kirchensteuer und andere Kapitalerträge lassen sich eintragen.
+- Ausschüttungen kommen aus den Kursdaten oder von Hand. Für Bestand ohne Buchung kannst du Kaufdatum und Kaufpreis angeben. Was geschätzt oder unvollständig ist, trägt ein ≈ mit Begründung.
+- Amundi Core MSCI World (IE000CNSFAR2): Hodlhafen nutzt jetzt die echten Kurse und Ausschüttungen seit 2022 statt eines Ersatzverlaufs. Geschätzte Sparplan-Käufe rechnet es damit einmal nach, von Hand geänderte bleiben.
+
+## 1.21.0
+
+- Gesamtvermögen läuft im Hintergrund weiter, ohne dass du die App öffnest: Mehrmals am Tag holt das Add-on die ETF-Kurse, trägt fällige Sparplan-Käufe ein und merkt sich den Monatsstand für den Verlauf.
+- Sparplan: Ein Kauf erscheint am Tag nach der Ausführung, dann steht der Schlusskurs fest. Fällt der Kauftag auf ein Wochenende oder einen Feiertag, zählt der nächste Handelstag. Gelöschte und geänderte Käufe bleiben, wie sie sind.
+- Sensoren: Nettovermögen und Bitcoin-Anteil rechnen mit dem heutigen Stand, also mit aktuellen ETF-Kursen, laufender Tilgung und Wertänderung. Bisher blieben sie auf dem Stand vom letzten Speichern in der App.
+- Ist die App noch mit einem älteren Stand offen und du änderst dort etwas, bleiben die im Hintergrund eingetragenen Käufe erhalten. Eine lange geöffnete App holt sich Änderungen alle paar Minuten.
+
 ## 1.19.0
 
 - Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.

@@ -26,7 +26,9 @@ try:
 except Exception:  # pragma: no cover
     ZoneInfo = None
 
-VERSION = "1.19.0"
+import vermoegen as VM
+
+VERSION = "1.23.0"
 
 
 def env(name, default=""):
@@ -497,9 +499,11 @@ def backup_restore(name):
 
 
 def store_put(key, value):
+    """Rückgabe: True, wenn der Dienst dem Stand der App etwas hinzugefügt hat (value ist dann ergänzt)."""
     with LOCK:
         s = store_all()
         backup_store()
+        merged = key == "vermoegen" and VM.merge(s.get(key), value)
         if value is None:
             s.pop(key, None)
         else:
@@ -507,6 +511,7 @@ def store_put(key, value):
         if len(json.dumps(s)) > MAX_STORE:
             raise ValueError("Speicher voll (max. 8 MB)")
         save_json("store.json", s, sync=True)
+        return merged
 
 
 # ---------------------------------------------------------------- Kurse für ETFs und Aktien (Gesamtvermögen)
@@ -629,6 +634,105 @@ def quote_history(q):
     return out
 
 
+# ---------------------------------------------------------------- Gesamtvermögen im Hintergrund
+# Holt alle paar Stunden die ETF-Kurse, trägt fällige Sparplan-Käufe ein und merkt sich den Monatsstand. Nur der Dienst schreibt
+# Sparpläne fort (die App nur beim Anlegen), und plan.last verhindert, dass ein Monat zweimal oder nach dem Löschen wieder gebucht wird.
+WEALTH = {"next": 0}
+WEALTH_HOURS, WEALTH_RETRY_HOURS = 6, 1
+
+
+def eur_factor():
+    with LOCK:
+        spot = dict(MARKET.get("spot") or {})
+    return lambda cur: 1.0 if cur == "EUR" else spot["EUR"] / spot[cur] if cur in ("USD", "CHF") and spot.get("EUR") and spot.get(cur) else math.nan
+
+
+def btc_held(store):
+    """Bitcoin-Bestand: aus „Meine Käufe“ (Zusammenfassung der App), sonst von Hand. None, wenn er noch nicht feststeht."""
+    snap, vm = store.get("ha:snapshot"), store.get("vermoegen")
+    if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)):
+        return float(snap["btc"])
+    return None if store.get("purchases") else VM.num((vm if isinstance(vm, dict) else {}).get("btcManual"))
+
+
+def refresh_wealth(now=None):
+    """Rückgabe: False, wenn Kurse fehlten und der Lauf bald wiederholt werden soll."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    today, ok, got = now.date(), True, {}
+    data = store_all().get("vermoegen")
+    if not isinstance(data, dict) or not VM.items_of(data):
+        return True
+    # Erst die Kurse holen, das kann dauern. Gerechnet und gespeichert wird danach mit dem dann aktuellen Stand.
+    for it in VM.items_of(data):
+        isin = it.get("isin")
+        if it["type"] != "etf" or not isin or isin in got:
+            continue
+        got[isin] = {}
+        try:
+            got[isin]["quote"] = quote(isin)
+            due_now = VM.plan_due(it, today, lambda d: {"price": 1, "date": d, "est": True})[0]
+            if due_now or ((VM.has_tx(it) or VM.num(it.get("units")) > 0) and not VM.hist_fresh(it, today)):  # Kurse und Ausschüttungen auch für die ETF-Steuer
+                got[isin]["hist"] = quote_history(isin)
+        except Exception as e:
+            ok = False
+            log("Kurs für", isin, "im Hintergrund nicht abrufbar:", e)
+    to_eur, booked = eur_factor(), 0
+    with LOCK:
+        store = store_all()
+        data = store.get("vermoegen")
+        if not isinstance(data, dict):
+            return ok
+        before = json.dumps(data, sort_keys=True)
+        for it in VM.items_of(data):
+            if it["type"] != "etf":
+                continue
+            g = got.get(it.get("isin")) or {}
+            q, h = g.get("quote"), g.get("hist")
+            if q:
+                day = dt.datetime.fromtimestamp(q["time"], dt.timezone.utc).date().isoformat()
+                if day >= (it.get("lastDate") or ""):
+                    it.update(lastPrice=q["price"], lastCur=q["cur"], lastDate=day, symbol=q["symbol"], quoteError=None)
+            if h:
+                VM.apply_hist(it, h, today, to_eur)
+            if h or not it.get("isin"):  # ohne Kurse nicht buchen, sondern später nachholen
+                days = [[d, h["prices"][d]] for d in sorted(h["prices"])] if h else []
+                booked += VM.book_plan(it, today, lambda d: VM.price_on(it, days, d, today, to_eur))
+        spot = (MARKET.get("spot") or {}).get("EUR") if time.time() - (MARKET.get("spotTime") or 0) < 86400 else None  # keinen alten Kurs festhalten
+        btc = btc_held(store)
+        s = VM.summary(data, btc * spot, now, to_eur) if spot and btc is not None else None
+        if s:
+            VM.remember(data, s, today)
+        else:
+            ok = False
+        if json.dumps(data, sort_keys=True) != before:
+            data.setdefault("edit", "start")  # Kennung der letzten Eingabe in der App, siehe base() in util.js
+            save_json("store.json", store, sync=True)  # ohne Tagessicherung, damit 14 Tage mit deinen eigenen Änderungen erhalten bleiben
+    if booked:
+        log("Sparplan:", booked, "Kauf eingetragen" if booked == 1 else "Käufe eingetragen")
+    return ok
+
+
+def wealth_job():
+    if time.time() < WEALTH["next"]:
+        return
+    WEALTH["next"] = time.time() + WEALTH_RETRY_HOURS * 3600  # gilt auch, wenn der Lauf abbricht
+    if refresh_wealth():
+        WEALTH["next"] = time.time() + WEALTH_HOURS * 3600
+
+
+def wealth_now(store, today):
+    """Vermögen ohne Bitcoin und Schulden von heute für die Sensoren. Bis 1.19 legte die App dafür „ha:vermoegen“ ab."""
+    data = store.get("vermoegen")
+    if isinstance(data, dict) and VM.items_of(data):
+        now = dt.datetime.combine(today, dt.datetime.now(dt.timezone.utc).timetz())
+        s, btc = VM.summary(data, 0.0, now, eur_factor()), btc_held(store)
+        return {"assets": s["assets"], "debt": s["debt"], "btc": btc, "target": data.get("target"), "updated": today.isoformat()} if s and btc is not None else None
+    vm, snap = store.get("ha:vermoegen"), store.get("ha:snapshot")
+    if isinstance(vm, dict) and isinstance(vm.get("assets"), (int, float)):
+        return dict(vm, btc=float(snap["btc"]) if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)) else float(vm.get("btcManual") or 0))
+    return None
+
+
 # ---------------------------------------------------------------- Sensoren in Home Assistant
 # Die App legt bei jeder Änderung an „Meine Käufe“ eine kleine Zusammenfassung unter „ha:snapshot“ ab
 # (Bestand, Einstand, Steuerfrei-Termine). Der Dienst verbindet sie mit dem Live-Kurs und meldet sie an Home Assistant.
@@ -695,10 +799,13 @@ def ha_states(store=None, today=None):
             out.append(("sensor.hodlhafen_mempool", net["mempool"]["count"], {"friendly_name": "Unbestätigte Transaktionen", "icon": "mdi:tray-full",
                                                                             "state_class": "measurement", "unit_of_measurement": "Tx"}))
     snap = store.get("ha:snapshot")
-    vm = store.get("ha:vermoegen")
-    if isinstance(vm, dict) and isinstance(vm.get("assets"), (int, float)):
-        btc_now = float(snap["btc"]) if isinstance(snap, dict) and isinstance(snap.get("btc"), (int, float)) else float(vm.get("btcManual") or 0)
-        bval = btc_now * spot["EUR"]
+    try:
+        vm = wealth_now(store, today)
+    except Exception as e:  # ein unvollständiger Posten soll die übrigen Sensoren nicht aufhalten
+        log("Vermögenssensoren nicht berechenbar:", e)
+        vm = None
+    if vm:
+        bval = vm["btc"] * spot["EUR"]
         gross = float(vm["assets"]) + bval
         net = gross - float(vm.get("debt") or 0)
         out.append(("sensor.hodlhafen_nettovermoegen", round(net, 2), dict(eur, friendly_name="Nettovermögen", icon="mdi:bank",
@@ -772,6 +879,10 @@ def worker():
     while True:
         try:
             refresh_market()
+            try:
+                wealth_job()
+            except Exception:
+                log("Fehler beim Gesamtvermögen:\n" + traceback.format_exc())
             ha_publish()
         except Exception:
             log("Fehler im Hintergrund:\n" + traceback.format_exc())
@@ -1287,10 +1398,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not KEY_RE.match(key):
                     return self.send_json({"error": "Ungültiger Schlüssel"}, 400)
                 if method == "PUT":
-                    store_put(key, self.body())
-                    if key in ("ha:snapshot", "ha:vermoegen", "pl:floor"):
+                    value = self.body()
+                    merged = store_put(key, value)
+                    if key in ("ha:snapshot", "vermoegen", "pl:floor"):
                         threading.Thread(target=ha_publish, daemon=True).start()
-                    return self.send_json({"ok": True})
+                    return self.send_json({"ok": True, "value": value} if merged else {"ok": True})
                 if method == "DELETE":
                     store_put(key, None)
                     return self.send_json({"ok": True})

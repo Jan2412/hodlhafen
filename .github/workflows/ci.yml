@@ -21,6 +21,8 @@ jobs:
         run: node hodlhafen/tests/test_store.js
       - name: Dienst
         run: python3 hodlhafen/tests/test_server.py
+      - name: Gesamtvermögen im Hintergrund
+        run: python3 hodlhafen/tests/test_vermoegen.py
 
   addon-lint:
     runs-on: ubuntu-latest

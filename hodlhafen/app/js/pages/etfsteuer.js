@@ -23,7 +23,8 @@
     var D = V().data(), asked = {}, sim = { id: null, units: null }, toEur = V().toEur;
     function rules() { return BN.ledger.rules(BN.ledger.store.taxRules()); }
     function saveRules(p) { BN.ledger.store.saveTaxRules(Object.assign({}, BN.ledger.store.taxRules(), p)); draw(); }
-    function save() { BN.store.set("vermoegen", D); draw(); }
+    function save() { D.edit = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // Kennung dieser Eingabe, siehe base() in util.js
+      BN.store.set("vermoegen", D); draw(); }
 
     // Kurse und Ausschüttungen einmal im Monat holen (dieselben wie im Gesamtvermögen)
     function refresh(it) {
