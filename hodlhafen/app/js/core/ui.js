@@ -117,8 +117,14 @@
   function myBtc() {
     try { var L = BN.ledger, txs = L && L.store ? L.store.txs() : []; return txs.length ? L.compute(txs).total : 0; } catch (e) { return 0; }
   }
-  function mineBtn(fd, I, onChange) {
-    var b = myBtc(); if (!(b > 0)) return null;
+  // Hinweis am Feld: eigener Wert ist übernommen, oder ein Knopf dafür. v = BN.holding.values(), falls schon berechnet
+  function mineBtn(fd, I, onChange, v) {
+    var b = (v || BN.holding.values())[fd.id]; if (!(b > 0)) return null;
+    if (fd.id !== "btc") {
+      var name = BN.holding.LABELS[fd.id];
+      if (BN.holding.same(fd.id, I[fd.id], b)) return h("small", { class: "mine on" }, ["✓ aus Gesamtvermögen"]);
+      return h("button", { type: "button", class: "mine", title: "Wert aus Gesamtvermögen übernehmen", onclick: function () { onChange(fd.id, b); } }, [name + " übernehmen: " + BN.fmt.money(b)]);
+    }
     var txt = BN.fmt.num(b, 8).replace(/(,\d*?)0+$/, "$1").replace(/,$/, "") + " BTC";
     if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, ["✓ dein Bestand aus Meine Käufe"]);
     return h("button", { type: "button", class: "mine", title: "Bestand aus Meine Käufe übernehmen", onclick: function () { onChange(fd.id, b); } }, ["Meinen Bestand übernehmen: " + txt]);

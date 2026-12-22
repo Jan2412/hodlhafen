@@ -66,24 +66,59 @@
     }
   };
 
-  /* Bestand aus „Meine Käufe“ in „Ich habe … BTC“. "btcsrc:<Rechner>" merkt sich, woher der Wert kommt: "mine" folgt dem Bestand,
-     "own" ist selbst eingetragen und bleibt. Ohne Vermerk (ältere Daten) zählt nur der unveränderte Startwert als nicht eingetragen. */
+  /* Eigene Werte in den Rechnern: Bestand aus „Meine Käufe“, Depot, ETF-Sparrate und Miete aus dem Gesamtvermögen. Gemerkt wird je Feld,
+     woher der Wert kommt ("btcsrc:<Rechner>", "vmsrc:<Rechner>" = {feld: …}): "mine" folgt den eigenen Daten, "own" ist selbst eingetragen
+     und bleibt. Ohne Vermerk (ältere Daten) zählt nur der unveränderte Startwert als nicht eingetragen.
+     Felder in OFFER werden nur zum Übernehmen angeboten, nicht von selbst eingesetzt. */
   BN.holding = {
-    CALCS: { fire: 1, bbd: 1, entnahme: 1, haushalt: 1 },
-    mark: function (id, I) { if (this.CALCS[id]) BN.store.set("btcsrc:" + id, Math.abs((+I.btc || 0) - BN.ui.myBtc()) < 1e-8 ? "mine" : "own"); },
-    apply: function (id, I, def) {
-      if (!this.CALCS[id] || BN.store.get("plan:" + id, null)) return I;
-      var src = BN.store.get("btcsrc:" + id, null), b = BN.ui.myBtc();
-      if (b > 0 && (src === "mine" || (src == null && I.btc === def))) I.btc = b;
+    CALCS: { fire: ["btc", "etf", "etfSave", "rent"], bbd: ["btc"], entnahme: ["btc"], haushalt: ["btc", "etf", "etfSave", "rent", "other"] },
+    OFFER: { other: 1 },
+    LABELS: { etf: "ETF-Depot", etfSave: "ETF-Sparrate", rent: "Mieteinnahmen", other: "Konten und Bargeld" },
+    // eigene Werte in der angezeigten Währung; fehlt ein Feld, ist dazu nichts eingetragen
+    values: function () {
+      var out = {}, b = BN.ui.myBtc(), V = BN.vermoegen; if (b > 0) out.btc = b;
+      if (!V) return out;
+      var w = V.forCalc(V.data(), new Date(), V.toEur), k = BN.model.fx(BN.state.cur) / BN.model.fx("EUR");
+      [["etf", "etf"], ["etfSave", "etfSave"], ["rent", "rent"], ["other", "konto"]].forEach(function (x) { if (w[x[1]] != null) out[x[0]] = Math.round(w[x[1]] * k); });
+      return out;
+    },
+    same: function (f, a, b) { return Math.abs((+a || 0) - b) < (f === "btc" ? 1e-8 : 0.5); },
+    src: function (id) { return Object.assign({ btc: BN.store.get("btcsrc:" + id, null) }, BN.store.get("vmsrc:" + id, {})); },
+    keep: function (id, s) {
+      var old = this.src(id), o = Object.assign({}, s); delete o.btc;
+      if (s.btc !== old.btc) { if (s.btc) BN.store.set("btcsrc:" + id, s.btc); else BN.store.del("btcsrc:" + id); }
+      if (JSON.stringify(o) !== JSON.stringify(BN.store.get("vmsrc:" + id, {}))) BN.store.set("vmsrc:" + id, o);
+    },
+    reset: function (id) { BN.store.del("btcsrc:" + id); BN.store.del("vmsrc:" + id); },
+    // Herkunft festhalten. field = gerade von Hand geändert; ohne field alle Felder, etwa nach dem Öffnen eines Plans
+    mark: function (id, I, field) {
+      var fs = this.CALCS[id], me = this; if (!fs || (field && fs.indexOf(field) < 0)) return;
+      var v = this.values(), s = this.src(id), def = BN.calc[id].DEFAULTS;
+      (field ? [field] : fs).forEach(function (f) {
+        if (v[f] != null && me.same(f, I[f], v[f])) s[f] = "mine";
+        else if (!field && v[f] == null && (I[f] == null || I[f] === def[f])) delete s[f];   // unveränderter Startwert
+        else s[f] = "own";
+      });
+      this.keep(id, s);
+    },
+    apply: function (id, I) {
+      var fs = this.CALCS[id], me = this; if (!fs || BN.store.get("plan:" + id, null)) return I;
+      var v = this.values(), s = this.src(id), def = BN.calc[id].DEFAULTS;
+      fs.forEach(function (f) {
+        if (s[f] !== "mine" && (s[f] || me.OFFER[f] || I[f] !== def[f])) return;
+        if (v[f] != null) { I[f] = v[f]; s[f] = "mine"; }                 // vermerken, sonst gälte der Wert nach dem nächsten Speichern als selbst eingetragen
+        else if (s[f] === "mine" && f !== "btc") I[f] = 0;               // im Gesamtvermögen inzwischen entfernt
+      });
+      this.keep(id, s);
       return I;
     }
   };
 
   function load(cfg) {
     var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, BN.store.get("in:" + cfg.id, {})));
-    BN.holding.apply(cfg.id, I, cfg.calc.DEFAULTS.btc);
+    BN.holding.apply(cfg.id, I);
     var pre = BN.store.get("prefill:" + cfg.id, null);
-    if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); if ("btc" in pre) BN.holding.mark(cfg.id, I); BN.store.set("in:" + cfg.id, I); }
+    if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); Object.keys(pre).forEach(function (k) { BN.holding.mark(cfg.id, I, k); }); BN.store.set("in:" + cfg.id, I); }
     if ("startYear" in I && I.startYear == null) I.startYear = BN.model.currentYear() + 1;
     return I;
   }
@@ -102,10 +137,10 @@
       S.I[id] = v;
       if (cfg.onInput) S.I = cfg.onInput(S.I, id) || S.I;
       BN.shared.push(cfg.id, id, S.I);
-      if (id === "btc") BN.holding.mark(cfg.id, S.I);
+      BN.holding.mark(cfg.id, S.I, id);
       BN.store.set("in:" + cfg.id, S.I); draw();
     }
-    BN.onChange(function () { if (el.isConnected) draw(); });
+    BN.onChange(function () { if (!el.isConnected) return; BN.holding.apply(cfg.id, S.I); draw(); });   // andere Währung: eigene Werte neu umrechnen
 
     function T(text) { return BN.ui.terms(text, cfg.terms); }   // Fachbegriffe zum Antippen
     function draw() {
@@ -198,14 +233,22 @@
     function sentenceBlock() {
       var fields = cfg.fields(S.I), parts = cfg.sentence(S.I), ids = sentenceIds();
       var box = h("section", { class: "card ask" }, [BN.ui.sentence(parts, fields, S.I, set, cfg.terms)]);
-      fields.forEach(function (g) { g.items.forEach(function (x) { if (x.mine && ids.indexOf(x.id) >= 0) { var mb = BN.ui.mineBtn(x, S.I, set); if (mb) box.appendChild(h("p", { class: "mine-row" }, [mb])); } }); });
+      // Herkunft der Werte: übernommene aus dem Gesamtvermögen in einer Zeile, abweichende als Knopf
+      var row = [], vm = [], v = BN.holding.values();
+      fields.forEach(function (g) { g.items.forEach(function (x) {
+        if (!x.mine || ids.indexOf(x.id) < 0) return;
+        if (x.id !== "btc" && v[x.id] != null && BN.holding.same(x.id, S.I[x.id], v[x.id])) { vm.push(BN.holding.LABELS[x.id]); return; }
+        var mb = BN.ui.mineBtn(x, S.I, set, v); if (mb) row.push(mb);
+      }); });
+      if (vm.length) row.splice(1, 0, h("small", { class: "mine on" }, ["✓ " + vm.join(", ").replace(/, ([^,]*)$/, " und $1") + " aus ", h("a", { href: "#vermoegen" }, ["Gesamtvermögen"])]));
+      if (row.length) box.appendChild(h("p", { class: "mine-row" }, row));
       return box;
     }
     function sentenceIds() { return cfg.sentence(S.I).filter(function (x) { return x && x.f; }).map(function (x) { return x.f; }); }
     function inputsBlock(I, hero) {
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Weitere Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
-        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.store.del("btcsrc:" + cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {})), cfg.calc.DEFAULTS.btc); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
+        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.holding.reset(cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}))); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
       var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom"; });
       // Werte aus einem geöffneten Plan können abweichen; dann nicht behaupten, sie wären gemeinsam
       var sv = BN.shared.values();
@@ -382,7 +425,7 @@
         (cfg.stress.levers || []).forEach(function (l) {
           var J = l.apply(I), n = BN.stress.scenarios(cfg, J).filter(function (s) { return s.ok; }).length;
           lev.appendChild(h("button", { class: "chip", title: "In den Plan übernehmen", onclick: function () {
-            if (!confirmInline(lev, "„" + l.label + "“ in deinen Plan übernehmen?", function () { var b0 = S.I.btc; Object.assign(S.I, l.apply(S.I)); if (S.I.btc !== b0) BN.holding.mark(cfg.id, S.I); BN.store.set("in:" + cfg.id, S.I); I = Object.assign({}, S.I, { cur: BN.state.cur }); draw(); })) return;
+            if (!confirmInline(lev, "„" + l.label + "“ in deinen Plan übernehmen?", function () { var b0 = S.I.btc; Object.assign(S.I, l.apply(S.I)); if (S.I.btc !== b0) BN.holding.mark(cfg.id, S.I, "btc"); BN.store.set("in:" + cfg.id, S.I); I = Object.assign({}, S.I, { cur: BN.state.cur }); draw(); })) return;
           } }, [l.label + " → " + n + " von 5"]));
         });
         body.appendChild(lev);
