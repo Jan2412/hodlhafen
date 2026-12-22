@@ -22,6 +22,18 @@ jobs:
       - name: Dienst
         run: python3 hodlhafen/tests/test_server.py
 
+  version:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version nur im Code erhöht
+        env:
+          BASIS: ${{ github.base_ref }}
+        run: |
+          git fetch -q --depth 1 origin "$BASIS"
+          python3 .github/scripts/version.py pruefen FETCH_HEAD
+
   addon-lint:
     runs-on: ubuntu-latest
     steps:
