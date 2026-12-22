@@ -1,0 +1,134 @@
+# Baut Hodlhafen als fertiges Paket für Home Assistant.
+#
+# Pull Request: Paket nur bauen und testen.
+# main:         bauen, testen, veröffentlichen, ohne Anmeldung abrufen und erst dann config.yaml auf die
+#               neue Version setzen. Schlägt etwas fehl, bietet Home Assistant das Update gar nicht erst an.
+name: Paket
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paket-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/jan2412/hodlhafen
+  PLATTFORMEN: linux/amd64 linux/arm64
+
+jobs:
+  bauen:
+    name: Bauen und testen
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      neu: ${{ steps.version.outputs.neu }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Bei main immer den neuesten Stand nehmen, auch wenn ein Lauf wiederholt wird.
+          ref: ${{ github.ref == 'refs/heads/main' && 'main' || '' }}
+
+      - name: Version bestimmen
+        id: version
+        run: |
+          python3 .github/scripts/version.py pruefen
+          version=$(python3 .github/scripts/version.py lesen)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          neu=true
+          if python3 .github/scripts/version.py freigegeben; then
+            for versuch in 1 2 3; do
+              if docker manifest inspect "$IMAGE:$version" >/dev/null; then neu=false; break; fi
+              sleep 10
+            done
+          fi
+          echo "neu=$neu" >> "$GITHUB_OUTPUT"
+
+      - name: Tests
+        run: |
+          node hodlhafen/tests/test_calc.js
+          node hodlhafen/tests/test_store.js
+          python3 hodlhafen/tests/test_server.py
+
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Paket bauen und starten
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          alt=$(sed -n 's/^image: *//p' hodlhafen/config.yaml)
+          if [ -n "$alt" ]; then alt="$alt:$(sed -n 's/^version: *"\(.*\)"/\1/p' hodlhafen/config.yaml)"; fi
+          for p in $PLATTFORMEN; do
+            docker buildx build --load --provenance=false --platform "$p" \
+              --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "test:${p#*/}" hodlhafen
+            .github/scripts/paket_testen.sh "test:${p#*/}" "$VERSION" "$p" ${alt:+"$alt"}
+          done
+
+      - name: Veröffentlichen
+        if: github.ref == 'refs/heads/main' && steps.version.outputs.neu == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --push --provenance=false --platform "${PLATTFORMEN// /,}" \
+            --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "$IMAGE:$VERSION" hodlhafen
+          docker logout ghcr.io
+
+  freigeben:
+    name: Für Home Assistant freigeben
+    needs: bauen
+    if: github.ref == 'refs/heads/main' && needs.bauen.outputs.neu == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.bauen.outputs.version }}
+    steps:
+      # Bewusst ohne Anmeldung, so wie Home Assistant das Paket abruft.
+      - name: Öffentlich abrufbar?
+        run: |
+          for p in $PLATTFORMEN; do
+            ok=
+            for versuch in 1 2 3 4 5; do
+              if docker pull --platform "$p" "$IMAGE:$VERSION"; then ok=1; break; fi
+              sleep 15
+            done
+            if [ -z "$ok" ]; then
+              echo "::error::$IMAGE:$VERSION ($p) ist nicht öffentlich abrufbar, das Update wird nicht angeboten. Paket unter https://github.com/users/Jan2412/packages/container/hodlhafen/settings auf „Public“ stellen und diesen Lauf wiederholen."
+              exit 1
+            fi
+          done
+
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Version in config.yaml eintragen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for versuch in 1 2 3 4 5; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            python3 .github/scripts/version.py freigeben "$VERSION"
+            if git diff --quiet; then echo "Schon freigegeben."; exit 0; fi
+            git commit -qam "Version $VERSION für Home Assistant freigegeben"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          exit 1

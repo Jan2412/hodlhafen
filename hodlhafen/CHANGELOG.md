@@ -1,3 +1,9 @@
+## 1.20.0
+
+- Updates kommen als fertig gebautes Paket von GitHub. Home Assistant lädt es nur noch herunter und baut Hodlhafen nicht mehr bei jedem Update selbst. Das geht schneller und ist weniger fehleranfällig.
+- Home Assistant zeigt ein Update erst an, wenn das Paket getestet und abrufbar ist.
+- Deine Daten und Einstellungen bleiben beim Umstieg unverändert.
+
 ## 1.19.0
 
 - Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
