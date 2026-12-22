@@ -31,7 +31,7 @@
           { id: "goalBtc", label: "Sparziel (optional)", type: "btc", dec: 4, min: 0, max: 10000, help: "0 = kein Ziel" }
         ] },
         { label: "Vergleich mit dem S&P 500", open: false, sub: function (I) { return I.spOn ? F.num(I.spReturn, 1) + " % p. a." : "aus"; }, items: [
-          { id: "spOn", label: "Dieselben Einzahlungen im S&P 500 zeigen", type: "check" },
+          { id: "spOn", label: "Dieselben Einzahlungen im S&P 500 zeigen", type: "check", help: "Bitcoin, die du schon hast, zählen auf beiden Seiten mit ihrem Wert zu Beginn." },
           { id: "spReturn", label: "Rendite S&P 500", type: "pct", dec: 1, min: -20, max: 30, show: function (I) { return I.spOn; }, help: "langjähriger Schnitt rund 10 % p. a. (nominal, Dividenden reinvestiert)" }
         ] },
         Object.assign(BN.modelFields(), { inSimple: true })
@@ -87,7 +87,7 @@
       var years = r.rows.map(function (x) { return x.year; }), ui = BN.ui;
       var tip = function (c) { return c.dataset.label + ": " + F.money(c.parsed.y); };
       return [
-        { label: "Wert vs. Einzahlungen", note: "Projektionsjahre: Bestand am Jahresende × Kurs des Jahres (1. Januar), vergangene Jahre mit echtem Kurs zum Jahresende. Die Fläche zwischen Bitcoin und Einzahlungen ist dein Gewinn oder Verlust." + (r.sp.on ? " Blau: dieselben Einzahlungen im S&P 500." : ""), config: {
+        { label: "Wert vs. Einzahlungen", note: "Projektionsjahre: Bestand am Jahresende × Kurs des Jahres (1. Januar), vergangene Jahre mit echtem Kurs zum Jahresende. Die Fläche zwischen Bitcoin und Einzahlungen ist dein Gewinn oder Verlust." + (r.sp.on ? " Blau: dieselben Einzahlungen im S&P 500" + (r.startValue > 0 ? ", dazu der Wert deines Startbestands zu Beginn." : ".") : ""), config: {
           type: "line", data: { labels: years, datasets: [
             { label: "Wert deiner Bitcoin", data: r.rows.map(function (x) { return x.value; }), borderColor: ui.col("btc"), backgroundColor: "rgba(242,169,0,.15)", fill: "+1", pointRadius: 2, borderWidth: 2.5, tension: 0.2 },
             { label: "Eingezahlt (inkl. Startbestand)", data: r.rows.map(function (x) { return x.invested + r.startValue; }), borderColor: ui.col("grey"), borderDash: [5, 4], pointRadius: 0, borderWidth: 2, stepped: false }

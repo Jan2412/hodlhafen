@@ -1,3 +1,7 @@
+## 1.24.2
+
+- Behoben: Im DCA-Plan zählte Bitcoin, die du schon hast, beim Vergleich mit dem S&P 500 nur auf der Bitcoin-Seite. Bitcoin sah dadurch zu gut aus. Jetzt startet der S&P 500 mit demselben Wert. Ohne Startbestand ändert sich nichts.
+
 ## 1.24.1
 
 - Hinweise auf den früheren Namen der App entfernt. Ältere Sicherungsdateien lassen sich weiter einlesen.

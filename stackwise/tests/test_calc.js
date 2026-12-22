@@ -40,6 +40,12 @@ near(bbd.rows[bbd.rows.length - 1].debt, 3150125, 0.001, "BBD: Schulden am Ende"
 const dca = BN.calc.dca.run({});
 near(dca.btc, 0.2839, 0.01, "DCA 500 €/Monat, 10 Jahre: BTC");
 near(dca.valueEnd, 356355, 0.02, "DCA: Endwert");
+{ // S&P-Vergleich: der Startbestand zählt auf beiden Seiten mit seinem Wert zu Beginn
+  const o = { rate: 1000, years: 15, spReturn: 10 }, ohne = BN.calc.dca.run(o), mit = BN.calc.dca.run(Object.assign({ startBtc: 1 }, o));
+  near(mit.sp.value, ohne.sp.value + mit.startValue * Math.pow(1.1, 15), 1e-9, "DCA: S&P 500 mit Startbestand");
+  const nur = BN.calc.dca.run({ rate: 0, startBtc: 1, years: 10, spReturn: 0 });
+  near(nur.sp.value, nur.startValue, 1e-9, "DCA: S&P 500 ohne Rendite bleibt beim Startwert");
+}
 
 const fire = BN.calc.fire.run({});
 ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
