@@ -1,0 +1,23 @@
+name: Stackwise
+version: "0.0.0"
+slug: stackwise
+description: Bitcoin-Ruhestandsplaner mit Live-Kursen, Steuerplaner und Indikatoren
+url: https://github.com/Jan2412/stackwise
+arch:
+  - aarch64
+  - amd64
+init: false
+ingress: true
+homeassistant_api: true
+panel_icon: mdi:bitcoin
+panel_title: Stackwise
+options:
+  ai_provider: keiner
+  ai_api_key: ""
+  ai_model: ""
+  check_minutes: 5
+schema:
+  ai_provider: list(keiner|gemini|groq|anthropic)
+  ai_api_key: password?
+  ai_model: str?
+  check_minutes: int(1,60)

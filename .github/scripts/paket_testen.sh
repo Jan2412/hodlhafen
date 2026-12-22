@@ -4,7 +4,7 @@
 # Mit ALTES_PAKET schreibt zuerst die alte Fassung die Daten, dann übernimmt die neue denselben Datenordner.
 set -euo pipefail
 paket=$1 version=$2 plattform=$3 alt=${4:-$1}
-name=hodlhafen-test daten=$(mktemp -d)
+name=stackwise-test daten=$(mktemp -d)
 aufraeumen() { docker stop "$name" >/dev/null 2>&1 && docker rm "$name" >/dev/null 2>&1 || true; }
 trap aufraeumen EXIT
 
@@ -34,5 +34,5 @@ abfrage PUT /api/store/pakettest '{"wert":"bleibt erhalten"}'
 starten "$paket"
 abfrage GET /api/info | grep -F "\"$version\""
 abfrage GET /api/store | grep -F "bleibt erhalten"
-abfrage GET / | grep -i "<title>.*Hodlhafen"
+abfrage GET / | grep -i "<title>.*Stackwise"
 echo "OK: $paket ($plattform), Version $version, Daten übernommen von $alt"
