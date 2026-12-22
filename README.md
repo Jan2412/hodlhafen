@@ -20,7 +20,7 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 ### Mein Bitcoin
 - **Meine Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
-- **Gesamtvermögen:** Konten, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung neben deinem Bitcoin, Nettovermögen mit Verlauf und Bitcoin-Anteil mit Ziel
+- **Gesamtvermögen:** Konten, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung neben deinem Bitcoin, Nettovermögen mit Verlauf (auch Bitcoin und ETFs einzeln), Rendite je Anlagegruppe (TWROR, IZF, Inflation, Realrendite) und Bitcoin-Anteil mit Ziel
 - **ETF-Steuer:** Vorabpauschale, Teilfreistellung, Ausschüttungen und Sparerpauschbetrag (auch gemeinsam), Steuer je Jahr und Verkauf durchspielen
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
@@ -52,7 +52,7 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Käufe, Wallets und Pläne liegen im Datenordner des Add-ons und sind Teil jeder Home-Assistant-Sicherung.
 - Zusätzlich legt das Add-on einmal am Tag eine Sicherung des Datenstands an (`backups/` im Datenordner, die letzten 14 Tage).
 - Zugriff nur über die Home-Assistant-Anmeldung (Ingress), keine offenen Ports.
-- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me, mempool.space, blockstream.info), für ETF-Kurse die eingetragene ISIN oder das Kürzel an Yahoo Finance, der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
+- Nach außen gehen nur Abfragen öffentlicher Marktdaten (CoinGecko, Binance, blockchain.com, Coin Metrics, alternative.me, mempool.space, blockstream.info), für ETF-Kurse die eingetragene ISIN oder das Kürzel und für frühere Euro-Kurse BTC-EUR an Yahoo Finance, der Abruf öffentlicher Nachrichten-Feeds und, nur wenn ein KI-Anbieter eingestellt ist, Marktzahlen und Schlagzeilen an diesen Anbieter.
 - Schriften und Diagramm-Bibliothek liegen im Add-on, der Browser lädt dafür nichts aus dem Internet.
 - Dieses Repository enthält nur Programmcode, keine Nutzerdaten.
 

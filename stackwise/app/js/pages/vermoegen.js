@@ -13,6 +13,8 @@
     ".vm-grid .fw{display:flex;align-items:center;gap:6px}.vm-grid .fw input{flex:1;min-width:0}",
     ".vm-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:16px}.vm-foot .del{margin-right:auto;color:var(--bad)}.vm-err{color:var(--bad);margin:10px 0 0}.vm-err:empty{display:none}",
     ".vm-grid input[type=date]{width:100%;box-sizing:border-box;min-width:0}.vm-tx{margin-top:14px;max-height:46vh;overflow:auto}",
+    ".vm-ret td small{display:block;font-size:12px;color:var(--mut)}.vm-ret tr.sum td{font-weight:600;border-top:2px solid var(--line)}.vm-ret table.data td small{font-weight:400}.vm-ret .lst-dot{display:inline-block;margin-right:8px}.vm-ret .up{color:var(--good)}.vm-ret .dn{color:var(--bad)}",
+    "@media(max-width:640px){.vm-ret thead{display:none}.vm-ret table.data,.vm-ret tbody{display:block}.vm-ret tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.vm-ret tr.sum{border-top:2px solid var(--line)}.vm-ret table.data td,.vm-ret tr.sum td{display:block;text-align:left;border:0;padding:0}.vm-ret table.data td:first-child{grid-column:1/-1;font-weight:600}.vm-ret td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--mut)}}",
     ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("vm-css")) return; var s = document.createElement("style"); s.id = "vm-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -22,6 +24,21 @@
   function dTxt(d) { return !d ? "–" : d.length === 7 ? mTxt(d) : d.split("-").reverse().join("."); }
   function uTxt(n) { return (+n || 0).toLocaleString("de-DE", { maximumFractionDigits: 4 }); }
   var DAYS = {};   // Tageskurse je ISIN, nur für diese Sitzung
+  /* Bitcoin-Kurs in EUR an einem Tag. Mit Add-on echte Euro-Tageskurse seit September 2014 (BTC-EUR), sonst der Dollarkurs mit heutigem Wechselkurs */
+  var BTCEUR = { state: 0, p: null, first: "" };
+  function btcPrice(d) {
+    if (!BTCEUR.p || d >= todayIso() || d < BTCEUR.first) return BN.ledger.priceAt(d, "EUR");
+    for (var i = 0, t = Date.parse(d); i < 8; i++) { var v = BTCEUR.p[new Date(t - i * 864e5).toISOString().slice(0, 10)]; if (v > 0) return v; }
+    return BN.ledger.priceAt(d, "EUR");
+  }
+  function loadBtc(done) {
+    if (BTCEUR.state || !BN.server || !BN.server.on) return;
+    BTCEUR.state = 1;
+    BN.server.req("GET", "api/quote-history?q=BTC-EUR").then(function (q) {
+      var ks = Object.keys(q.prices || {}).sort(); if (q.error || q.cur !== "EUR" || !ks.length) throw new Error("kein Kurs");
+      BTCEUR.p = q.prices; BTCEUR.first = ks[0]; done();
+    }).catch(function () { BTCEUR.state = 0; BTCEUR.failed = true; });
+  }
   function mTxt(m) { return m ? m.slice(5, 7) + "/" + m.slice(0, 4) : "–"; }
   // Beträge sind in EUR gespeichert; Anzeige in der gewählten Währung
   function show(eur, dec) { var c = BN.state.cur, M = BN.model; return F().money(eur * M.fx(c) / M.fx("EUR"), c, dec); }
@@ -31,7 +48,7 @@
 
   function render(el) {
     injectCss();
-    var D = data(), fetched = {}, histAsked = {}, range = 36;
+    var D = data(), fetched = {}, histAsked = {}, range = 36, retRange = 0;
     function save(redraw) {
       D.edit = uid();   // Kennung dieser Eingabe, siehe base() in util.js
       BN.store.set("vermoegen", D);
@@ -111,7 +128,7 @@
     }
     function histNote(it) {
       var hs = it.hist && Object.keys(it.hist.p || {}).length;
-      return !hs ? "Frühere Kurse liegen nicht vor, dafür zählt der heutige Kurs." : it.hist.ref ? "Zu diesem Fonds gibt es keine früheren Kurse. Ersatzweise dient der Verlauf eines anderen MSCI-World-ETF (" + it.hist.ref + "), das ist eine Schätzung." : "Frühere Monate rechnen mit den damaligen Kursen.";
+      return !hs ? "Frühere Kurse liegen nicht vor. Verlauf und Rendite rechnen mit den Preisen deiner Käufe." : it.hist.ref ? "Zu diesem Fonds gibt es keine früheren Kurse. Ersatzweise dient der Verlauf eines anderen MSCI-World-ETF (" + it.hist.ref + "), das ist eine Schätzung." : "Frühere Monate rechnen mit den damaligen Kursen.";
     }
     function planTxt(it) { var p = it.plan; return "Sparplan: € " + F().num(p.amount, 0) + " am " + p.day + ". jeden Monats, seit " + mTxt(p.start) + (p.end ? " bis " + mTxt(p.end) : ""); }
 
@@ -312,10 +329,52 @@
         h("p", { class: "mut sm" }, ["Kredite rechnet Stackwise ab dem eingetragenen Stand mit Zins und Monatsrate fort, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]);
     }
 
+    function priceOpts(s, b) { return { btcNow: s.btc, txs: b.src === "ledger" ? BN.ledger.store.txs() : [], btcManual: D.btcManual, fx: toEur, price: btcPrice }; }
+
+    /* Rendite je Anlagegruppe, Kennzahlen wie bei Finanzfluss */
+    function returnsCard(s, b) {
+      var R = BN.rendite, T = new Date(), g = R.groups(D, priceOpts(s, b), retRange, T);
+      var card = h("section", { class: "card" }, [h("h2", {}, ["Rendite je Anlagegruppe"])]);
+      if (!g.rows.length) {
+        card.appendChild(h("p", { class: "mut sm" }, ["Die Rendite erscheint, sobald Käufe in „Meine Käufe“ stehen, ein ETF Buchungen oder eine Immobilie Kaufpreis und Kaufdatum hat."]));
+        return card;
+      }
+      card.appendChild(BN.ui.input({ id: "vm-ret", type: "seg", label: "Zeitraum", options: [{ v: "ytd", l: "Lfd. Jahr" }, { v: 1, l: "1 J" }, { v: 3, l: "3 J" }, { v: 5, l: "5 J" }, { v: 0, l: "Gesamt" }] }, { "vm-ret": retRange }, function (id, v) { retRange = v; draw(); }));
+      var pct = function (v) { return v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + F().num(Math.abs(v) * 100, Math.abs(v) >= 10 ? 0 : 1) + "\u00a0%"; };
+      var tone = function (v) { return v == null || !isFinite(v) || Math.abs(v) < 0.0005 ? "" : v > 0 ? "up" : "dn"; };
+      var from = R.since(retRange, T), short = false;
+      var line = function (name, color, r, cls) {
+        var head = h("td", {}, [color ? h("span", { class: "lst-dot", style: "background:" + BN.ui.col(color) }) : null, name, r && (!from || r.start > from) ? h("small", {}, ["seit " + dTxt(r.start) + (r.value < 0.01 ? ", bis " + dTxt(r.end) : "")]) : null]);
+        if (!r) return h("tr", { class: cls || "" }, [head].concat(["Wert", "Gewinn", "TWROR", "IZF", "Inflation", "Realrendite"].map(function (l) { return h("td", { "data-l": l }, ["–"]); })));
+        if (r.short) short = true;
+        var per = r.short ? "im Zeitraum" : "pro Jahr", cell = function (l, txt, c, sub) { return h("td", { "data-l": l, class: c || "" }, [txt, sub ? h("small", {}, [sub]) : null]); };
+        return h("tr", { class: cls || "" }, [head, cell("Wert", show(r.value)), cell("Gewinn", (r.gain > 0 ? "+" : "") + show(r.gain), tone(r.gain)), cell("TWROR", pct(r.twror), tone(r.twror), "im Zeitraum"),
+          cell("IZF", pct(r.izf), tone(r.izf), per), cell("Inflation", pct(r.inflation).replace("+", ""), "", per), cell("Realrendite", pct(r.real), tone(r.real), per)]);
+      };
+      var names = { btc: "Bitcoin", etf: "ETFs", immobilie: "Immobilien" };
+      card.appendChild(h("div", { class: "scroll vm-ret" }, [h("table", { class: "data" }, [
+        h("thead", {}, [h("tr", {}, ["Anlagegruppe", "Wert", "Gewinn", "TWROR", "IZF", "Inflation", "Realrendite"].map(function (l) { return h("th", { scope: "col" }, [l]); }))]),
+        h("tbody", {}, g.rows.map(function (x) { return line(names[x.k], COL[x.k], x.r); }).concat(g.rows.length > 1 ? [line("Zusammen", null, g.all, "sum")] : []))])]));
+      card.appendChild(h("p", { class: "mut sm" }, BN.ui.terms("TWROR zeigt, wie sich die Anlagen selbst entwickelt haben. IZF berücksichtigt, wann du wie viel eingezahlt hast. Realrendite ist IZF minus Inflation. Der Gewinn enthält Verkäufe und Ausschüttungen, vor Steuern.", [
+        { w: ["TWROR"], t: "TWROR", d: "Zeitgewichtete Rendite über den ganzen Zeitraum, nicht pro Jahr. Ein- und Auszahlungen verändern sie nicht, deshalb eignet sie sich für den Vergleich mit einem Index." },
+        { w: ["IZF"], t: "Interner Zinsfuß", d: "Der jährliche Zins, mit dem deine Käufe, Verkäufe und Ausschüttungen auf den heutigen Wert kommen. Große Käufe kurz vor einem Kursrückgang drücken ihn." },
+        { w: ["Inflation"], t: "Inflation", d: "Verbraucherpreisindex des Statistischen Bundesamts, für denselben Zeitraum wie die Rendite. Veröffentlicht bis " + mTxt(R.cpiMonth()) + ", spätere Monate sind mit der Teuerung der zwölf Monate davor fortgeschrieben." }])));
+      var n = [];
+      if (short) n.push("Bei weniger als einem Jahr gelten IZF, Inflation und Realrendite für den Zeitraum und sind nicht aufs Jahr hochgerechnet.");
+      if (g.est) n.push("Für ETFs ohne frühere Kurse zählen die Preise deiner Käufe, dazwischen ist geschätzt. Über „Gesamt“ wirkt sich das kaum aus, bei kürzeren Zeiträumen mehr.");
+      if (g.noCost) n.push("ETF-Bestand ohne Buchung zählt erst ab der ersten Buchung, weil sein Kaufpreis fehlt.");
+      if (g.rows.some(function (x) { return x.k === "btc"; }) && !BTCEUR.p && (BTCEUR.failed || !BN.server || !BN.server.on)) n.push("Frühere Bitcoin-Kurse sind mit dem heutigen Wechselkurs in Euro umgerechnet.");
+      if (g.rows.some(function (x) { return x.k === "immobilie"; })) n.push("Bei Immobilien zählt nur dein geschätzter Objektwert, ohne Miete, Kredit und Nebenkosten.");
+      var miss = g.out.map(function (x) { return x.name || V().TYPES[x.type].label; }); if (b.src === "manual" && b.btc > 0) miss.unshift("Bitcoin");
+      if (miss.length) n.push("Nicht enthalten, weil Käufe oder Kaufdatum fehlen: " + miss.join(", ") + ".");
+      if (n.length) card.appendChild(h("p", { class: "mut sm" }, [n.join(" ")]));
+      return card;
+    }
+
     /* Verlauf: gespeicherte Monate durchgezogen, zurückgerechnete gestrichelt */
     function historyCard(s, b) {
-      var cur = BN.state.cur, k = BN.model.fx(cur) / BN.model.fx("EUR"), L = BN.ledger;
-      var all = V().series(D, { btcNow: s.btc, txs: b.src === "ledger" ? L.store.txs() : [], btcManual: D.btcManual, fx: toEur, price: function (d) { return L.priceAt(d, "EUR"); } }, new Date());
+      var cur = BN.state.cur, k = BN.model.fx(cur) / BN.model.fx("EUR");
+      var all = V().series(D, priceOpts(s, b), new Date());
       var card = h("section", { class: "card" }, [h("h2", {}, ["Verlauf"])]);
       if (all.length < 2) {
         card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Stackwise ihn aus, sobald Buchungen in „Meine Käufe“ stehen, ein ETF Buchungen oder eine Immobilie ein Kaufdatum hat."]));
@@ -333,7 +392,7 @@
         return { label: label, data: all.map(function (p) { return p[key] * k; }), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: w, pointRadius: dots, pointHoverRadius: 5,
           segment: { borderDash: function (c) { return all[c.p0DataIndex].saved && all[c.p1DataIndex].saved ? undefined : [5, 4]; } } };
       };
-      card.appendChild(BN.ui.chart({ type: "line", data: { labels: all.map(function (p) { return mTxt(p.month); }), datasets: [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)] },
+      card.appendChild(BN.ui.chart({ type: "line", data: { labels: all.map(function (p) { return mTxt(p.month); }), datasets: [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)].concat(all.some(function (p) { return p.etf > 0; }) ? [line("davon ETFs", "etf", "teal", 2)] : []) },
         options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { tooltip: { callbacks: {
           title: function (t) { return t[0].label + (all[t[0].dataIndex].saved ? "" : " (zurückgerechnet)"); },
           label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, 300));
@@ -346,7 +405,7 @@
         if (has(function (x) { return x.type === "kredit" && !has(function (p) { return p.type === "immobilie" && p.id === x.linkTo; }); })) fix.push("Kredite ohne Immobilie");
         if (b.src === "manual" && b.btc > 0) fix.push("dein Bitcoin-Bestand");
         var calc = [b.src === "ledger" ? "Bitcoin aus deinen Käufen und dem damaligen Kurs" : null, has(function (x) { return x.type === "immobilie"; }) ? "Immobilien aus Kaufdatum, Wertänderung und Tilgung" : null,
-          txd.length ? "Depots aus deren Buchungen und " + (txd.every(function (x) { return x.hist && Object.keys(x.hist.p || {}).length; }) ? txd.some(function (x) { return x.hist.ref; }) ? "teils geschätzten Kursen" : "damaligem Kurs" : "heutigem Kurs, soweit frühere fehlen") : null].filter(Boolean);
+          txd.length ? "Depots aus deren Buchungen und " + (txd.every(function (x) { return x.hist && Object.keys(x.hist.p || {}).length; }) ? txd.some(function (x) { return x.hist.ref; }) ? "teils geschätzten Kursen" : "damaligem Kurs" : "damaligem Kurs oder, wo er fehlt, den Preisen deiner Käufe") : null].filter(Boolean);
         card.appendChild(h("p", { class: "mut sm" }, ["Gestrichelt ist zurückgerechnet" + (calc.length ? ": " + calc.join(", ") : "") + "." +
           (fix.length ? " Für " + fix.join(", ").replace(/, ([^,]*)$/, " und $1") + " gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand." : "") +
           " Ab jetzt merkt sich Stackwise jeden Monat" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest." : ", in dem du diese Seite öffnest.")]));
@@ -376,6 +435,9 @@
       el.appendChild(postenCard(s, b));
 
       el.appendChild(historyCard(s, b));
+
+      el.appendChild(returnsCard(s, b));
+      if (b.btc > 0 || b.src === "ledger") loadBtc(function () { if (el.isConnected) draw(); });
 
       // Aufteilung
       var parts = [{ k: "btc", l: "Bitcoin", v: s.btc }].concat(["konto", "etf", "immobilie", "sonstiges"].map(function (k) { return { k: k, l: V().TYPES[k].plural, v: s.by[k] || 0 }; })).filter(function (p) { return p.v > 0; });

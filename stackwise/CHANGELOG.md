@@ -1,3 +1,10 @@
+## 1.26.0
+
+- Gesamtvermögen: Der Verlauf zeigt neben Nettovermögen und Bitcoin jetzt auch deine ETFs als eigene Linie.
+- Gesamtvermögen: Neue Tabelle „Rendite je Anlagegruppe“ für Bitcoin, ETFs, Immobilien und alles zusammen, mit TWROR, IZF, Inflation und Realrendite. Wählbar sind laufendes Jahr, 1, 3 und 5 Jahre oder gesamt. Die Inflation stammt vom Statistischen Bundesamt.
+- ETFs ohne frühere Kurse rechnen im Verlauf jetzt mit den Preisen deiner Käufe statt mit dem heutigen Kurs.
+- Bitcoin zählt im Verlauf mit dem damaligen Euro-Kurs. Bisher galt der Dollarkurs mit heutigem Wechselkurs. Dafür fragt das Add-on Yahoo Finance zusätzlich nach dem Bitcoin-Kurs in Euro.
+
 ## 1.25.2
 
 - Altersvorsorge-Vergleich: Die Immobilie wird jetzt sofort zu Beginn gekauft, auch ganz ohne Eigenkapital. Bisher hat Stackwise das Eigenkapital zuerst angespart. Das Darlehen richtet sich weiter nach deiner Sparrate.

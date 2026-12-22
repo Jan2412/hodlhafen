@@ -28,7 +28,7 @@ except Exception:  # pragma: no cover
 
 import vermoegen as VM
 
-VERSION = "1.25.2"
+VERSION = "1.26.0"
 
 
 def env(name, default=""):
@@ -576,7 +576,8 @@ EUR_SUFFIX = (".DE", ".F", ".MU", ".SG", ".DU", ".HM", ".BE", ".AS", ".PA", ".MI
 
 
 # Fonds, deren ISIN Yahoo nur mit einer Notierung ohne Verlauf verbindet: hier das Kürzel mit Kursen und Ausschüttungen
-ALIAS = {"IE000CNSFAR2": "MWOE.DE"}   # Amundi Core MSCI World UCITS ETF Dist
+ALIAS = {"IE000CNSFAR2": "MWOE.DE",   # Amundi Core MSCI World UCITS ETF Dist
+         "BTC-EUR": "BTC-EUR"}   # Bitcoin in Euro, für Verlauf und Rendite mit damaligem Wechselkurs
 
 
 def pick_symbol(quotes):

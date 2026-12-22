@@ -114,22 +114,23 @@ def value(it, now, to_eur):
 
 def summary(data, btc_eur, now, to_eur):
     """assets ohne Bitcoin, debt, btc, net in EUR; None, wenn sich ein Posten nicht umrechnen lässt (fremde Währung)."""
-    assets = debt = 0.0
+    assets = debt = etf = 0.0
     for it in items_of(data):
         v = value(it, now, to_eur)
         if it["type"] == "kredit":
             debt += v
         else:
             assets += v
+            etf += v if it["type"] == "etf" else 0
     net = assets + btc_eur - debt
-    return {"assets": assets, "debt": debt, "btc": btc_eur, "net": net} if math.isfinite(net) else None
+    return {"assets": assets, "debt": debt, "btc": btc_eur, "net": net, "etf": etf} if math.isfinite(net) else None
 
 
 def remember(data, s, today):
     """Monatsstand für den Verlauf; True, wenn sich etwas geändert hat."""
     h = data.get("history") or {}
     data["history"] = h
-    n = {k: js_round(s[k]) for k in ("net", "btc", "assets", "debt")}
+    n = {k: js_round(s[k]) for k in ("net", "btc", "assets", "debt", "etf")}
     n["ids"] = [x.get("id") for x in data.get("items") or [] if isinstance(x, dict)]
     if h.get(ym(today)) == n:
         return False

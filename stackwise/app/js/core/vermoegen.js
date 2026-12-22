@@ -53,6 +53,27 @@
     var base = Math.max(0, own - Math.max(0, booked(it, s))), u = Math.max(0, base + booked(it, day));
     return { units: u, base: base, own: own, stand: s, value: u * etfPrice(it, day.slice(0, 7), today, fx) * fx };
   }
+  /* Kurse eines ETF über die Zeit in EUR, für Verlauf und Rendite: Monatsschlusskurse, davor die Preise deiner Buchungen, dazwischen gleichmäßig.
+     So zählen auch Fonds ohne frühere Kurse mit dem, was du damals bezahlt hast. → { at(tag), est } oder null ohne jeden Kurs */
+  function etfCurve(it, today, fx) {
+    var t = isoDay(today), h = it.hist || {}, pts = {}, now = ym(today), by = {};
+    Object.keys(h.p || {}).forEach(function (m) { if (h.p[m] > 0 && m <= now) pts[m === now ? t : isoDay(monthEnd(m))] = h.p[m] * fx; });
+    Object.keys(h.y || {}).slice(0, 1).forEach(function (y) { var f = h.y[y]; if (f.a > 0 && f.d <= t) pts[f.d] = f.a * fx; });   // allererster Kurs
+    if (+it.lastPrice > 0) pts[t] = +it.lastPrice * fx;
+    var from = Object.keys(pts).sort()[0] || "9999", tx = (it.txs || []).filter(function (x) { return x.date <= t && +x.units > 0 && +x.fiat > 0; }), real = tx.filter(function (x) { return !x.est; });
+    (real.length || from < "9999" ? real : tx).forEach(function (x) { if (x.date >= from) return; var b = by[x.date] || (by[x.date] = [0, 0]); b[0] += +x.fiat; b[1] += +x.units; });
+    Object.keys(by).forEach(function (d) { pts[d] = by[d][0] / by[d][1]; });
+    if (+it.basePrice > 0 && it.baseDate && it.baseDate < from && !pts[it.baseDate]) pts[it.baseDate] = +it.basePrice;
+    var ks = Object.keys(pts).sort(), ms = ks.map(function (d) { return Date.parse(d); }); if (!ks.length) return null;
+    var first = tx.reduce(function (a, x) { return x.date < a ? x.date : a; }, t);
+    return {
+      est: !!h.ref || first.slice(0, 7) < from.slice(0, 7), at: function (day) {
+        if (day <= ks[0]) return pts[ks[0]];
+        var hi = ks.findIndex(function (d) { return d >= day; }); if (hi < 0) return pts[ks[ks.length - 1]];
+        var a = pts[ks[hi - 1]], b = pts[ks[hi]]; return a + (b - a) * (Date.parse(day) - ms[hi - 1]) / (ms[hi] - ms[hi - 1]);
+      }
+    };
+  }
   // Einstand und Gewinn der gebuchten Stücke (älteste zuerst verkauft; der Anfangsbestand gilt als älter, sein Einstand ist unbekannt)
   function etfGain(it, today, fxToEur) {
     var now = etfAt(it, isoDay(today), today, fxToEur), base = now.base, lots = [], realized = 0;
@@ -123,7 +144,7 @@
   // Monatsstand für den Verlauf merken (pro Monat der letzte Stand)
   function remember(data, s, today) {
     var k = ym(today || new Date()), h = data.history || (data.history = {}), o = h[k];
-    var n = { net: Math.round(s.net), btc: Math.round(s.btc), assets: Math.round(s.assets), debt: Math.round(s.debt),
+    var n = { net: Math.round(s.net), btc: Math.round(s.btc), assets: Math.round(s.assets), debt: Math.round(s.debt), etf: Math.round(s.by.etf || 0),
       ids: (data.items || []).map(function (it) { return it.id; }) };   // welche Posten es damals schon gab
     if (o && JSON.stringify(o) === JSON.stringify(n)) return false;
     h[k] = n; return true;
@@ -156,7 +177,7 @@
     return propertyAt(p, d) - Math.min(debt, cap);
   }
   /* opts: btcNow (Wert heute in EUR), price(datum) in EUR, txs (Buchungen) oder btcManual, fx(währung) → EUR.
-     Rückgabe: [{month, net, btc, saved}] vom ersten Kauf bzw. Stand bis heute; saved = gespeicherter Monatsstand */
+     Rückgabe: [{month, net, btc, etf, saved}] vom ersten Kauf bzw. Stand bis heute; saved = gespeicherter Monatsstand */
   function series(data, opts, today) {
     today = today || new Date();
     var now = ym(today), items = data.items || [], hist = data.history || {}, txs = (opts.txs || []).filter(function (t) { return t && t.date; });
@@ -166,7 +187,19 @@
     var starts = [keys[0]].concat(txs.map(function (t) { return t.date.slice(0, 7); }), known.map(function (p) { return ((p.type === "etf" ? sorted(p)[0].date : p.buyDate) || now).slice(0, 7); })).filter(function (m) { return m <= now; }).sort();
     var own = {}; if (txs.length) BN.ledger.monthly(txs, starts[0], now).forEach(function (r) { own[r.month] = Math.max(0, r.btc); });
     var day = function (m) { return m === now ? today : monthEnd(m); };
-    var calc = function (m, only) { return known.reduce(function (a, p) { return only && !only(p) ? a : a + (p.type === "etf" ? etfAt(p, isoDay(day(m)), today, opts.fx).value : equityAt(p, items, day(m), today)); }, 0); };
+    var curves = {};
+    var etfVal = function (p, m) {   // heute wie in der Liste, früher mit dem damaligen Kurs
+      var e = etfAt(p, isoDay(day(m)), today, opts.fx); if (m === now) return e.value;
+      var c = p.id in curves ? curves[p.id] : (curves[p.id] = etfCurve(p, today, opts.fx ? opts.fx((+p.lastPrice > 0 && p.lastCur) || "EUR") : 1));
+      return c ? e.units * c.at(isoDay(day(m))) : e.value;
+    };
+    var calc = function (m, only) { return known.reduce(function (a, p) { return only && !only(p) ? a : a + (p.type === "etf" ? etfVal(p, m) : equityAt(p, items, day(m), today)); }, 0); };
+    /* ETF-Linie: Depots mit Buchungen gerechnet, die übrigen mit dem gespeicherten Stand des Monats, sonst mit dem nächstliegenden davor bzw. dem ältesten.
+       Den ETF-Wert merkt sich der Monatsstand erst seit 1.26; ohne ihn zählt der heutige Wert. */
+    var isEtf = function (p) { return p.type === "etf"; }, ekeys = keys.filter(function (k) { return isFinite(hist[k].etf); }), other = {};
+    var loose = items.filter(function (x) { return isEtf(x) && !hasTx(x); }).reduce(function (a, x) { return a + value(x, today, opts.fx); }, 0);
+    ekeys.forEach(function (k) { var ids = hist[k].ids; other[k] = Math.max(0, hist[k].etf - calc(k, function (p) { return isEtf(p) && (!ids || ids.indexOf(p.id) >= 0); })); });
+    var etfRest = function (m) { return m === now || !ekeys.length ? loose : other[ekeys.filter(function (k) { return k <= m; }).pop() || ekeys[0]]; };
     var rest = {};
     keys.forEach(function (k) {
       var o = hist[k], late = o.ids ? function (p) { return o.ids.indexOf(p.id) < 0; } : function () { return false; };   // später eingetragene Immobilien und ETF-Buchungen zählen auch damals schon
@@ -177,7 +210,7 @@
       while (i < keys.length - 1 && keys[i + 1] <= m) i++;
       var a = keys[i], b = keys[i + 1], t = b && m > a ? monthsBetween(a, m) / monthsBetween(a, b) : 0;
       var btc = m === now ? opts.btcNow || 0 : txs.length ? own[m] * opts.price(day(m).toISOString().slice(0, 10)) : hist[m] ? hist[m].btc || 0 : (+opts.btcManual || 0) * opts.price(day(m).toISOString().slice(0, 10));
-      out.push({ month: m, btc: btc, net: btc + calc(m) + rest[a] + (b ? (rest[b] - rest[a]) * t : 0), saved: !!hist[m] });
+      out.push({ month: m, btc: btc, etf: calc(m, isEtf) + etfRest(m), net: btc + calc(m) + rest[a] + (b ? (rest[b] - rest[a]) * t : 0), saved: !!hist[m] });
     }
     return out;
   }
@@ -205,5 +238,5 @@
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

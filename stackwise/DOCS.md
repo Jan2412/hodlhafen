@@ -10,7 +10,7 @@ Nach außen gehen nur Abfragen von Marktdaten (CoinGecko, Binance, blockchain.co
 
 ## Was läuft im Hintergrund?
 
-Solange das Add-on läuft, holt es alle paar Minuten den Bitcoin-Kurs und etwa alle sechs Stunden die Kurse deiner ETF (Yahoo Finance, abgefragt wird nur die ISIN). Dabei trägt es fällige Sparplan-Käufe ein, merkt sich den Monatsstand deines Vermögens und aktualisiert die Sensoren in Home Assistant. Sind Kurse nicht erreichbar, versucht es das Add-on eine Stunde später erneut. War es länger aus, holt es fehlende Sparplan-Käufe beim nächsten Start nach.
+Solange das Add-on läuft, holt es alle paar Minuten den Bitcoin-Kurs und etwa alle sechs Stunden die Kurse deiner ETF (Yahoo Finance, abgefragt wird nur die ISIN, dazu der Bitcoin-Kurs in Euro, sobald du „Gesamtvermögen“ öffnest). Dabei trägt es fällige Sparplan-Käufe ein, merkt sich den Monatsstand deines Vermögens und aktualisiert die Sensoren in Home Assistant. Sind Kurse nicht erreichbar, versucht es das Add-on eine Stunde später erneut. War es länger aus, holt es fehlende Sparplan-Käufe beim nächsten Start nach.
 
 ## Einstellungen
 
