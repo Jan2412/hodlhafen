@@ -54,6 +54,11 @@
     hero: function (r, I) {
       var tone = { safe: "good", tight: "warn", mc: "bad", liq: "bad" }[r.status];
       var word = { safe: "Sicher", tight: "Knapp", mc: "Margin Call", liq: "Liquidation" }[r.status];
+      // Im Modell sicher, aber nicht am unteren Band: nicht grün zeigen
+      if (r.status === "safe" && r.maxLtvFloor.v >= I.mc / 100) {
+        tone = "warn";
+        word = (r.maxLtvFloor.v >= I.liq / 100 ? "Liquidation" : "Margin Call") + " im Bärenmarkt möglich";
+      }
       var t = "Dein Kredit liegt höchstens bei " + F.pct(r.maxLtv.v) + " des Bitcoin-Werts (" + r.maxLtv.year + "). ";
       t += "Fällt der Kurs so tief wie in früheren Bärenmärkten (unteres Band), wären es " + F.pct(r.maxLtvFloor.v) + " (" + r.maxLtvFloor.year + ")" +
         (r.maxLtvFloor.v >= I.liq / 100 ? " – über der Liquidationsgrenze von " + F.num(I.liq, 0) + " %: dein Kreditgeber würde Bitcoin verkaufen." : r.maxLtvFloor.v >= I.mc / 100 ? " – über der Margin-Call-Schwelle." : ".");
