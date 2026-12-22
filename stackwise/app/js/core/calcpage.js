@@ -66,7 +66,7 @@
     }
   };
 
-  /* Eigene Werte in den Rechnern: Bestand aus „Meine Käufe“, Depot, ETF-Sparrate und Miete aus dem Gesamtvermögen. Gemerkt wird je Feld,
+  /* Eigene Werte in den Rechnern: Bestand aus „Bitcoin-Käufe“, Depot, ETF-Sparrate und Miete aus dem Gesamtvermögen. Gemerkt wird je Feld,
      woher der Wert kommt ("btcsrc:<Rechner>", "vmsrc:<Rechner>" = {feld: …}): "mine" folgt den eigenen Daten, "own" ist selbst eingetragen
      und bleibt. Ohne Vermerk (ältere Daten) zählt nur der unveränderte Startwert als nicht eingetragen.
      Felder in OFFER werden nur zum Übernehmen angeboten, nicht von selbst eingesetzt. */
@@ -189,7 +189,7 @@
       (cfg.tools || []).forEach(function (t) { b.push(h("button", { class: "btn", onclick: function () { t.open(S, effective(), set); } }, [t.label])); });
       b.push(h("button", { class: "btn", onclick: function () { openReport(cfg, S, effective()); } }, ["Bericht"]));
       // gespeicherter Plan: direkt mit dem echten Bestand vergleichen (Plan-Check)
-      if (cur && BN.pages && BN.pages.plancheck) b.push(h("button", { class: "btn", title: "Soll laut diesem Plan gegen deinen Bestand aus „Meine Käufe“", onclick: function () { BN.store.set("plancheck:plan", cur.id); location.hash = "plancheck"; } }, ["Liege ich im Plan?"]));
+      if (cur && BN.pages && BN.pages.plancheck) b.push(h("button", { class: "btn", title: "Soll laut diesem Plan gegen deinen Bestand aus „Bitcoin-Käufe“", onclick: function () { BN.store.set("plancheck:plan", cur.id); location.hash = "plancheck"; } }, ["Liege ich im Plan?"]));
       b.push(h("button", { class: "btn pri", onclick: function () { savePlan(); } }, [cur ? "Plan aktualisieren" : "Plan speichern"]));
       return h("div", { class: "planbar" }, [h("div", { class: "planpick" }, [h("span", { class: "kl" }, ["Dein Plan"]), sel]), h("div", { class: "pbtns" }, b)]);
     }

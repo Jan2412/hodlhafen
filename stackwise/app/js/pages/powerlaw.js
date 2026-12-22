@@ -199,7 +199,7 @@
     /* ---------- Meine Käufe nach Zone ---------- */
     function buysCard(el, cur, fx) {
       var buys = BN.ledger ? A().purchasePoints(BN.ledger.store.txs()) : [];
-      if (!buys.length) { el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Meine Käufe im Korridor"]), h("p", { class: "mut" }, ["Noch keine Käufe eingetragen. Trägst du sie unter ", h("a", { href: "#kaeufe" }, ["Meine Käufe"]), " ein, erscheinen sie als Punkte im Diagramm – gefärbt nach der Zone am Kaufdatum."])])); return; }
+      if (!buys.length) { el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Meine Käufe im Korridor"]), h("p", { class: "mut" }, ["Noch keine Käufe eingetragen. Trägst du sie unter ", h("a", { href: "#kaeufe" }, ["Bitcoin-Käufe"]), " ein, erscheinen sie als Punkte im Diagramm – gefärbt nach der Zone am Kaufdatum."])])); return; }
       var tot = buys.reduce(function (a, b) { return a + b.btc; }, 0), by = {};
       buys.forEach(function (b) { var x = by[b.zone] || (by[b.zone] = { n: 0, btc: 0, cost: 0 }); x.n++; x.btc += b.btc; x.cost += b.usd * b.btc; });
       var avgMult = buys.reduce(function (a, b) { return a + b.mult * b.btc; }, 0) / tot;

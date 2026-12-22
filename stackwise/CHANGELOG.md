@@ -1,3 +1,9 @@
+## 1.27.0
+
+- Menü: „Mein Bitcoin“ heißt jetzt „Mein Vermögen“, mit „Gesamtvermögen“ an erster Stelle.
+- „Meine Käufe“ heißt jetzt „Bitcoin-Käufe“. Die Käufe deiner ETFs stehen weiter unter „Gesamtvermögen“.
+- Übersicht: Oben steht dein Gesamtvermögen, darunter der Wert deines Bitcoin mit Gewinn oder Verlust. Hast du nur Bitcoin eingetragen, steht dort wie bisher dein Bitcoin.
+
 ## 1.26.0
 
 - Gesamtvermögen: Der Verlauf zeigt neben Nettovermögen und Bitcoin jetzt auch deine ETFs als eigene Linie.

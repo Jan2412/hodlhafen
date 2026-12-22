@@ -1,4 +1,4 @@
-/* Zusammenfassung für die Sensoren in Home Assistant: Bestand, Einstand und Steuerfrei-Termine aus „Meine Käufe“.
+/* Zusammenfassung für die Sensoren in Home Assistant: Bestand, Einstand und Steuerfrei-Termine aus „Bitcoin-Käufe“.
    Wird im Add-on unter „ha:snapshot“ gespeichert; der Dienst verbindet sie mit dem Live-Kurs. */
 (function (root) {
   var BN = root.BN = root.BN || {};

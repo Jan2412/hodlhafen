@@ -1,4 +1,4 @@
-/* CSV-Import für „Meine Käufe“: Einlesen, Spaltenzuordnung, Vorlagen für Börsen/Tracker, Umwandlung in Buchungen.
+/* CSV-Import für „Bitcoin-Käufe“: Einlesen, Spaltenzuordnung, Vorlagen für Börsen/Tracker, Umwandlung in Buchungen.
    Ohne DOM, in Node testbar.
 
    Ablauf:  var t = BN.csvimport.parse(text);                     // {delim, header, rows, headerRow}

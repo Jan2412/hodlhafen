@@ -294,10 +294,10 @@
       bt.push(h("div", {}, [h("label", { for: "f-vm-target" }, ["Ziel-Anteil am Vermögen (optional)"]), BN.ui.input({ id: "vm-target", type: "pct", dec: 0, min: 0, max: 100, label: "Ziel-Anteil" }, { "vm-target": D.target }, function (k, v) { D.target = v; save(); })]));
       list.appendChild(h("details", { class: "lst-row", "data-k": "vm:btc" }, [
         h("summary", {}, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col("btc") }),
-          h("span", { class: "lst-nm" }, [h("b", {}, ["Bitcoin"]), h("small", {}, [F().btc(b.btc, 4) + (b.src === "ledger" ? " aus Meine Käufe" : " von Hand") + (s.target != null ? " · Ziel " + F().num(s.target * 100, 0) + "\u00a0%" : "")])]),
+          h("span", { class: "lst-nm" }, [h("b", {}, ["Bitcoin"]), h("small", {}, [F().btc(b.btc, 4) + (b.src === "ledger" ? " aus deinen Bitcoin-Käufen" : " von Hand") + (s.target != null ? " · Ziel " + F().num(s.target * 100, 0) + "\u00a0%" : "")])]),
           h("span", { class: "lst-v" }, [show(s.btc)])]),
         h("div", { class: "lst-body" }, [h("div", { class: "vm-grid" }, bt),
-          h("p", { class: "lst-note" }, [b.src === "ledger" ? "Bestand aus „Meine Käufe“ zum aktuellen Kurs. " : "Noch keine Buchungen in „Meine Käufe“, trag deinen Bestand hier ein. ", h("a", { href: "#kaeufe" }, ["Meine Käufe →"])]),
+          h("p", { class: "lst-note" }, [b.src === "ledger" ? "Bestand aus „Bitcoin-Käufe“ zum aktuellen Kurs. " : "Noch keine Buchungen in „Bitcoin-Käufe“, trag deinen Bestand hier ein. ", h("a", { href: "#kaeufe" }, ["Bitcoin-Käufe →"])]),
           s.target != null ? h("div", { class: "lst-act" }, [h("button", { class: "lnk", onclick: function () { D.target = null; save(); } }, ["Ziel entfernen"])]) : null])]));
       var of = function (t) { return items.filter(function (x) { return x.type === t; }); }, val = function (x) { return V().value(x, new Date(), toEur); };
       var tot = function (arr) { return arr.reduce(function (a, x) { return a + val(x); }, 0); };
@@ -336,7 +336,7 @@
       var R = BN.rendite, T = new Date(), g = R.groups(D, priceOpts(s, b), retRange, T);
       var card = h("section", { class: "card" }, [h("h2", {}, ["Rendite je Anlagegruppe"])]);
       if (!g.rows.length) {
-        card.appendChild(h("p", { class: "mut sm" }, ["Die Rendite erscheint, sobald Käufe in „Meine Käufe“ stehen, ein ETF Buchungen oder eine Immobilie Kaufpreis und Kaufdatum hat."]));
+        card.appendChild(h("p", { class: "mut sm" }, ["Die Rendite erscheint, sobald Käufe in „Bitcoin-Käufe“ stehen, ein ETF Buchungen oder eine Immobilie Kaufpreis und Kaufdatum hat."]));
         return card;
       }
       card.appendChild(BN.ui.input({ id: "vm-ret", type: "seg", label: "Zeitraum", options: [{ v: "ytd", l: "Lfd. Jahr" }, { v: 1, l: "1 J" }, { v: 3, l: "3 J" }, { v: 5, l: "5 J" }, { v: 0, l: "Gesamt" }] }, { "vm-ret": retRange }, function (id, v) { retRange = v; draw(); }));
@@ -377,7 +377,7 @@
       var all = V().series(D, priceOpts(s, b), new Date());
       var card = h("section", { class: "card" }, [h("h2", {}, ["Verlauf"])]);
       if (all.length < 2) {
-        card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Stackwise ihn aus, sobald Buchungen in „Meine Käufe“ stehen, ein ETF Buchungen oder eine Immobilie ein Kaufdatum hat."]));
+        card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Stackwise ihn aus, sobald Buchungen in „Bitcoin-Käufe“ stehen, ein ETF Buchungen oder eine Immobilie ein Kaufdatum hat."]));
         return card;
       }
       var opts = [[12, "1 Jahr"], [36, "3 Jahre"], [60, "5 Jahre"]].filter(function (r) { return all.length > r[0] + 1; });
@@ -418,7 +418,7 @@
       var s = sum(), b = btcInfo(D), cur = BN.state.cur;
       if (V().remember(D, s, new Date())) BN.store.set("vermoegen", D);
       el.innerHTML = "";
-      el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Bitcoin / Gesamtvermögen"]), h("h1", {}, ["Gesamtvermögen"]),
+      el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Vermögen / Gesamtvermögen"]), h("h1", {}, ["Gesamtvermögen"]),
         h("p", { class: "lead" }, ["Bitcoin, Konten, Depot, Immobilie und Kredite zusammen: Was gehört dir unterm Strich, und wie groß ist der Bitcoin-Anteil?"])]));
       var tgt = s.target, off = s.offTarget, dev = tgt != null ? s.share - tgt : null;
       el.appendChild(h("section", { class: "result" }, [
@@ -426,7 +426,7 @@
           h("p", {}, ["Bitcoin macht " + F().num(s.share * 100, 1) + " % deines Vermögens aus" + (tgt != null ? " (Ziel " + F().num(tgt * 100, 0) + " %)." : ".") +
             (dev != null && Math.abs(dev) >= 0.05 ? " Das sind " + F().num(Math.abs(dev) * 100, 1) + " Prozentpunkte " + (dev > 0 ? "über" : "unter") + " deinem Ziel, gleich " + show(Math.abs(off)) + " in Bitcoin." : dev != null ? " Das liegt nah an deinem Ziel." : "")])]),
         BN.ui.kpis([
-          { label: "Bitcoin", value: show(s.btc), sub: F().btc(b.btc, 4) + (b.src === "ledger" ? " aus Meine Käufe" : " (von Hand)") },
+          { label: "Bitcoin", value: show(s.btc), sub: F().btc(b.btc, 4) + (b.src === "ledger" ? " aus deinen Bitcoin-Käufen" : " (von Hand)") },
           { label: "Übriges Vermögen", value: show(s.assets) },
           { label: "Schulden", value: s.debt ? "−" + show(s.debt) : show(0), tone: s.debt ? "warn" : null },
           { label: "Bitcoin-Anteil", value: F().num(s.share * 100, 1) + "\u00a0%", sub: tgt != null ? "Ziel " + F().num(tgt * 100, 0) + "\u00a0%" : "kein Ziel gesetzt" }
@@ -454,5 +454,5 @@
     draw();
   }
 
-  BN.page("vermoegen", { title: "Gesamtvermögen", group: "Mein Bitcoin", render: render });
+  BN.page("vermoegen", { title: "Gesamtvermögen", group: "Mein Vermögen", render: render });
 })(typeof window !== "undefined" ? window : globalThis);

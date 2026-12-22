@@ -93,7 +93,7 @@
     return Object.assign({ btc: btc, cost: cost, be: be, value: value, pnl: value - cost, pnlPct: cost > 0 ? value / cost - 1 : null,
       toBe: be ? be / spot - 1 : null }, extra || {});
   }
-  // Aus „Meine Käufe“: Ergebnis von BN.ledger.compute (costBasis enthält Gebühren, weil „bezahlt“ inkl. Gebühren)
+  // Aus „Bitcoin-Käufe“: Ergebnis von BN.ledger.compute (costBasis enthält Gebühren, weil „bezahlt“ inkl. Gebühren)
   function breakevenFromLedger(res, spot) { return summary(res.total || 0, res.costBasis || 0, spot, { paid: res.costBasis || 0, fees: 0 }); }
 
   /* Preisleiter: Stufen absteigend sortiert */
