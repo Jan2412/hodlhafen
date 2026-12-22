@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/etfsteuer.js", "js/core/plantarget.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -30,6 +30,21 @@ ok(m.spot("EUR") > 0 && m.spot("USD") > 0, "Spot-Kurs im Snapshot");
 // log10(P) = −16,180 + 5,592 · log10(d), d = Tage seit 1.1.2009
 const d2030 = m.jan1 ? m.jan1(2030) : (Date.UTC(2030, 0, 1) - Date.UTC(2009, 0, 1)) / 864e5;
 near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.PL.b * Math.log10(d2030)), 1e-9, "Power-Law-Formel");
+
+// ---------------------------------------------------------------- Stress-Test: der lange Bärenmarkt beginnt, wo er am meisten schadet
+{
+  const cfg = id => ({ id: id, calc: BN.calc[id], stress: { success: r => r.ok, metric: () => "" } });
+  const bear = (id, I) => BN.stress.scenarios(cfg(id), I).find(s => s.id === "bear");
+  const jahr = (id, I) => Math.min(...Object.keys(bear(id, I).override).map(Number)), cy = m.currentYear();
+  const D = { rate: 4000, years: 5 };
+  ok(jahr("dca", D) === cy + 5, "Langer Bärenmarkt im DCA-Plan ab Planende", jahr("dca", D));
+  ok(jahr("haushalt", {}) === BN.calc.haushalt.run({}).retireYear, "Langer Bärenmarkt im Haushaltsplan ab Ruhestand", jahr("haushalt", {}));
+  ok(jahr("fire", {}) === BN.calc.fire.run({}).exitYear, "Langer Bärenmarkt bei FIRE ab Ausstieg", jahr("fire", {}));
+  ok(jahr("entnahme", {}) === BN.calc.entnahme.run({}).rows[0].year, "Langer Bärenmarkt im Entnahmeplan ab Planstart", jahr("entnahme", {}));
+  ok(jahr("bbd", {}) === cy + 1, "Langer Bärenmarkt bei BBD ab Planstart", jahr("bbd", {}));
+  const r = bear("dca", D).res;
+  near(r.valueEnd, r.btc * m.fairUSD(m.jan1(cy + 5)) * m.PL.floor * m.fx("EUR"), 1e-9, "DCA im langen Bärenmarkt: Endwert am unteren Band");
+}
 
 // ---------------------------------------------------------------- Rechner (Referenzwerte aus dem Abgleich mit dem Original)
 const bbd = BN.calc.bbd.run({});

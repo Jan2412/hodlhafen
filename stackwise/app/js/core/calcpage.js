@@ -354,17 +354,16 @@
   BN.stress = {
     scenarios: function (cfg, I) {
       // wie die Referenz: „Crash nächstes Jahr“ heißt wirklich nächstes Jahr, auch wenn der Plan erst später beginnt
-      var m = BN.model, cy = m.currentYear(), res0 = cfg.calc.run(I), y1 = cy + 1, yP = Math.max(cy + 1, res0.rows.length ? res0.rows[0].year : cy + 1), end = res0.endYear;
+      var m = BN.model, cy = m.currentYear(), res0 = cfg.calc.run(I), y1 = cy + 1, y;
       var list = [{ id: "plan", label: "Plan wie gerechnet", desc: "Dein Kursmodell ohne Crash", I: I }];
       list.push({ id: "next", label: "Crash nächstes Jahr", desc: "−75 % im Jahr " + y1 + ", Erholung in 4 Jahren", I: Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: y1, depth: 0.75, recovery: 4 }]) }) });
       // ungünstigster Zeitpunkt wie bei der Referenz: der Moment, ab dem der Plan vom Bestand lebt bzw. sein Ziel erreichen soll
       var yW = BN.stress.keyYear(cfg, res0, cy);
       var JW = Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: yW, depth: 0.75, recovery: 4 }]) });
       list.push({ id: "worst", label: "Crash zum ungünstigsten Zeitpunkt", desc: "−75 % im Jahr " + yW + " (" + BN.stress.keyLabel(cfg) + "), Erholung in 4 Jahren", I: JW, year: yW });
-      // Referenz (FIRE): der lange Bärenmarkt beginnt im Ausstiegsjahr, wo er am meisten schadet
-      var yB = cfg.id === "fire" ? yW : yP;
-      var ovB = {}; for (y = yB; y < yB + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
-      list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yB, I: Object.assign({}, I), override: ovB });
+      // Der lange Bärenmarkt beginnt ebenfalls zum ungünstigsten Zeitpunkt (Ausstieg, Ruhestand, Planende, sonst Planstart)
+      var ovB = {}; for (y = yW; y < yW + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
+      list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yW + " (" + BN.stress.keyLabel(cfg) + ")", I: Object.assign({}, I), override: ovB });
       var ovD = {}; for (y = y1; y < y1 + 10; y++) ovD[y] = m.D.spot.USD;
       list.push({ id: "decade", label: "Verlorenes Jahrzehnt", desc: "10 Jahre seitwärts auf heutigem Kurs", I: Object.assign({}, I), override: ovD });
       list.forEach(function (s) { s.res = cfg.calc.run(s.I, s.override); s.ok = cfg.stress.success(s.res); s.metric = cfg.stress.metric(s.res); });
