@@ -40,7 +40,7 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 
 1. Home Assistant → **Einstellungen → Add-ons → Add-on-Store** → ⋮ oben rechts → **Repositories**
 2. `https://github.com/Jan2412/hodlhafen` eintragen → **Hinzufügen**
-3. Im Store **Hodlhafen** öffnen → **Installieren** (der erste Bau dauert einige Minuten)
+3. Im Store **Hodlhafen** öffnen → **Installieren**
 4. Optional im Reiter **Konfiguration**: KI-Anbieter und Schlüssel für die Einordnung unter Live-News
 5. **Starten** und **In Seitenleiste anzeigen** einschalten
 
@@ -61,6 +61,14 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
 - Architekturen: amd64, aarch64
 - Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node hodlhafen/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 hodlhafen/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
+
+### Neue Version veröffentlichen
+
+1. `VERSION` in `hodlhafen/server/hodlhafen.py` erhöhen und einen Eintrag oben im `hodlhafen/CHANGELOG.md` ergänzen. `version` und `image` in `hodlhafen/config.yaml` nicht von Hand ändern.
+2. Nach dem Zusammenführen in `main` baut und testet der Ablauf „Paket“ `ghcr.io/jan2412/hodlhafen` für amd64 und aarch64, veröffentlicht es und ruft es ohne Anmeldung ab.
+3. Erst danach trägt der Ablauf die Version in `config.yaml` ein, und Home Assistant bietet das Update an. Schlägt vorher etwas fehl, bleibt die bisherige Version stehen. Der Lauf lässt sich unter „Actions“ wiederholen.
+
+Alte Pakete nicht löschen: Home Assistant lädt sie beim Wiederherstellen einer Sicherung.
 
 ## Hinweis
 

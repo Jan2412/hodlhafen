@@ -5,6 +5,12 @@
 - Sensoren: Nettovermögen und Bitcoin-Anteil rechnen mit dem heutigen Stand, also mit aktuellen ETF-Kursen, laufender Tilgung und Wertänderung. Bisher blieben sie auf dem Stand vom letzten Speichern in der App.
 - Ist die App noch mit einem älteren Stand offen und du änderst dort etwas, bleiben die im Hintergrund eingetragenen Käufe erhalten. Eine lange geöffnete App holt sich Änderungen alle paar Minuten.
 
+## 1.20.0
+
+- Updates kommen als fertig gebautes Paket von GitHub. Home Assistant lädt es nur noch herunter und baut Hodlhafen nicht mehr bei jedem Update selbst. Das geht schneller und ist weniger fehleranfällig.
+- Home Assistant zeigt ein Update erst an, wenn das Paket getestet und abrufbar ist.
+- Deine Daten und Einstellungen bleiben beim Umstieg unverändert.
+
 ## 1.19.0
 
 - Gesamtvermögen: Neues Diagramm „Verlauf“ mit Nettovermögen und Bitcoin je Monat, wahlweise für 1, 3 oder 5 Jahre oder alles. Es ist sofort gefüllt: Bitcoin rechnet Hodlhafen aus deinen Käufen und dem damaligen Kurs zurück, Immobilien aus Kaufdatum, Wertänderung und Tilgung. Zurückgerechnete Monate sind gestrichelt. Für Konten und Depots ohne Buchungen gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand.
