@@ -1,4 +1,4 @@
-# Baut Hodlhafen als fertiges Paket für Home Assistant.
+# Baut Stackwise als fertiges Paket für Home Assistant.
 #
 # Pull Request: Paket nur bauen und testen.
 # main:         bauen, testen, veröffentlichen, ohne Anmeldung abrufen und erst dann config.yaml auf die
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/jan2412/hodlhafen
+  IMAGE: ghcr.io/jan2412/stackwise
   PLATTFORMEN: linux/amd64 linux/arm64
 
 jobs:
@@ -56,10 +56,10 @@ jobs:
 
       - name: Tests
         run: |
-          node hodlhafen/tests/test_calc.js
-          node hodlhafen/tests/test_store.js
-          python3 hodlhafen/tests/test_server.py
-          python3 hodlhafen/tests/test_vermoegen.py
+          node stackwise/tests/test_calc.js
+          node stackwise/tests/test_store.js
+          python3 stackwise/tests/test_server.py
+          python3 stackwise/tests/test_vermoegen.py
 
       - uses: docker/setup-qemu-action@v4
         with:
@@ -70,11 +70,11 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          alt=$(sed -n 's/^image: *//p' hodlhafen/config.yaml)
-          if [ -n "$alt" ]; then alt="$alt:$(sed -n 's/^version: *"\(.*\)"/\1/p' hodlhafen/config.yaml)"; fi
+          alt=$(sed -n 's/^image: *//p' stackwise/config.yaml)
+          if [ -n "$alt" ]; then alt="$alt:$(sed -n 's/^version: *"\(.*\)"/\1/p' stackwise/config.yaml)"; fi
           for p in $PLATTFORMEN; do
             docker buildx build --load --provenance=false --platform "$p" \
-              --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "test:${p#*/}" hodlhafen
+              --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "test:${p#*/}" stackwise
             .github/scripts/paket_testen.sh "test:${p#*/}" "$VERSION" "$p" ${alt:+"$alt"}
           done
 
@@ -86,7 +86,7 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx build --push --provenance=false --platform "${PLATTFORMEN// /,}" \
-            --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "$IMAGE:$VERSION" hodlhafen
+            --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "$IMAGE:$VERSION" stackwise
           docker logout ghcr.io
 
   freigeben:
@@ -110,7 +110,7 @@ jobs:
               sleep 15
             done
             if [ -z "$ok" ]; then
-              echo "::error::$IMAGE:$VERSION ($p) ist nicht öffentlich abrufbar, das Update wird nicht angeboten. Paket unter https://github.com/users/Jan2412/packages/container/hodlhafen/settings auf „Public“ stellen und diesen Lauf wiederholen."
+              echo "::error::$IMAGE:$VERSION ($p) ist nicht öffentlich abrufbar, das Update wird nicht angeboten. Paket unter https://github.com/users/Jan2412/packages/container/stackwise/settings auf „Public“ stellen und diesen Lauf wiederholen."
               exit 1
             fi
           done

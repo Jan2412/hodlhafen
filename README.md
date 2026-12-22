@@ -1,8 +1,8 @@
-# Hodlhafen
+# Stackwise
 
-**Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on.**
+**Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on.** Früher Hodlhafen, der Umzug steht in der [Anleitung](stackwise/DOCS.md).
 
-Hodlhafen rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entnehmen, beim Beleihen und zusammen mit Rente und ETF. Die Kurs-Projektionen folgen einem Power-Law-Modell. Jeder Plan lässt sich gegen Crash-Szenarien und 10.000 simulierte Kursverläufe prüfen. Alles läuft lokal in deinem Home Assistant, deine Daten verlassen dein Netz nicht.
+Stackwise rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entnehmen, beim Beleihen und zusammen mit Rente und ETF. Die Kurs-Projektionen folgen einem Power-Law-Modell. Jeder Plan lässt sich gegen Crash-Szenarien und 10.000 simulierte Kursverläufe prüfen. Alles läuft lokal in deinem Home Assistant, deine Daten verlassen dein Netz nicht.
 
 ## Funktionen
 
@@ -25,7 +25,7 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Home Assistant
-- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage, Gebühren, Blockhöhe, Halving-Countdown, Nettovermögen, Bitcoin-Anteil sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.hodlhafen_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
+- **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage, Gebühren, Blockhöhe, Halving-Countdown, Nettovermögen, Bitcoin-Anteil sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.stackwise_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.
 
 ### Analyse und Werkzeuge
 - Kurschart mit Power-Law-Korridor, gleitenden Durchschnitten (auch 50 Tage und Pi Cycle Top), Hochs und Tiefs, Abstand vom Hoch, Halvings, Ereignissen, deinem Einstand und deinen Käufen; Zoom durch Aufziehen, Rechtsklick-Menü, Messfunktion und im Add-on 1-Tages- und 1-Wochen-Ansicht sowie „Frag den Chart“
@@ -40,8 +40,8 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 ## Installation
 
 1. Home Assistant → **Einstellungen → Add-ons → Add-on-Store** → ⋮ oben rechts → **Repositories**
-2. `https://github.com/Jan2412/hodlhafen` eintragen → **Hinzufügen**
-3. Im Store **Hodlhafen** öffnen → **Installieren**
+2. `https://github.com/Jan2412/stackwise` eintragen → **Hinzufügen**
+3. Im Store **Stackwise** öffnen → **Installieren**
 4. Optional im Reiter **Konfiguration**: KI-Anbieter und Schlüssel für die Einordnung unter Live-News
 5. **Starten** und **In Seitenleiste anzeigen** einschalten
 
@@ -61,18 +61,18 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Oberfläche: statische Web-App ohne Build-Schritt (klassisches JavaScript, Chart.js)
 - Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
 - Architekturen: amd64, aarch64
-- Tests: `node hodlhafen/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node hodlhafen/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 hodlhafen/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
+- Tests: `node stackwise/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node stackwise/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 stackwise/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
 
 ### Neue Version veröffentlichen
 
-1. `VERSION` in `hodlhafen/server/hodlhafen.py` erhöhen und einen Eintrag oben im `hodlhafen/CHANGELOG.md` ergänzen. `version` und `image` in `hodlhafen/config.yaml` nicht von Hand ändern.
-2. Nach dem Zusammenführen in `main` baut und testet der Ablauf „Paket“ `ghcr.io/jan2412/hodlhafen` für amd64 und aarch64, veröffentlicht es und ruft es ohne Anmeldung ab.
+1. `VERSION` in `stackwise/server/stackwise.py` erhöhen und einen Eintrag oben im `stackwise/CHANGELOG.md` ergänzen. `version` und `image` in `stackwise/config.yaml` nicht von Hand ändern.
+2. Nach dem Zusammenführen in `main` baut und testet der Ablauf „Paket“ `ghcr.io/jan2412/stackwise` für amd64 und aarch64, veröffentlicht es und ruft es ohne Anmeldung ab.
 3. Erst danach trägt der Ablauf die Version in `config.yaml` ein, und Home Assistant bietet das Update an. Schlägt vorher etwas fehl, bleibt die bisherige Version stehen. Der Lauf lässt sich unter „Actions“ wiederholen.
 
 Alte Pakete nicht löschen: Home Assistant lädt sie beim Wiederherstellen einer Sicherung.
 
 ## Hinweis
 
-Hodlhafen ist eine Rechenhilfe für private Zwecke. Projektionen sind keine Prognosen. Hodlhafen bietet keine Anlage-, Steuer- oder Rechtsberatung.
+Stackwise ist eine Rechenhilfe für private Zwecke. Projektionen sind keine Prognosen. Stackwise bietet keine Anlage-, Steuer- oder Rechtsberatung.
 
-Chart.js steht unter der MIT-Lizenz (siehe `hodlhafen/app/vendor/chart.js-LICENSE.md`).
+Chart.js steht unter der MIT-Lizenz (siehe `stackwise/app/vendor/chart.js-LICENSE.md`).

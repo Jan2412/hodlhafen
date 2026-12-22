@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Versionsverwaltung für die fertig gebauten Pakete.
 
-Home Assistant bietet ein Update an, sobald sich `version` in hodlhafen/config.yaml auf main ändert.
+Home Assistant bietet ein Update an, sobald sich `version` in stackwise/config.yaml auf main ändert.
 Diese Zeile (und `image`) setzt deshalb nur der Ablauf paket.yml, nachdem das Paket nachweislich
-öffentlich abrufbar ist. Von Hand erhöht werden VERSION in server/hodlhafen.py und das CHANGELOG.
+öffentlich abrufbar ist. Von Hand erhöht werden VERSION in server/stackwise.py und das CHANGELOG.
 
   version.py lesen                  gibt VERSION aus
   version.py pruefen [BASIS]        VERSION passt zum CHANGELOG; config.yaml gegenüber BASIS nicht von Hand geändert
@@ -15,9 +15,9 @@ import re
 import subprocess
 import sys
 
-IMAGE = "ghcr.io/jan2412/hodlhafen"
+IMAGE = "ghcr.io/jan2412/stackwise"
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "hodlhafen/config.yaml"
+CONFIG = ROOT / "stackwise/config.yaml"
 
 
 def find(pattern, text):
@@ -26,9 +26,9 @@ def find(pattern, text):
 
 
 def code_version():
-    v = find(r'^VERSION = "(\d+\.\d+\.\d+)"$', (ROOT / "hodlhafen/server/hodlhafen.py").read_text("utf-8"))
+    v = find(r'^VERSION = "(\d+\.\d+\.\d+)"$', (ROOT / "stackwise/server/stackwise.py").read_text("utf-8"))
     if not v:
-        sys.exit("VERSION in hodlhafen/server/hodlhafen.py nicht gefunden.")
+        sys.exit("VERSION in stackwise/server/stackwise.py nicht gefunden.")
     return v
 
 
@@ -42,16 +42,16 @@ def key(v):
 
 def check(base):
     v = code_version()
-    log = find(r"^## (\S+)", (ROOT / "hodlhafen/CHANGELOG.md").read_text("utf-8"))
+    log = find(r"^## (\S+)", (ROOT / "stackwise/CHANGELOG.md").read_text("utf-8"))
     if log != v:
-        sys.exit(f"Oberster CHANGELOG-Eintrag ist {log}, VERSION in hodlhafen.py ist {v}.")
+        sys.exit(f"Oberster CHANGELOG-Eintrag ist {log}, VERSION in stackwise.py ist {v}.")
     now = published(CONFIG.read_text("utf-8"))
     if base:
-        old = published(subprocess.run(["git", "show", base + ":hodlhafen/config.yaml"], cwd=ROOT,
-                                       check=True, capture_output=True, encoding="utf-8").stdout)
+        r = subprocess.run(["git", "show", base + ":stackwise/config.yaml"], cwd=ROOT, capture_output=True, encoding="utf-8")
+        old = published(r.stdout) if r.returncode == 0 else ("0.0.0", None)  # neues Add-on: noch nichts freigegeben
         if now != old:
-            sys.exit(f"version/image in hodlhafen/config.yaml nicht von Hand ändern (main: {old}, hier: {now}).\n"
-                     "Nur VERSION in server/hodlhafen.py und das CHANGELOG erhöhen. config.yaml passt der Ablauf "
+            sys.exit(f"version/image in stackwise/config.yaml nicht von Hand ändern (main: {old}, hier: {now}).\n"
+                     "Nur VERSION in server/stackwise.py und das CHANGELOG erhöhen. config.yaml passt der Ablauf "
                      "„Paket“ nach dem Zusammenführen an, sobald das Paket abrufbar ist.")
     if key(v) < key(now[0]):
         sys.exit(f"VERSION {v} ist älter als die freigegebene {now[0]}.")

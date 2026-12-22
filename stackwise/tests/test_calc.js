@@ -1,0 +1,391 @@
+/* Regressionstests für die Rechenkerne der App (ohne Browser, ohne Netz).
+   Aufruf: node stackwise/tests/test_calc.js
+   Grundlage ist der eingebaute Kurs-Snapshot (app/data/prices.js, market.js). Wird der Snapshot erneuert,
+   verschieben sich die Referenzwerte; dann die Werte unten mit dem Abgleich gegen die eigene Rechnung anpassen. */
+"use strict";
+const vm = require("vm"), fs = require("fs"), path = require("path");
+
+const APP = path.join(__dirname, "..", "app");
+const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
+  "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/etfsteuer.js", "js/core/plantarget.js"];
+
+const ctx = { console, Math, Date };
+ctx.window = ctx; ctx.self = ctx;
+vm.createContext(ctx);
+for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(APP, f), "utf8"), ctx, { filename: f });
+const BN = ctx.BN;
+
+let fails = 0, count = 0;
+function ok(cond, msg, val) {
+  count++;
+  if (!cond) { fails++; console.log("✗", msg, val === undefined ? "" : "→ " + JSON.stringify(val)); }
+}
+function near(v, ref, tolRel, msg) { ok(Math.abs(v - ref) <= Math.abs(ref) * tolRel, msg + " (≈ " + ref + ")", v); }
+
+// ---------------------------------------------------------------- Power Law
+const m = BN.model;
+ok(m.currentYear() >= 2026, "Snapshot-Datum gesetzt", m.currentYear());
+ok(m.spot("EUR") > 0 && m.spot("USD") > 0, "Spot-Kurs im Snapshot");
+// log10(P) = −16,180 + 5,592 · log10(d), d = Tage seit 1.1.2009
+const d2030 = m.jan1 ? m.jan1(2030) : (Date.UTC(2030, 0, 1) - Date.UTC(2009, 0, 1)) / 864e5;
+near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.PL.b * Math.log10(d2030)), 1e-9, "Power-Law-Formel");
+
+// ---------------------------------------------------------------- Rechner (Referenzwerte aus dem Abgleich mit dem Original)
+const bbd = BN.calc.bbd.run({});
+near(bbd.maxLtv.v, 0.573, 0.01, "BBD: höchster LTV");
+ok(bbd.maxLtv.year === 2027, "BBD: höchster LTV im Jahr 2027", bbd.maxLtv.year);
+near(bbd.rows[bbd.rows.length - 1].debt, 3150125, 0.001, "BBD: Schulden am Ende");
+
+const dca = BN.calc.dca.run({});
+near(dca.btc, 0.2839, 0.01, "DCA 500 €/Monat, 10 Jahre: BTC");
+near(dca.valueEnd, 356355, 0.02, "DCA: Endwert");
+
+const fire = BN.calc.fire.run({});
+ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
+
+const ent = BN.calc.entnahme.run({});
+near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am Ende");
+
+const hh = BN.calc.haushalt.run({});
+ok(hh.reachYear === 2051, "Haushaltsplan: Geld reicht bis 2051 (wie Referenz)", hh.reachYear);
+near(hh.rows[0].etfValue, 140049, 0.0005, "Haushaltsplan: ETF 2027 (Jahressparbetrag zum Jahresbeginn)");
+// Haushalt mit Partner (Beispiel der Referenz: Partner 42, 0,01 BTC, 25 €/Monat, hört mit 58 auf, Rente 900 € ab 67)
+const hp = BN.calc.haushalt.run({ partner: true });
+ok(hp.retireYear === 2042, "Partner: gemeinsamer Ruhestand erst, wenn beide aufgehört haben (2042)", hp.retireYear);
+ok(hp.reachYear === 2076 && hp.ok, "Partner: Geld reicht bis Planende 2076", hp.reachYear);
+near(hp.wealthRetire, 754497, 0.01, "Partner: Vermögen zum Ruhestand");
+near(hp.rows.find(r => r.year === 2041).etfValue, 351370, 0.0005, "Partner: ETF-Sparrate läuft bis zum gemeinsamen Ruhestand");
+near(hp.rows.find(r => r.year === 2027).btc, 0.0810, 0.01, "Partner: Bitcoin beider Personen");
+ok(Math.abs(hp.incomeShare - 0.52) < 0.01, "Partner: Renten und Miete decken 52 %", hp.incomeShare);
+// Crash-Modell (Referenz: BBD-Standardplan, −75 % im Jahr 2027 → höchster LTV 241,4 % im Jahr 2028; Vorlage 2022: 248,3 % im Jahr 2027)
+const cr = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] });
+ok(cr.maxLtv.year === 2028, "Crash 2027: höchster LTV im Jahr 2028", cr.maxLtv.year);
+near(cr.maxLtv.v, 2.414, 0.015, "Crash 2027: höchster LTV");
+const c22 = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.77, recovery: 2 }] });
+near(c22.maxLtv.v, 2.483, 0.015, "Crash wie 2022: höchster LTV im Crashjahr");
+ok(m.price(2031, { model: "cycle", crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] }, "EUR") === m.price(2031, { model: "cycle" }, "EUR"), "Nach der Erholung wieder Modellkurs");
+// Entnahmeplan mit Lebensereignis (Referenz: Wohnung 60.000 € im Jahr 2038 → Rest 0,2002 BTC)
+const ew = BN.calc.entnahme.run({ events: [{ type: "ausgabe", year: 2038, amount: 60000 }] });
+near(ew.rows.find(r => r.year === 2038).gross, 100000, 1e-9, "Ereignis: Entnahme 2038 = 40.000 + 60.000");
+near(ew.rows[ew.rows.length - 1].btc, 0.2002, 0.02, "Ereignis: Rest am Ende");
+const ee = BN.calc.entnahme.run({ events: [{ type: "einnahme", year: 2038, amount: 100000 }] });
+ok(ee.rows.find(r => r.year === 2038).sold === 0 && ee.rows[ee.rows.length - 1].btc > ent.rows[ent.rows.length - 1].btc, "Einmalige Einnahme deckt den Bedarf, Rest wird angelegt");
+// Zyklusmodell: Jahreskurse der Referenzrechnung (EUR, Entnahmeplan 2030–2049), Abweichung inkl. Wechselkurs < 1,2 %
+const REF = { 2030: 222494, 2033: 800829, 2035: 731397, 2039: 1720296, 2042: 3260589, 2045: 7368395, 2047: 6976068, 2049: 13157808 };
+for (const y in REF) near(m.price(+y, { model: "cycle" }, "EUR"), REF[y], 0.012, "Zykluskurs " + y);
+
+// ---------------------------------------------------------------- Indikatoren
+const ind = BN.indicators.today();
+near(ind.total, 4.83, 0.01, "Gesamtsignal");
+ok(/Kaufzone/.test(JSON.stringify(ind.level)), "Gesamtsignal = Kaufzone", ind.level);
+
+// ---------------------------------------------------------------- Buchungsliste, FIFO und Steuer (DE)
+const L = BN.ledger;
+const txs = [
+  { id: "a", type: "buy", date: "2024-01-15", wallet: "boerse", btc: 1, fiat: 40000, cur: "EUR" },
+  { id: "b", type: "buy", date: "2025-03-01", wallet: "boerse", btc: 1, fiat: 80000, cur: "EUR" },
+  { id: "c", type: "transfer", date: "2025-04-01", wallet: "boerse", toWallet: "hw", btc: 0.5, feeBtc: 0 },
+  { id: "d", type: "sell", date: "2025-06-01", wallet: "boerse", btc: 1, fiat: 90000, cur: "EUR" }
+];
+const res = L.compute(txs, { cur: "EUR" });
+near(res.total, 1, 1e-9, "Bestand nach Verkauf");
+near(res.balances.hw, 0.5, 1e-9, "Umbuchung auf Hardware-Wallet");
+ok(res.lots.some(l => l.wallet === "hw" && l.acquired === "2024-01-15"), "Umbuchung behält Kaufdatum (FIFO-Kette)");
+// Verkauf 1 BTC aus der Börse: 0,5 aus Kauf a (steuerfrei, > 1 Jahr) + 0,5 aus Kauf b (steuerpflichtig)
+const ty = L.taxYear(res, 2025, { country: "DE" });
+near(ty.freeGain, 45000 - 20000, 1e-9, "DE: steuerfreier Gewinn aus Altposten");
+near(ty.taxableGain, 45000 - 40000, 1e-9, "DE: steuerpflichtiger Gewinn aus Neuposten");
+// Haltefrist: genau ein Jahr ist noch steuerpflichtig, einen Tag später steuerfrei
+ok(!L.isFree("2024-01-15", "2025-01-15", { country: "DE" }), "DE: Verkauf nach genau 1 Jahr steuerpflichtig");
+ok(L.isFree("2024-01-15", "2025-01-16", { country: "DE" }), "DE: Verkauf nach 1 Jahr + 1 Tag steuerfrei");
+ok(L.freeFrom("2024-02-29", { country: "DE" }) === "2025-02-28", "DE: Schalttag-Regel (§ 188 Abs. 3 BGB)");
+// Freigrenze: Gewinn unter 1.000 € steuerfrei, ab 1.000 € voll steuerpflichtig
+const small = L.compute([{ id: "x", type: "buy", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1000, cur: "EUR" },
+  { id: "y", type: "sell", date: "2025-02-01", wallet: "w", btc: 1, fiat: 1999, cur: "EUR" }], { cur: "EUR" });
+ok(L.taxYear(small, 2025, { country: "DE" }).tax === 0, "DE: Freigrenze 999 € Gewinn");
+const big = L.compute([{ id: "x", type: "buy", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1000, cur: "EUR" },
+  { id: "y", type: "sell", date: "2025-02-01", wallet: "w", btc: 1, fiat: 2000, cur: "EUR" }], { cur: "EUR" });
+ok(L.taxYear(big, 2025, { country: "DE" }).tax > 0, "DE: 1.000 € Gewinn voll steuerpflichtig");
+// Überverkauf erzeugt eine Warnung
+const over = L.compute([{ id: "s", type: "sell", date: "2025-01-01", wallet: "w", btc: 1, fiat: 1, cur: "EUR" }], { cur: "EUR" });
+ok(over.warnings.length === 1, "Warnung bei Verkauf ohne Bestand");
+
+// ---------------------------------------------------------------- Bitvavo-Import (Aufbau wie echter Export 2025, Werte erfunden)
+const C = BN.csvimport;
+const bv = [
+  "Timezone,Date,Time,Type,Currency,Amount,Quote Currency,Quote Price,Received / Paid Currency,Received / Paid Amount,Fee currency,Fee amount,Status,Transaction ID,Address",
+  "Europe/Berlin,2025-03-01,09:00:00,deposit,EUR,500,,,,,EUR,0,Completed,00000000-0000-0000-0000-000000000001,",
+  "Europe/Berlin,2025-03-01,09:05:00.120,buy,BTC,0.00498750,EUR,80000,EUR,-400.00,EUR,0.99999999,Completed,00000000-0000-0000-0000-000000000002,",
+  "Europe/Berlin,2025-03-02,10:00:00,buy,BTC,0.00099750,EUR,100000,EUR,-100.00,EUR,0.25,Completed,00000000-0000-0000-0000-000000000003,",
+  "Europe/Berlin,2025-03-02,10:00:01,rebate,EUR,0.04,,,,,,,Completed,00000000-0000-0000-0000-000000000004,",
+  "Europe/Berlin,2025-03-03,12:00:00,withdrawal,BTC,-0.005985,,,,,BTC,0.0000063,Completed,00000000-0000-0000-0000-000000000005,bc1qexampleexampleexampleexampleexample0",
+  "Europe/Berlin,2025-03-04,12:00:00,buy,BTC,0.001,EUR,90000,EUR,-90.00,EUR,0.2,Canceled,00000000-0000-0000-0000-000000000006,"
+].join("\n");
+const bt = C.parse(bv);
+ok(C.detect(bt.header) === "bitvavo", "Bitvavo-Export erkannt", C.detect(bt.header));
+const bres = C.convert(bt, C.autoMap(bt.header, "bitvavo"), { template: "bitvavo", wallet: "bv", today: "2026-12-20", withdrawals: "transfer", otherWallet: "hw" });
+const bbuys = bres.txs.filter(t => t.type === "buy");
+ok(bbuys.length === 2, "Bitvavo: 2 abgeschlossene Käufe (abgebrochener übersprungen)", bbuys.length);
+ok(bbuys[0].fiat === 400 && bbuys[1].fiat === 100, "Bitvavo: bezahlter Betrag enthält die Gebühr schon (nicht doppelt)", bbuys.map(t => t.fiat));
+const bw = bres.txs.find(t => t.type === "transfer");
+ok(bw && Math.abs(bw.btc - 0.0059787) < 1e-9 && bw.feeBtc === 0.0000063, "Bitvavo: Auszahlung = Menge − Netzwerkgebühr", bw);
+const bl = L.compute(bres.txs, { cur: "EUR" });
+ok(bl.warnings.length === 0 && Math.abs((bl.balances.bv || 0)) < 1e-9, "Bitvavo: Börse nach Auszahlung leer, keine Warnung", [bl.balances, bl.warnings.length]);
+
+// ---------------------------------------------------------------- Plan-Check: Entnahme/BBD und Ziel
+const PT = BN.plantarget;
+const ePlan = { id: "e", type: "entnahme", name: "e", created: "2026-12-01", inputs: {} };
+const eT = PT.target(ePlan, {});
+ok(eT.anchor && eT.withdraw && eT.startBtc === 1, "Plan-Check: Entnahmeplan vergleicht ab Planbestand", [eT.anchor, eT.startBtc]);
+const eTx = [{ id: "a", type: "buy", date: "2026-10-02", wallet: "w", btc: 0.2, fiat: 15000, cur: "EUR" }, { id: "b", type: "sell", date: "2026-12-05", wallet: "w", btc: 0.05, fiat: 2000, cur: "EUR" }];
+const eC = PT.compare(eT, PT.actualFromTxs(eTx, PT.addMonths(eT.start, -1), "2026-12", "EUR"), { upTo: "2026-12" });
+ok(Math.abs(eC.ist - 0.95) < 1e-9, "Plan-Check: Ist = Planbestand + Bewegungen seit Start", eC.ist);
+ok(eC.total === 1 && eC.kept === 0, "Plan-Check: Verkauf über der geplanten Entnahme wird erkannt", [eC.kept, eC.total]);
+const eG = PT.goal(ePlan, eT, eC);
+ok(eG && eG.kind === "reach", "Plan-Check: Entnahme-Ziel = wie lange es reicht", eG);
+const bT = PT.target({ id: "b", type: "bbd", name: "b", created: "2026-12-01", inputs: {} }, {});
+ok(bT.months.length > 0 && bT.startBtc === 2, "Plan-Check: BBD-Plan hat eine Soll-Reihe", bT.months.length);
+const dPlan = PT.demo.plan(), dT = PT.target(dPlan, {}), dC = PT.compare(dT, PT.actualFromTxs(PT.demo.txs("2026-12-20"), PT.addMonths(dT.start, -1), "2026-12", "EUR"), { upTo: "2026-12" });
+const dG = PT.goal(dPlan, dT, dC);
+ok(dC.diffBtc < 0 && dG.kind === "accumulate" && dG.delay > 0, "Plan-Check: Rückstand verschiebt das Ziel nach hinten", dG);
+const aG = PT.goal(dPlan, dT, Object.assign({}, dC, { ist: dC.soll + 0.2 }));
+ok(aG.delay < 0, "Plan-Check: Vorsprung erreicht das Ziel früher", aG);
+
+// Stress-Test wie die Referenz (Entnahme-Standardplan: Crash im Startjahr 2030 → reicht bis 2031, bei 30.000 € bis 2034;
+// Belastungsgrenze „kein Puffer“ im Jahr 2028, weil der Absturz zum Vorjahreskurs zählt)
+const EN = BN.calc.entnahme, crashAt = (y, d, extra) => EN.run(Object.assign({ crashes: [{ year: y, depth: d, recovery: 4 }] }, extra || {}));
+ok(crashAt(2030, 0.75).reachYear === 2031, "Stress: Crash im Startjahr, reicht bis 2031", crashAt(2030, 0.75).reachYear);
+ok(crashAt(2030, 0.75, { need: 30000 }).reachYear === 2034, "Stress: 30.000 €, reicht bis 2034", crashAt(2030, 0.75, { need: 30000 }).reachYear);
+ok(!crashAt(2028, 0.02).ok && crashAt(2028, 0.5, { need: 30000 }).ok && !crashAt(2028, 0.6, { need: 30000 }).ok, "Stress: Belastungsgrenze 2028 (kein Puffer / gut −55 %)");
+near(m.priceUSD(2030, { model: "cycle", crashes: [{ year: 2030, depth: 0.75, recovery: 4 }] }), 0.25 * m.priceUSD(2029, { model: "cycle" }), 1e-9, "Crash: −75 % zum Vorjahreskurs");
+// FIRE: Sparrate für den Ernstfall (−75 % im Ausstiegsjahr); Referenz 133 €, eigene Rechnung 126 €, 0,1 BTC → 0
+near(BN.calc.fire.crashRate({}), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
+ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
+{ // Referenz-Annahmen (Inflation aus, Sicherheitsfaktor 1,2): Referenz zeigt 75 / 132 €, Modell liegt ~1–2 % höher
+  const ref = { inflation: 0, safety: 1.2 }, r = BN.calc.fire.run(ref), plain = BN.calc.fire.run({ inflation: 0 });
+  near(r.needRate, 75, 0.04, "FIRE: Sparrate mit Referenz-Annahmen", r.needRate);
+  near(BN.calc.fire.crashRate(ref), 132, 0.03, "FIRE: Ernstfall mit Referenz-Annahmen");
+  near(r.needRate / plain.needRate, 1.2, 0.03, "FIRE: Sicherheitsfaktor hebt die Sparrate etwa um den Faktor");
+  ok(r.endValue > plain.endValue * 2 && r.ok, "FIRE: Sicherheitsfaktor bleibt als Reserve übrig, entnommen wird der echte Bedarf", [r.endValue, plain.endValue]);
+}
+
+{ // FIRE mit ETF und Miete
+  const FI = BN.calc.fire, X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: 2030, age: 40, endAge: 60, needMonthly: 1000, inflation: 0, saveRate: 0, btc: 0, tax: "CH" }, o || {}));
+  const a = X({ etf: 100000, etfSave: 100, etfReturn: 0 });
+  // 3 Sparjahre (2027–2029) à 1.200 €, dann 12.000 € im Jahr
+  ok(a.etfAtRetire === 103600 && a.valueAtRetire === 103600 && a.totals.savedEtf === 3600, "FIRE: ETF-Depot zum Ausstieg", a.etfAtRetire);
+  ok(a.brokeYear === 2038 && Math.abs(a.rows.find(r => r.year === 2030).etfValue - 91600) < 1e-6, "FIRE: Entnahme aus dem ETF-Depot", a.brokeYear);
+  ok(X({ etf: 100000, etfReturn: 0, rent: 500 }).rows.find(r => r.year === 2030).net === 6000, "FIRE: Miete senkt die Entnahme ab dem Ausstieg");
+  ok(X({ rent: 1000 }).ok && X({ rent: 1000 }).rows[0].rent === 0, "FIRE: Miete deckt den Bedarf, vor dem Ausstieg zählt sie nicht");
+  const rI = i => X({ rent: 1000, rentIndex: i, inflation: 2, needBase: "today" }).ok; ok(rI(true) && !rI(false), "FIRE: Miete mit und ohne Inflation");
+  const b = X({ btc: 1, etf: 12000, etfReturn: 0, exitYear: 2027 });
+  ok(b.rows[0].sold === 0 && b.rows[1].sold > 0 && b.rows[1].fromEtf === 0, "FIRE: erst ETF, dann Bitcoin", b.rows.slice(0, 2));
+  // 100.000 € verdoppeln sich bis zum Ausstieg: halber Gewinnanteil, 18,5 % darauf
+  const t = X({ tax: "DE", etf: 100000, etfReturn: (Math.pow(2, 1 / 3) - 1) * 100 }).rows.find(r => r.year === 2030);
+  near(t.tax, 12000 / (1 - 0.185 / 2) - 12000, 1e-6, "FIRE: Steuer auf ETF-Gewinne", t.tax);
+  const need = o => FI.run(Object.assign({}, o)).needRate;
+  ok(need({ etf: 50000 }) < need({}) && need({ rent: 1000 }) < need({}) && need({ etfSave: 200 }) < need({}), "FIRE: ETF und Miete senken die nötige Sparrate", [need({}), need({ etf: 50000 }), need({ rent: 1000 }), need({ etfSave: 200 })]);
+}
+{ // Angaben aus dem Gesamtvermögen für die Rechner
+  const T = new Date("2026-12-21T12:00:00Z"), q = items => BN.vermoegen.forCalc({ items }, T, c => (c === "EUR" ? 1 : c === "USD" ? 0.5 : NaN));
+  ok(JSON.stringify(q([])) === '{"etf":null,"etfSave":null,"rent":null,"konto":null}', "Rechnerwerte: ohne Einträge leer", q([]));
+  const P = (start, end) => ({ type: "etf", value: 1000, plan: { amount: 100, start, end } });
+  const r = q([P("2025-01", null), P("2025-01", "2026-12"), P("2025-01", "2026-11"), P("2027-01", null), { type: "etf", units: 10, lastPrice: 100, lastCur: "USD" }, { type: "etf", units: 10, lastPrice: 100, lastCur: "JPY", value: 700 },
+    { type: "immobilie", rent: 600 }, { type: "immobilie", rent: 150 }, { type: "immobilie" }, { type: "konto", value: 5000 }, { type: "kredit", balance: 9 }]);
+  ok(r.etf === 5200 && r.etfSave === 200 && r.rent === 750 && r.konto === 5000, "Rechnerwerte: Depots, laufende Sparpläne, Miete, Konten", r);
+}
+
+// Steuerplaner: Verlustvortrag, Rücktrag und Erträge (DE)
+const TX = (id, type, date, btc, fiat, w) => ({ id, type, date, wallet: w || "w", btc, fiat, cur: "EUR" });
+const lossTx = [TX("a", "buy", "2023-01-10", 1, 20000), TX("b", "sell", "2023-06-01", 0.1, 3000),   // 2023: +1.000 steuerpflichtig
+  TX("c", "buy", "2024-01-10", 1, 40000), TX("d", "sell", "2024-03-01", 0.9, 18000),                    // FIFO aus Posten a (2023) → steuerfrei? nein, a ist > 1 Jahr alt erst ab 11.01.2024 → frei
+  TX("e", "sell", "2024-06-01", 0.5, 10000),                                                             // Posten c: 0,5 × 40.000 = 20.000 Einstand → −10.000 Verlust
+  TX("f", "buy", "2025-01-05", 1, 10000, "w2"), TX("g", "sell", "2025-05-01", 0.5, 5500, "w2")];       // 2025: +500 → unter Freigrenze, Vortrag bleibt
+const LR = L.compute(lossTx, { cur: "EUR" }), DE = { country: "DE", rate: 26 };
+const y23 = L.taxYear(LR, 2023, DE), y24 = L.taxYear(LR, 2024, DE), y25 = L.taxYear(LR, 2025, DE);
+near(y24.taxableGain, -10000, 1e-9, "Verlust: 2024 steuerpflichtiger Verlust");
+ok(y24.loss.back === 1000 && y23.taxBase === 0 && y23.tax === 0, "Verlust: Rücktrag ins Vorjahr löscht 2023", [y24.loss.back, y23.taxBase]);
+near(y24.loss.carryOut, 9000, 1e-9, "Verlust: Rest als Vortrag");
+ok(y25.loss.carryIn === 9000 && y25.loss.carryOut === 9000 && y25.freigrenzeApplied, "Verlust: Jahr unter Freigrenze lässt Vortrag stehen", y25.loss);
+const noBack = L.taxYear(LR, 2023, { country: "DE", rate: 26, lossBack: false });
+near(noBack.tax, 260, 1e-9, "Verlust: ohne Rücktrag bleibt 2023 steuerpflichtig");
+const bigL = L.compute(lossTx.concat([TX("i", "buy", "2026-02-01", 1, 50000, "w3"), TX("j", "sell", "2026-05-01", 0.5, 31000, "w3")]), { cur: "EUR" });
+const y26 = L.taxYear(bigL, 2026, DE);
+ok(Math.abs(y26.taxBase - 0) < 1e-9 && Math.abs(y26.loss.carryOut - 3000) < 1e-9, "Verlust: Vortrag mindert späteren Gewinn (6.000 − 9.000)", y26.loss);
+const pre = L.taxYear(L.compute([TX("a", "buy", "2026-01-02", 1, 10000), TX("b", "sell", "2026-03-01", 0.5, 8000)], { cur: "EUR" }), 2026, { country: "DE", rate: 25, lossCarry: 2000 });
+near(pre.tax, 250, 1e-9, "Verlust: Vortrag aus dem Steuerbescheid (3.000 − 2.000) × 25 %");
+const inc1 = L.compute([TX("s1", "income", "2026-02-01", 0.001, 100), TX("s2", "income", "2026-08-01", 0.001, 120)], { cur: "EUR" });
+const ti1 = L.taxYear(inc1, 2026, DE);
+ok(ti1.incomeValue === 220 && ti1.incomeFree && ti1.tax === 0, "Ertrag: 220 € unter der Freigrenze von 256 €", ti1);
+const inc2 = L.compute([TX("s1", "income", "2026-02-01", 0.001, 100), TX("s2", "income", "2026-08-01", 0.002, 200)], { cur: "EUR" });
+near(L.taxYear(inc2, 2026, DE).tax, 78, 1e-9, "Ertrag: 300 € ganz steuerpflichtig");
+ok(inc2.lots.length === 2 && inc2.lots[0].cost === 100 && L.isFree("2026-02-01", "2027-02-02", DE), "Ertrag: neuer Posten mit Wert als Einstand, 1 Jahr Haltefrist");
+ok(C.normalizeType ? C.normalizeType("Staking reward") === "income" && C.normalizeType("Gift") === "receive" : true, "Import: Staking als Ertrag, Geschenk als Erhalten");
+
+// ---------------------------------------------------------------- Unteres Band (einstellbar)
+ok(m.PL.floor === 0.3 && m.floorTxt() === "0,30×", "Unteres Band: Standard 0,30×", m.PL.floor);
+const fp25 = m.floorPrice(2030, "USD");
+ok(m.setFloor(0.35) === 0.35 && Math.abs(m.floorPrice(2030, "USD") / fp25 - 0.35 / 0.3) < 1e-9, "Unteres Band: Faktor ändert den Bodenkurs");
+ok(m.setFloor(5) === 0.35 && m.setFloor("x") === 0.35 && m.setFloor(0.333) === 0.33, "Unteres Band: ungültige Werte ignoriert, auf 2 Stellen gerundet");
+m.setFloor(m.FLOOR_DEFAULT);
+
+// ---------------------------------------------------------------- Chronik (Archiv der Live-Analyse)
+const CH = BN.CHRONIK, MK = BN.market;
+ok(Array.isArray(CH) && CH.length >= 50, "Chronik: mindestens 50 Ereignisse", CH && CH.length);
+ok(CH.every((e, i) => /^20(2[0-6])-\d\d-\d\dT/.test(e.time) && ["belastend", "stützend", "neutral"].includes(e.dir) && ["hoch", "mittel", "niedrig"].includes(e.impact) && e.title && e.text && (i === 0 || CH[i - 1].time <= e.time)),
+  "Chronik: Felder gültig und nach Datum sortiert");
+ok(!JSON.stringify(CH).toLowerCase().includes("nest"), "Chronik: keine Verweise auf die Referenz");
+const covid = MK.reaction(MK.dayOf("2020-03-08"), 14), etf = MK.priceAt(MK.dayOf("2024-01-10"));
+ok(covid < -0.2, "Chronik: Corona-Crash in den Wochenkursen sichtbar", covid);
+ok(etf > 35000 && etf < 55000, "Chronik: Kurs am ETF-Tag aus den Wochenkursen", etf);
+ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) === null, "Kurs außerhalb der Reihe: null");
+
+// ---------------------------------------------------------------- Sparplan nach Bewertung (Rückblick)
+{
+  const SD = BN.calc.smartdca, r = SD.run({ start: "2018-01", monthly: 100, strength: "normal" });
+  ok(r.rows[0].month === "2018-01" && r.fixed.invested === 100 * r.rows.length, "Bewertung: Monate und Einsatz", r.rows.length);
+  ok(Math.abs(r.smart.spent + r.smart.cash - r.fixed.invested) < 1e-6, "Bewertung: ausgegeben + Reserve = gleicher Einsatz");
+  ok(r.rows.every(x => x.cash >= -1e-9 && x.buy <= 300 + 1e-9), "Bewertung: nie mehr als die Reserve, höchstens 3×");
+  ok(SD.weight(1, "normal") === 1 && SD.weight(0.5, "normal") === 3 && Math.abs(SD.weight(2, "sanft") - 0.5) < 1e-12, "Bewertung: Gewichte");
+  ok(r.moreBtc > 0, "Bewertung: seit 2018 mehr Bitcoin als der feste Plan", r.moreBtc);
+  ok(SD.run({ start: "2005-03" }).rows[0].month === "2013-01", "Bewertung: Start frühestens 2013");
+}
+
+// ---------------------------------------------------------------- Gesamtvermögen
+{
+  const VM = BN.vermoegen, T = new Date(Date.UTC(2026, 11, 21));
+  const L = VM.loan({ balance: 100000, date: "2026-01", rate: 0, payment: 1000 }, T);
+  ok(L.now === 89000 && L.payoff === "2034-05", "Vermögen: Kredit ohne Zins", L);
+  const L2 = VM.loan({ balance: 100000, date: "2026-12", rate: 6, payment: 400 }, T);
+  ok(L2.never && L2.now === 100000, "Vermögen: Rate unter den Zinsen", L2);
+  near(VM.property({ value: 300000, date: "2024-12", growth: 2 }, T), 300000 * 1.02 ** 2, 0.002, "Vermögen: Immobilie mit 2 % im Jahr");
+  ok(VM.property({ value: 300000, date: "2020-01", growth: 0 }, T) === 300000, "Vermögen: Immobilie ohne Wertänderung bleibt");
+  near(VM.property({ buyPrice: 300000, buyDate: "2016-12", value: 0, date: "2026-12", growth: 3 }, T), 300000 * 1.03 ** 10, 0.003, "Vermögen: ohne Marktwert ab Kaufpreis und Kaufdatum");
+  const S = VM.summary({ target: 25, items: [{ type: "konto", value: 10000 }, { type: "etf", value: 5000, units: 10, lastPrice: 100, lastCur: "EUR" }, { type: "kredit", balance: 4000, date: "2026-12", rate: 0, payment: 100 }] }, 9000, T, () => 1);
+  ok(S.assets === 11000 && S.debt === 4000 && S.net === 16000 && Math.abs(S.share - 0.45) < 1e-9 && Math.abs(S.offTarget - 4000) < 1e-9, "Vermögen: Summe, Anteil, Abweichung vom Ziel", S);
+  const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
+
+  // Verlauf, auch rückwirkend
+  const at = (r, m) => r.find(x => x.month === m), P = () => 50000;
+  const house = { id: "h", type: "immobilie", buyPrice: 300000, buyDate: "2020-01", growth: 0 }, credit = { id: "k", type: "kredit", linkTo: "h", balance: 100000, date: "2026-12", rate: 0, payment: 1000 };
+  const E = { items: [{ id: "g", type: "konto", value: 20000 }, house, credit], history: {} }, sE = VM.summary(E, 100000, T, () => 1);
+  VM.remember(E, sE, T);
+  const tx = [{ id: "a", type: "buy", date: "2018-03-10", btc: 1, wallet: "w" }, { id: "b", type: "buy", date: "2024-05-10", btc: 1, wallet: "w" }];
+  const o = { btcNow: 100000, txs: tx, price: P }, r = VM.series(E, o, T);
+  ok(r[0].month === "2018-03" && r.length === 106 && r[105].net === sE.net && r[105].saved && !r[104].saved, "Verlauf: vom ersten Kauf bis zum heutigen Stand", [r[0], r.length, r[105]]);
+  ok(at(r, "2025-12").net === 100000 + 20000 + 300000 - 112000, "Verlauf: Bitcoin, Konto, Immobilie und zurückgerechneter Kredit", at(r, "2025-12"));
+  ok(at(r, "2019-12").net === 50000 + 20000 + 300000 - 183000 && at(r, "2020-01").net === at(r, "2019-12").net, "Verlauf: kein Sprung beim Immobilienkauf", at(r, "2019-12"));
+  ok(at(r, "2024-04").btc === 50000 && at(r, "2024-05").btc === 100000, "Verlauf: Bitcoin nach Bestand");
+  const own = VM.series({ items: [{ id: "h", type: "immobilie", buyPrice: 200000, buyDate: "2016-12", value: 400000, date: "2026-12", growth: 9 }], history: { "2026-12": { net: 400000, btc: 0 } } }, { price: P }, T);
+  near(at(own, "2021-11").net, 200000 * 2 ** (59 / 120), 0.003, "Verlauf: vom Kaufpreis gleichmäßig zum Marktwert");
+  const gap = VM.series({ items: [], history: { "2026-06": { net: 10000, btc: 0 }, "2026-12": { net: 16000, btc: 0 } } }, { price: P }, T);
+  ok(gap.map(x => x.net).join() === "10000,11000,12000,13000,14000,15000,16000" && gap.filter(x => x.saved).length === 2, "Verlauf: Lücken zwischen Ständen aufgefüllt", gap);
+  const late = VM.series({ items: [house], history: { "2026-11": { net: 5000, btc: 0, ids: [] }, "2026-12": { net: 305000, btc: 0, ids: ["h"] } } }, { price: P }, T);
+  ok(late.every(x => x.net === 305000), "Verlauf: später eingetragene Immobilie zählt rückwirkend", late.slice(-2));
+  const sold = VM.series({ items: [], history: { "2026-11": { net: 305000, btc: 0, ids: ["h"] }, "2026-12": { net: 310000, btc: 0, ids: [] } } }, { price: P }, T);
+  ok(sold[0].net === 305000 && sold[1].net === 310000, "Verlauf: gelöschte Posten ändern gespeicherte Stände nicht", sold);
+  ok(VM.series({ items: [] }, { price: P }, T).length === 0, "Verlauf: ohne Daten leer");
+
+  // ETF mit Buchungen
+  const F1 = { id: "e", type: "etf", units: 100, lastPrice: 100, lastCur: "EUR", date: "2026-10-31", hist: { p: { "2026-08": 40, "2026-09": 50, "2026-10": 80, "2026-11": 50 } },
+    txs: [{ id: "1", date: "2026-08-03", type: "buy", units: 10, fiat: 400 }, { id: "2", date: "2026-09-01", type: "buy", units: 20, fiat: 1000 }, { id: "3", date: "2026-11-02", type: "buy", units: 4, fiat: 200 }] };
+  const eu = d => VM.etfAt(F1, d, T, () => 1);
+  ok(eu("2026-12-21").units === 104 && eu("2026-12-21").base === 70 && VM.value(F1, T, () => 1) === 10400, "ETF: Buchungen vor dem Stand sind enthalten, spätere kommen dazu", eu("2026-12-21"));
+  ok(eu("2026-08-31").units === 80 && eu("2026-08-31").value === 3200 && eu("2026-07-31").units === 70, "ETF: früherer Bestand", eu("2026-08-31"));
+  const more = Object.assign({}, F1, { txs: F1.txs.concat({ id: "0", date: "2026-05-04", type: "buy", units: 30, fiat: 900 }) });
+  ok(VM.value(more, T, () => 1) === 10400, "ETF: nachgetragener alter Kauf ändert den Bestand heute nicht");
+  const only = { id: "e", type: "etf", lastPrice: 100, txs: [{ date: "2026-01-02", type: "buy", units: 10, fiat: 500 }, { date: "2026-02-02", type: "buy", units: 10, fiat: 800 }, { date: "2026-03-02", type: "sell", units: 15, fiat: 1500 }] };
+  const eg = VM.etfGain(only, T); ok(eg.units === 5 && eg.cost === 400 && eg.gain === 100 && eg.realized === 600 && eg.base === 0, "ETF: Einstand und Gewinn, älteste zuerst verkauft", eg);
+  ok(VM.etfGain(F1, T, () => 1).cost === 1600 && Math.abs(VM.etfGain(F1, T, () => 1).gain - 1800) < 1e-6, "ETF: Gewinn nur für gebuchte Stücke", VM.etfGain(F1, T, () => 1));
+  ok(VM.value(Object.assign({}, only, { lastPrice: null }), T) === 5 * 100, "ETF: ohne Kurs zählt der letzte gebuchte Preis");
+  ok(VM.etfAt(Object.assign({}, only, { lastCur: "USD" }), "2026-12-21", T, () => 0.5).value === 250, "ETF: Kurs in Dollar");
+  const plan = { type: "etf", plan: { id: "p", amount: 200, day: 15, start: "2026-09", end: null, last: null }, txs: [] }, days = [["2026-09-14", 40], ["2026-09-16", 50], ["2026-10-15", 80], ["2026-11-16", 100]];
+  const due = VM.planDue(plan, T, d => VM.dayPrice(days, d));
+  ok(due.txs.length === 4 && due.txs[0].date === "2026-09-16" && due.txs[0].units === 4 && due.txs[1].units === 2.5 && due.last === "2026-12", "Sparplan: Käufe am nächsten Handelstag", due);
+  plan.plan.last = "2026-12"; ok(VM.planDue(plan, T, d => VM.dayPrice(days, d)).txs.length === 0, "Sparplan: gelöschte Käufe kommen nicht wieder");
+  plan.plan.last = null; plan.plan.end = "2026-10"; ok(VM.planDue(plan, T, d => VM.dayPrice(days, d)).txs.length === 2 && VM.planDue(plan, T, () => null).txs.length === 0, "Sparplan: Ende, und ohne Kurs kein Kauf");
+  ok(VM.planDue({ plan: { id: "p", amount: 5, day: 28, start: "2026-12" } }, T, () => ({ price: 1 })).txs.length === 0, "Sparplan: Kauftag noch nicht erreicht");
+  const G = { items: [{ id: "g", type: "konto", value: 5000 }, F1], history: {} }; VM.remember(G, VM.summary(G, 0, T, () => 1), T);
+  const g = VM.series(G, { price: P, fx: () => 1 }, T);
+  ok(g[0].month === "2026-08" && g[0].net === 5000 + 3200 && g[4].net === 15400, "Verlauf: ETF aus Buchungen", g);
+}
+
+// ---------------------------------------------------------------- Steuer auf ETF
+{
+  const E = BN.etfTax, V = BN.vermoegen, T = new Date("2026-12-22T12:00:00Z"), eq = (a, b) => Math.abs(a - b) < 1e-6;
+  const row = (r, y) => r.rows.find(x => x.year === y);
+  ok(eq(E.rate({}), 0.26375) && Math.abs(E.rate({ church: 8 }) - 0.278186) < 1e-6 && Math.abs(E.rate({ church: 9 }) - 0.279951) < 1e-6, "ETF-Steuer: Sätze mit Soli und Kirchensteuer", [E.rate({ church: 8 }), E.rate({ church: 9 })]);
+  ok(E.allowance(2026, true) === 2000 && E.allowance(2022, false) === 801 && E.allowance(2022, true) === 1602, "ETF-Steuer: Pauschbetrag, bei Paaren gemeinsam");
+  ok(E.dueDate(2025) === "2026-01-02" && E.dueDate(2026) === "2027-01-04" && E.dueDate(2027) === "2028-01-03", "ETF-Steuer: erster Werktag des Folgejahres");
+  ok(eq(E.perShare(100, 120, 0, 2026), 2.24) && eq(E.perShare(100, 101, 0, 2026), 1) && E.perShare(100, 90, 0, 2026) === 0 && eq(E.perShare(100, 120, 1, 2026), 1.24) && E.perShare(100, 120, 3, 2026) === 0 && E.perShare(100, 120, 0, 2022) === 0, "Vorabpauschale je Stück: Basisertrag, Deckel, Ausschüttung, negativer Basiszins");
+  ok(eq(E.perShare(100, 99, 1.5, 2026), 0), "Vorabpauschale: Deckel ist Wertzuwachs samt Ausschüttung");
+  // 1.000 Stück, am 2.1.2025 zu 100 € gekauft; Kurse 100 → 110 → 120
+  const hist = { p: {}, y: { 2025: { d: "2025-01-02", a: 100, z: 110 }, 2026: { d: "2026-01-02", a: 110, z: 118 } }, d: {} };
+  const A = x => Object.assign({ id: "a", type: "etf", name: "World", lastPrice: 120, lastCur: "EUR", hist, txs: [{ id: "1", date: "2025-01-02", type: "buy", units: 1000, fiat: 100000 }] }, x);
+  const c = E.compute([A()], {}, T);
+  ok(eq(row(c, 2026).vp, 1771) && eq(row(c, 2026).taxable, 1239.7) && eq(row(c, 2026).tax, 239.7 * 0.26375) && row(c, 2025).tax === 0, "ETF-Steuer: Vorabpauschale 2025 zählt 2026", c.rows);
+  ok(eq(row(c, 2027).vp, 2464) && row(c, 2027).planned && !row(c, 2027).est && c.due === "2027-01-04", "ETF-Steuer: Ausblick auf das Folgejahr", row(c, 2027));
+  ok(row(E.compute([A()], { joint: true }, T), 2026).tax === 0 && eq(row(E.compute([A()], { joint: true }, T), 2026).left, 760.3), "ETF-Steuer: gemeinsamer Pauschbetrag auch für das Depot einer Person");
+  ok(eq(row(E.compute([A()], { capitalOther: 400 }, T), 2026).base, 639.7), "ETF-Steuer: andere Kapitalerträge verbrauchen den Pauschbetrag");
+  ok(eq(row(E.compute([A({ fund: "sonst" })], {}, T), 2026).taxable, 1771) && E.fundOf({ name: "Global Aggregate Bond" }) === "sonst" && E.fundOf({ name: "World" }) === "aktien", "ETF-Steuer: Fondsart");
+  const mai = E.position(A({ txs: [{ date: "2025-05-20", type: "buy", units: 1000, fiat: 100000 }] }), T);
+  ok(eq(mai.years[2025].vp, 1771 * 8 / 12), "Vorabpauschale: Kauf im Mai zählt 8/12", mai.years[2025]);
+  const s = E.sale([A()], {}, T, null, { a: { units: 500 } });
+  ok(eq(s.gain, 10000 - 885.5) && eq(s.taxable, (10000 - 885.5) * 0.7) && eq(s.taxNow, 0.26375 * (10000 - 885.5) * 0.7) && s.taxNext < 0, "ETF-Verkauf: angesetzte Vorabpauschale mindert den Gewinn, keine neue für verkaufte Stücke", s.gain);
+  const auto = E.position(A({ hist: Object.assign({}, hist, { d: { "2025-02-10": 1, "2026-02-10": 5 } }) }), T);
+  ok(eq(auto.years[2025].dist, 1000) && eq(auto.years[2025].vp, 771) && auto.years[2026].vp === 0 && eq(auto.years[2026].dist, 5000), "Ausschüttung: zählt selbst und mindert die Vorabpauschale", auto.years);
+  const hand = E.position(A({ hist: auto.it.hist, dists: [{ date: "2025-02-20", fiat: 500 }] }), T);
+  ok(eq(hand.years[2025].dist, 500) && eq(hand.years[2025].vp, 1271) && eq(hand.years[2026].dist, 5000), "Ausschüttung: Eintrag von Hand ersetzt die automatische des Jahres", hand.years);
+  const late = E.position(A({ hist: auto.it.hist, txs: [{ date: "2025-02-10", type: "buy", units: 10, fiat: 1000 }] }), T);
+  ok(late.years[2025].dist === 0, "Ausschüttung: Kauf am Ex-Tag bekommt nichts");
+  const loss = E.compute([A({ txs: A().txs.concat({ date: "2025-06-02", type: "sell", units: 500, fiat: 45000 }) })], {}, T);
+  ok(eq(row(loss, 2025).carryOut, 3500) && row(loss, 2026).lossUsed > 0 && row(loss, 2026).used === 0, "ETF-Steuer: Verlust geht ins Folgejahr, vor dem Pauschbetrag", loss.rows);
+  const base = A({ txs: [], units: 1000, date: "2026-10-01" }), b = E.position(base, T);
+  ok(eq(b.years[2026].vp, 2464) && b.years[2026].est && b.noCost === 1000 && eq(E.sale([base], {}, T, null, { a: { units: 100 } }).noCost, 100), "ETF-Steuer: Bestand ohne Buchung ist Schätzung, Gewinn unbekannt", b);
+  const known = E.position(Object.assign({}, base, { baseDate: "2026-07-01", basePrice: 90 }), T);
+  ok(eq(known.years[2026].vp, 1232) && !known.years[2026].est && known.cost === 90000, "ETF-Steuer: Kaufdatum und Kaufpreis für den Bestand ohne Buchung", known);
+  const today = Object.assign({}, base, { date: "2026-12-22", basePrice: 100 });
+  ok(eq(E.sale([today], {}, T, null, { a: { units: 1000 } }).gain, 20000), "ETF-Verkauf: am Stand-Tag kein doppelter Bestand");
+  ok(!E.position({ id: "x", type: "etf", value: 5000 }, T).ok && E.position(A({ hist: null }), T).years[2026].noPrice, "ETF-Steuer: ohne Stück oder Kurse keine Rechnung");
+  ok(E.compute([A({ hist: Object.assign({}, hist, { ref: "EUNL.DE" }) })], {}, T).next.est, "ETF-Steuer: Ersatzkurse machen die Rechnung zur Schätzung");
+  // Echte Kurse ersetzen geschätzte Sparplan-Käufe, eigene Buchungen bleiben
+  const j = { type: "etf", hist: { month: "2026-12", ref: "EUNL.DE", p: {} }, txs: [{ date: "2026-02-02", type: "buy", units: 9, fiat: 100, est: true, plan: "p" }, { date: "2026-02-02", type: "buy", units: 7, fiat: 100, est: true }, { date: "2026-02-02", type: "buy", units: 8, fiat: 100, plan: "p" }] };
+  ok(!V.histFresh(j, T), "Kurse: alter Stand ohne Jahreskurse wird neu geholt");
+  const r = V.applyHist(j, { cur: "EUR", ref: null, prices: { "2026-01-02": 10, "2026-02-02": 12.5, "2026-12-21": 15 }, dividends: { "2026-02-10": 0.2 } }, T);
+  ok(r.changed === 1 && j.txs.map(x => x.units).join() === "8,7,8" && !j.txs[0].est && j.txs[1].est && j.hist.y[2026].a === 10 && j.hist.y[2026].z === 15 && j.hist.p["2026-02"] === 12.5 && V.histFresh(j, T), "Kurse: geschätzte Sparplan-Käufe nachgerechnet", j);
+}
+
+// ---------------------------------------------------------------- Zusammenveranlagung: Freigrenze je Person
+{
+  const L = BN.ledger, D = (wallet, gain, y = 2025) => ({ date: y + "-06-01", acquired: y + "-01-05", wallet, btc: 1, cost: 0, proceeds: gain, gain });
+  const J = (owners, x) => Object.assign({ country: "DE", rate: 25, joint: true, owners }, x);
+  const T = (ds, R, y = 2025) => L.taxYear({ disposals: ds, incomes: [] }, y, R);
+  ok(T([D("w", 1900)], J({})).tax === 475, "Gemeinsam: Coins einer Person, nur eine Freigrenze");
+  ok(T([D("w", 1900)], J({ w: "ab" })).tax === 0 && T([D("w", 1900)], J({ w: "ab" })).freigrenzeApplied, "Gemeinsam: je zur Hälfte, 1.900 € frei");
+  ok(T([D("w", 2000)], J({ w: "ab" })).tax === 500, "Gemeinsam: ab 2.000 € zählt alles");
+  ok(T([D("w", 900), D("p", 1500)], J({ p: "b" })).tax === 375, "Gemeinsam: eine Person frei, die andere voll");
+  ok(T([D("w", 1190, 2023)], J({ w: "ab" }), 2023).tax === 0 && T([D("w", 1200, 2023)], J({ w: "ab" }), 2023).tax === 300, "Gemeinsam: bis 2023 zweimal 600 €");
+  ok(T([D("w", 1900)], J({ w: "ab" }, { joint: false })).tax === 475 && T([D("w", 1900)], J({ w: "ab" }, { country: "XX", rate: 25 })).tax === 475, "Gemeinsam: abgewählt oder anderes Land ohne Wirkung");
+  ok(T([D("w", -400), D("p", 1500)], J({ p: "b" })).taxBase === 1100, "Gemeinsam: Verlust im selben Jahr mindert den Gewinn der anderen Person");
+  const f = T([D("w", -400), D("p", 900)], J({ p: "b" }));
+  ok(f.tax === 0 && f.loss.carryOut === 400, "Gemeinsam: freier Gewinn verbraucht keinen Verlust", f.loss);
+  ok(T([D("p", 1500)], J({ p: "b" }, { lossCarry: 5000 })).taxBase === 1500 && T([D("p", 1500)], J({ p: "b" }, { lossCarryB: 500 })).taxBase === 1000, "Gemeinsam: Verlustvortrag nur für eigene Gewinne");
+  const I = R => L.taxYear({ disposals: [], incomes: [{ date: "2025-02-01", wallet: "w", value: 500 }] }, 2025, R).tax;
+  ok(I(J({ w: "ab" })) === 0 && I(J({})) === 125, "Gemeinsam: Freigrenze für Erträge je Person");
+}
+
+// ---------------------------------------------------------------- Freigrenze und Marktdaten
+{
+  const L = BN.ledger, DE = { country: "DE", freigrenze: 1000 };
+  ok(L.freigrenze(DE, 2023) === 600 && L.freigrenze(DE, 2024) === 1000, "Freigrenze: 600 € bis 2023, 1.000 € seit 2024");
+  ok(L.freigrenze({ country: "DE", freigrenze: 800 }, 2023) === 800, "Freigrenze: eigener Wert gilt für alle Jahre");
+  const MM = ctx.BN_MARKET, keep = MM.weekly;
+  MM.weekly = keep.slice(0, -1).concat([keep[keep.length - 1].slice(0, 2).concat([null], keep[keep.length - 1].slice(3))]);
+  const now = BN.market.weekly().slice(-1)[0];
+  ok(now.mvrv === null, "Markt: fehlender MVRV bleibt leer statt 0", now);
+  MM.weekly = keep;
+}
+
+console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
+process.exit(fails ? 1 : 0);
