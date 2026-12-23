@@ -602,6 +602,10 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   near(P.yearly(b, "flat", T) + 1, 1, 1e-9, "Ausblick: gleicher Kurs heißt 0 % im Jahr");
   const g = P.reach(run([{ type: "etf", value: 0, plan: { amount: 1000, day: 1, start: "2027-01" } }]), 24000);
   ok(g.flat === "2028-12" && g.mid === "2028-12" && P.reach(b, 1e12).mid === null && P.reach(b, 1).flat === "2026-12", "Ausblick: Monat, in dem das Ziel erreicht ist", g);
+  const nom = run([{ type: "sonstiges", value: 10000 }], { btc: 1, months: 240 }), re = P.real(nom, 2, T), f = Math.pow(1.02, -(end("2046-12") - T) / (365.25 * 864e5));
+  ok(eq(last(re).by.sonstiges, 10000 * f) && P.CASES.every(c => eq(last(re).net[c], last(nom).net[c] * f, 1e-3) && last(re).price[c] === last(nom).price[c]) && re[0] === nom[0], "Ausblick: heutige Kaufkraft kürzt Beträge, nicht den Kurs und nicht heute", last(re).by);
+  ok(P.real(nom, 0, T).every((x, i) => eq(x.net.mid, nom[i].net.mid)), "Ausblick: 0 % Inflation ändert nichts");
+  ok(P.reach(P.real(run([{ type: "etf", value: 0, plan: { amount: 1000, day: 1, start: "2027-01" } }]), 2, T), 24000).flat > "2028-12", "Ausblick: Ziel in heutiger Kaufkraft wird später erreicht");
   ok(eq(P.avgBuy([{ type: "buy", date: "2026-01-05", fiat: 600 }, { type: "buy", date: "2025-12-23", fiat: 999 }, { type: "sell", date: "2026-02-01", fiat: 50 }, { type: "buy", date: "2026-12-23", fiat: 600, cur: "EUR" }], T), 100), "Ausblick: Schnitt der Käufe aus zwölf Monaten");
 }
 

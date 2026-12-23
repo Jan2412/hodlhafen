@@ -484,30 +484,32 @@
       var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
       if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
       var all = P.run(D, { btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur }, T);
+      if (o.real) all = P.real(all, o.inflation, T);
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
     function setOutlook(k, v) { D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
     var CASE = { flat: "Kurs wie heute", low: "Unteres Band", mid: "Median" };
     function outlookPart(X, b) {
       var P = BN.prognose, o = X.o, rows = X.rows, z = rows[rows.length - 1], cs = X.span ? P.CASES : ["flat"], T = new Date(), pc = function (v) { return F().num(v, 0) + "\u00a0%"; };
-      var box = h("div", { class: "vm-out" }, [h("h3", {}, ["Ausblick bis " + mTxt(z.month)])]), g = [];
-      var inp = function (k, def) { var v = {}; v["vm-o-" + k] = o[k] || (k === "etfReturn" ? 0 : null); return h("div", {}, [h("label", { for: "f-vm-o-" + k }, [def.label]), BN.ui.input(Object.assign({ id: "vm-o-" + k }, def), v, function (id, x) { setOutlook(k, x); })]); };
-      box.appendChild(h("p", {}, [X.span ? "Bleibt der Bitcoin-Kurs wie heute, hast du dann " + show(z.net.flat) + " Nettovermögen. Folgt er dem unteren Band des Kursmodells, sind es " + show(z.net.low) + "." : "Mit deinen Angaben hast du dann " + show(z.net.flat) + " Nettovermögen."]));
-      g.push(inp("goal", money("Dein Ziel beim Nettovermögen")));
+      var box = h("div", { class: "vm-out" }, [h("h3", {}, ["Ausblick bis " + mTxt(z.month)])]), g = [], nw = o.real ? " Nettovermögen in heutiger Kaufkraft." : " Nettovermögen.";
+      var inp = function (k, def) { var v = {}; v["vm-o-" + k] = o[k] || (def.type === "pct" ? 0 : null); return h("div", {}, [h("label", { for: "f-vm-o-" + k }, [def.label]), BN.ui.input(Object.assign({ id: "vm-o-" + k }, def), v, function (id, x) { setOutlook(k, x); })]); };
+      box.appendChild(h("p", {}, [X.span ? "Bleibt der Bitcoin-Kurs wie heute, hast du dann " + show(z.net.flat) + nw + " Folgt er dem unteren Band des Kursmodells, sind es " + show(z.net.low) + "." : "Mit deinen Angaben hast du dann " + show(z.net.flat) + nw]));
+      g.push(inp("goal", money(o.real ? "Dein Ziel in heutiger Kaufkraft" : "Dein Ziel beim Nettovermögen")));
       var etf = D.items.some(function (x) { return x.type === "etf"; }); if (etf) g.push(inp("etfReturn", { type: "pct", label: "ETF-Rendite pro Jahr (Annahme)", dec: 1, min: -10, max: 20 }));
       var sv = inp("btcSave", money("Bitcoin-Sparrate im Monat")), avg = b.src === "ledger" ? Math.round(P.avgBuy(BN.ledger.store.txs(), T)) : 0;
       if (avg > 0) sv.appendChild(Math.round(o.btcSave) === avg ? h("small", { class: "mine on" }, ["✓ Schnitt deiner Käufe aus 12 Monaten"]) : h("button", { type: "button", class: "mine", onclick: function () { setOutlook("btcSave", avg); } }, ["Schnitt aus 12 Monaten übernehmen: " + eur(avg)]));
-      g.push(sv); box.appendChild(h("div", { class: "vm-grid" }, g));
+      g.push(sv); g.push(inp("inflation", { type: "pct", label: "Inflation pro Jahr (Annahme)", dec: 1, min: 0, max: 20 })); box.appendChild(h("div", { class: "vm-grid" }, g));
+      box.appendChild(h("p", {}, [BN.ui.input({ id: "vm-o-real", type: "check", label: "Beträge in heutiger Kaufkraft zeigen" }, { "vm-o-real": o.real }, function (id, v) { setOutlook("real", v); })]));
 
       if (X.reach) box.appendChild(BN.ui.kpis(cs.map(function (c) {
         var m = X.reach[c], done = m === rows[0].month;
         return { label: X.span ? "Ziel erreicht: " + CASE[c] : "Ziel erreicht", value: done ? "schon heute" : m ? m.slice(0, 4) : "nicht bis " + X.until.slice(0, 4), sub: done ? null : m ? "im " + BN.calc.dca.MONTHS[+m.slice(5, 7) - 1] : "mit diesen Angaben" };
       })));
 
-      var line = function (name, f, sub, cls) { return h("tr", { class: cls || "" }, [h("td", {}, [name])].concat(cs.map(function (c) { return h("td", {}, [f(c), sub ? h("small", {}, [sub(c)]) : null]); }))); };
+      var line = function (name, f, sub, cls) { return h("tr", { class: cls || "" }, [h("td", {}, [].concat(name))].concat(cs.map(function (c) { return h("td", {}, [f(c), sub ? h("small", {}, [sub(c)]) : null]); }))); };
       var sh = function (v) { var c = BN.state.cur; return F().short(v * BN.model.fx(c) / BN.model.fx("EUR"), c); }, body = [];
       if (X.span) {
-        body.push(line("Bitcoin-Kurs", function (c) { return sh(z.price[c]); }, function (c) { var y = P.yearly(rows, c, T); return c === "flat" ? "gleich" : (y < 0 ? "−" : "+") + pc(Math.abs(y)) + " im Jahr"; }));
+        body.push(line(["Bitcoin-Kurs", o.real ? h("small", {}, ["Inflation nicht abgezogen"]) : null], function (c) { return sh(z.price[c]); }, function (c) { var y = P.yearly(rows, c, T); return c === "flat" ? "gleich" : (y < 0 ? "−" : "+") + pc(Math.abs(y)) + " im Jahr"; }));
         body.push(line("Bitcoin", function (c) { return sh(z.btc[c]); }));
       }
       ["etf", "konto", "immobilie", "sonstiges", "kredit"].forEach(function (k) { if (D.items.some(function (x) { return x.type === k; })) body.push(line({ etf: "ETFs", konto: "Konten" }[k] || V().TYPES[k].plural, function () { return sh(k === "kredit" && z.by[k] > 0.5 ? -z.by[k] : z.by[k]); })); });
@@ -518,7 +520,9 @@
       var plans = V().forCalc(D, T, toEur).etfSave, n = [];
       n.push((plans ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
       n.push("Nicht enthalten sind anderes Sparen" + (D.items.some(function (x) { return x.type === "immobilie" && +x.rent > 0; }) ? ", Mieteinnahmen" : "") + " und Steuern beim Verkauf. Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
-      n.push("Die Inflation ist nicht abgezogen: Bei 2\u00a0% im Jahr sind " + show(100000) + " dann noch so viel wert wie heute " + show(100000 / Math.pow(1.02, o.years)) + ".");
+      var inf = F().num(o.inflation, 1) + "\u00a0% Inflation im Jahr";
+      n.push(o.real ? "Heutige Kaufkraft heißt: Alle Beträge im Ausblick sind um " + inf + " gekürzt, und auch dein Ziel gilt in heutigem Geld. Sparraten und Kreditraten bleiben im Betrag gleich und steigen nicht mit der Inflation." :
+        "Die Inflation ist nicht abgezogen: Bei " + inf + " sind " + show(100000) + " dann noch so viel wert wie heute " + show(100000 / Math.pow(1 + o.inflation / 100, o.years)) + ".");
       box.appendChild(h("p", { class: "mut sm" }, [n.join(" ")]));
       return box;
     }
@@ -563,7 +567,7 @@
         options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { legend: { labels: { filter: function (i) { return i.text !== "Ausblick: ETFs"; } } }, tooltip: { filter: function (c) { return c.dataIndex !== h0 - 1 || c.dataset.label.indexOf("Ausblick") < 0; }, callbacks: {
           title: function (t) { var i = t.length ? t[0].dataIndex : -1; return i < 0 ? "" : t[0].label + (i >= h0 ? " (Ausblick)" : all[i].saved ? "" : " (zurückgerechnet)"); },
           label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, fut ? 340 : 300));
-      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick. Die Fläche liegt zwischen gleichbleibendem Bitcoin-Kurs und dem unteren Band des Kursmodells. Den Median blendest du über die Legende ein, er liegt so hoch, dass alles andere flach aussieht."]));
+      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick" + (X.o.real ? " in heutiger Kaufkraft" : "") + ". Die Fläche liegt zwischen gleichbleibendem Bitcoin-Kurs und dem unteren Band des Kursmodells. Den Median blendest du über die Legende ein, er liegt so hoch, dass alles andere flach aussieht."]));
       if (est) {
         var has = function (f) { return D.items.some(f); }, fix = [];
         if (has(function (x) { return x.type === "konto"; })) fix.push("Konten");

@@ -7,7 +7,7 @@
   var DAY = 864e5, YEAR = 365.25 * DAY, MAX = 480;   // Ziel höchstens 40 Jahre weit suchen
   var GLIDE = 48;   // in so vielen Monaten läuft der heutige Kurs auf das Modell zu, sonst spränge er im ersten Monat
   var CASES = ["flat", "low", "mid"];
-  var DEFAULTS = { years: 0, goal: 0, etfReturn: 5, btcSave: 0 };
+  var DEFAULTS = { years: 0, goal: 0, etfReturn: 5, btcSave: 0, real: true, inflation: 2 };
   function V() { return BN.vermoegen; }
   function iso(d) { return d.toISOString().slice(0, 10); }
   function monthEnd(m) { return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)); }
@@ -69,6 +69,16 @@
     }
     return out;
   }
+  /* Dieselben Einträge in heutiger Kaufkraft: Beträge um die Inflation (% im Jahr) gekürzt. Der Bitcoin-Kurs bleibt, wie er dann notiert.
+     Ein Ziel, das man damit vergleicht, gilt ebenfalls in heutiger Kaufkraft. */
+  function real(rows, inflation, today) {
+    var t0 = (today || new Date()).getTime(), cut = function (o, f) { var x = {}; Object.keys(o).forEach(function (k) { x[k] = o[k] * f; }); return x; };
+    return rows.map(function (r, k) {
+      if (!k) return r;
+      var f = Math.pow(1 + (+inflation || 0) / 100, -(monthEnd(r.month) - t0) / YEAR);
+      return { month: r.month, by: cut(r.by, f), base: r.base * f, btc: cut(r.btc, f), net: cut(r.net, f), price: r.price };
+    });
+  }
   // Erster Monat je Kursannahme, in dem das Nettovermögen das Ziel erreicht; null = in der Zeit nicht
   function reach(rows, goal) {
     var out = {};
@@ -87,5 +97,5 @@
       return x && x.type === "buy" && x.date > from && x.date <= t && +x.fiat > 0 ? a + +x.fiat * (x.cur && x.cur !== "EUR" ? M.fx("EUR") / M.fx(x.cur) : 1) : a;
     }, 0) / 12;
   }
-  BN.prognose = { DEFAULTS: DEFAULTS, CASES: CASES, MAX: MAX, GLIDE: GLIDE, price: price, run: run, reach: reach, yearly: yearly, avgBuy: avgBuy };
+  BN.prognose = { DEFAULTS: DEFAULTS, CASES: CASES, MAX: MAX, GLIDE: GLIDE, price: price, run: run, real: real, reach: reach, yearly: yearly, avgBuy: avgBuy };
 })(typeof window !== "undefined" ? window : globalThis);
