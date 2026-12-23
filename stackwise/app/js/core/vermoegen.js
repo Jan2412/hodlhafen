@@ -12,14 +12,41 @@
   function ym(d) { return d.toISOString().slice(0, 7); }
   function monthsBetween(a, b) { return (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)); }
 
-  // Kredit: Restschuld am Stichtag, dann monatlich Zins drauf, Rate runter (Annuität)
+  /* Kredit: Restschuld am Stichtag, dann monatlich Zins drauf, Rate runter (Annuität). Optional am Posten:
+     fixEnd 'YYYY-MM' = letzter Monat der Zinsbindung, nextRate = Zins danach in %. Die Rate ändert sich dann so, dass die Restlaufzeit gleich bleibt.
+     Liegt der Stand im letzten Monat der Zinsbindung oder später, gelten Zins und Rate schon als die neuen.
+     extras [{id, date: 'YYYY-MM-DD', amount, yearly, until: 'YYYY-MM'}] = Sondertilgungen. Bis zum Monat des Stands sind sie darin enthalten.
+     Der Dienst rechnet genauso (server/vermoegen.py). */
+  function extraIn(it, m, upto) {
+    return (it.extras || []).reduce(function (a, x) {
+      var d = x.date || "", hit = d.length === 10 && (d.slice(0, 7) === m || (x.yearly && d.slice(5, 7) === m.slice(5, 7) && m > d.slice(0, 7) && (!x.until || m <= x.until)));
+      return hit && (!upto || m + d.slice(7) <= upto) ? a + (+x.amount || 0) : a;
+    }, 0);
+  }
+  function nextPay(bal, r, pay, r2) {
+    if (!(bal > 0)) return pay;
+    if (!(pay > bal * r)) return pay + bal * (r2 - r);
+    var n = r > 0 ? -Math.log(1 - bal * r / pay) / Math.log(1 + r) : bal / pay;
+    return r2 > 0 ? bal * r2 / (1 - Math.pow(1 + r2, -n)) : bal / n;
+  }
+  function loanStart(it, today) {
+    var from = (it.date || ym(today)).slice(0, 7);
+    return { m: from, from: from, bal: +it.balance || 0, r: (+it.rate || 0) / 100 / 12, pay: +it.payment || 0, interest: 0, sw: !!it.fixEnd && it.nextRate != null && it.nextRate !== "" && it.fixEnd > from };
+  }
+  function loanStep(s, it, upto) {   // einen Monat weiter
+    s.m = monthAdd(s.m, 1);
+    if (s.sw && s.m > it.fixEnd) { var r2 = (+it.nextRate || 0) / 100 / 12; s.sw = false; s.pay = nextPay(s.bal, s.r, s.pay, r2); s.r = r2; }
+    s.interest += s.bal * s.r;
+    s.bal = Math.max(0, Math.max(0, s.bal * (1 + s.r) - s.pay) - extraIn(it, s.m, upto));
+    return s;
+  }
   function loan(it, today) {
-    var bal = +it.balance || 0, r = (+it.rate || 0) / 100 / 12, pay = +it.payment || 0, from = (it.date || ym(today)).slice(0, 7), now = ym(today);
-    var n = Math.max(0, monthsBetween(from, now));
-    for (var i = 0; i < n && bal > 0; i++) bal = Math.max(0, bal * (1 + r) - pay);
-    var end = null, b = bal, k = 0;
-    if (b > 0 && pay > b * r) { while (b > 0 && k < 1200) { b = Math.max(0, b * (1 + r) - pay); k++; } var y = +now.slice(0, 4), m = +now.slice(5, 7) + k; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12) + 1; end = y + "-" + (m < 10 ? "0" : "") + m; }
-    return { now: bal, payoff: end, never: bal > 0 && !(pay > bal * r) };
+    var s = loanStart(it, today), now = ym(today), t = isoDay(today);
+    while (s.m < now && s.bal > 0) loanStep(s, it, t);
+    var bal = s.bal, r = s.r, pay = s.pay, end = null, k = 0;
+    if (s.m === now && s.m > s.from) s.bal = Math.max(0, s.bal - extraIn(it, now) + extraIn(it, now, t));   // in diesem Monat noch geplant
+    if (bal > 0) { if (!(s.bal > 0)) end = now; while (s.bal > 0 && k < 1200) { loanStep(s, it); k++; } if (!end && (!(s.bal > 0) || pay > bal * r)) end = s.m; }
+    return { now: bal, payoff: end, never: bal > 0 && !end, rate: r * 1200, pay: pay };
   }
   // Immobilie: zuletzt eingetragener Marktwert, optional mit fester jährlicher Wertänderung fortgeschrieben
   function property(it, today) {
@@ -158,7 +185,7 @@
   function loanAt(it, day, today) {
     var from = (it.date || ym(today)).slice(0, 7), n = monthsBetween(ym(day), from), bal = +it.balance || 0, r = (+it.rate || 0) / 100 / 12, pay = +it.payment || 0;
     if (n <= 0 || !(bal > 0)) return loan(Object.assign({}, it, { date: from }), day).now;
-    for (var i = 0; i < n; i++) bal = (bal + pay) / (1 + r);
+    for (var i = 0; i < n; i++) bal = (bal + pay + extraIn(it, monthAdd(from, -i))) / (1 + r);
     return bal;
   }
   // Immobilienwert auch vor dem eingetragenen Marktwert: vom Kaufpreis gleichmäßig dorthin, ohne Kaufpreis mit der Wertänderung zurück
@@ -238,5 +265,5 @@
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

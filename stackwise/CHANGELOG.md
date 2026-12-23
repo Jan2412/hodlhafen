@@ -1,3 +1,10 @@
+## 1.29.0
+
+- Gesamtvermögen, Kredite: Trägst du das Ende der Zinsbindung ein, siehst du die Restschuld an diesem Tag und die neue Monatsrate, auch bei 1 Punkt mehr oder weniger Zins. Mit einem erwarteten Zins für die Zeit danach rechnet Stackwise von selbst weiter.
+- Sondertilgungen, einmalig oder jedes Jahr: Ein Diagramm zeigt die Restschuld mit und ohne sie, dazu gesparte Zinsen und das frühere Ende. Nettovermögen, Verlauf und Sensoren zählen sie ab ihrem Tag. Liegen sie über der erlaubten Höhe im Jahr, kommt ein Hinweis.
+- „Sondertilgen oder anlegen?“ vergleicht einen Betrag als Sondertilgung, im ETF und in Bitcoin und zeigt, ab welcher Rendite sich Anlegen lohnt.
+- Alle neuen Angaben sind freiwillig. Ohne sie bleiben deine Zahlen gleich.
+
 ## 1.28.1
 
 - Frühere Kurse für fünf weitere ETFs von Amundi: Core MSCI Emerging Markets Swap, Core MSCI World Swap, MSCI Emerging Markets SRI Climate Paris Aligned, MSCI World SRI Climate Net Zero Ambition PAB und Prime Global. Verlauf, Rendite und ETF-Steuer rechnen dort jetzt mit echten Kursen statt mit den Preisen deiner Käufe. Dazu kommen die Ausschüttungen aus den Kursdaten, soweit du keine eigenen eingetragen hast.
