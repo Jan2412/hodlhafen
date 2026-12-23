@@ -350,6 +350,15 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   near(VM.property({ value: 300000, date: "2024-12", growth: 2 }, T), 300000 * 1.02 ** 2, 0.002, "Vermögen: Immobilie mit 2 % im Jahr");
   ok(VM.property({ value: 300000, date: "2020-01", growth: 0 }, T) === 300000, "Vermögen: Immobilie ohne Wertänderung bleibt");
   near(VM.property({ buyPrice: 300000, buyDate: "2016-12", value: 0, date: "2026-12", growth: 3 }, T), 300000 * 1.03 ** 10, 0.003, "Vermögen: ohne Marktwert ab Kaufpreis und Kaufdatum");
+  // Konto mit Zinsen
+  const sv = (o, d) => VM.savings(Object.assign({ type: "konto", value: 10000, date: "2025-12-31", rate: 2 }, o), new Date(d + "T12:00:00Z"));
+  let z = sv({ credit: "year" }, "2026-12-30"); ok(z.now === 10000 && z.next.date === "2026-12-31" && Math.abs(z.next.amount - 200) < 1e-9, "Zinsen: vor der Gutschrift unverändert", z);
+  z = sv({ credit: "year" }, "2027-12-31"); near(z.now, 10404, 1e-9, "Zinsen: jährlich mit Zinseszins"); near(z.credited, 404, 1e-9, "Zinsen: gutgeschrieben");
+  z = sv({ credit: "quarter" }, "2026-04-01"); near(z.now, 10000 + 200 * 90 / 365, 1e-9, "Zinsen: vierteljährlich taggenau"); ok(z.next.date === "2026-06-30", "Zinsen: nächstes Quartal", z);
+  z = sv({ date: "2028-02-10", tax: "26.375" }, "2028-02-29"); near(z.now, 10000 + 200 * 0.73625 * 19 / 366, 1e-9, "Zinsen: monatlich, Schaltjahr, nach Steuern");
+  z = sv({ rate: null }, "2027-06-01"); ok(z.now === 10000 && z.next === null, "Zinsen: ohne Zinssatz bleibt der Betrag", z);
+  ok(sv({ date: "2026-05" }, "2026-06-29").now === 10000 && sv({ date: "" }, "2026-06-29").now === 10000 && sv({ date: "2030-01-01" }, "2026-06-29").now === 10000, "Zinsen: Monatsangabe gilt ab Monatsende, ohne oder mit künftigem Stand ab heute");
+  near(VM.forCalc({ items: [{ type: "konto", value: 10000, date: "2025-12-31", rate: 2, credit: "year" }] }, new Date("2027-01-05T00:00:00Z")).konto, 10200, 1e-9, "Zinsen: Rechner bekommen den Stand mit Zinsen");
   const S = VM.summary({ target: 25, items: [{ type: "konto", value: 10000 }, { type: "etf", value: 5000, units: 10, lastPrice: 100, lastCur: "EUR" }, { type: "kredit", balance: 4000, date: "2026-12", rate: 0, payment: 100 }] }, 9000, T, () => 1);
   ok(S.assets === 11000 && S.debt === 4000 && S.net === 16000 && Math.abs(S.share - 0.45) < 1e-9 && Math.abs(S.offTarget - 4000) < 1e-9, "Vermögen: Summe, Anteil, Abweichung vom Ziel", S);
   const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");

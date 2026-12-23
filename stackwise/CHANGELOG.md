@@ -1,3 +1,9 @@
+## 1.30.0
+
+- Gesamtvermögen, Konten: Trag einen Zinssatz ein, zum Beispiel beim Tagesgeld für deinen Notgroschen. Stackwise schreibt die Zinsen dann monatlich, vierteljährlich oder jährlich gut, auf Wunsch nach Steuern. Du siehst die Zinsen im Jahr, die nächste Gutschrift und was seit deinem Stand dazugekommen ist.
+- Nettovermögen, Verlauf, Sensoren und Haushaltsplan rechnen mit dem Kontostand samt gutgeschriebener Zinsen.
+- Änderst du den Betrag eines Kontos, setzt Stackwise den Stand auf heute. Konten ohne Zinssatz behalten ihre Werte.
+
 ## 1.29.1
 
 - Gesamtvermögen und ETF-Steuer: Komplett verkaufte ETFs stehen jetzt gesammelt und eingeklappt unter „Verkaufte ETFs“, der zuletzt verkaufte zuerst. Buchungen und Angaben lassen sich dort weiter öffnen und ändern.

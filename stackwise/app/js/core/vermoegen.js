@@ -158,10 +158,26 @@
     });
     return { days: days, changed: n };
   }
+  /* Konto mit Zinsen: rate in % im Jahr, credit = Gutschrift 'month' (Standard) | 'quarter' | 'year', tax = Steuer auf die Zinsen in %.
+     Gerechnet wird taggenau ab dem Stand. Zum Vermögen zählen nur gutgeschriebene Zinsen, wie auf dem Kontoauszug.
+     → {now, credited, next: {date, amount}, year}; der Dienst rechnet genauso (server/vermoegen.py). */
+  var CREDIT = { month: 1, quarter: 3, year: 12 };
+  function savings(it, today) {
+    var t = isoDay(today), v = +it.value || 0, r = (+it.rate || 0) / 100 * (1 - (+it.tax || 0) / 100), bal = v, s = standDay(it, today), step = CREDIT[it.credit] || 1;
+    if (!(v > 0) || !(r > 0)) return { now: v, credited: 0, next: null, year: 0 };
+    var y = +s.slice(0, 4), m = Math.ceil(+s.slice(5, 7) / step) * step;
+    for (; ; m += step) {
+      if (m > 12) { m -= 12; y++; }
+      var e = isoDay(new Date(Date.UTC(y, m, 0))), days = (Date.parse(e) - Date.parse(s)) / 864e5, len = (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 864e5, z = bal * r * days / len;
+      if (e > t) return { now: bal, credited: bal - v, next: { date: e, amount: z }, year: bal * r };
+      bal += z; s = e;
+    }
+  }
   function histFresh(it, today) { return !!it.hist && it.hist.month === ym(today) && !!it.hist.y; }
   function value(it, today, fxToEur) {
     if (hasTx(it)) return etfAt(it, isoDay(today), today, fxToEur).value;
     if (it.type === "kredit") return loan(it, today).now;
+    if (it.type === "konto") return savings(it, today).now;
     if (it.type === "immobilie") return property(it, today);
     if (it.type === "etf" && +it.units > 0 && +it.lastPrice > 0) return +it.units * +it.lastPrice * (fxToEur ? fxToEur(it.lastCur || "EUR") : 1);
     return +it.value || 0;
@@ -262,13 +278,13 @@
     return { btc: +d.btcManual || 0, src: "manual" };
   }
   /* Angaben für die Rechner, in EUR. null = dazu ist nichts eingetragen, dann behält der Rechner seinen Startwert.
-     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien, konto = Konten und Bargeld */
+     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien, konto = Konten und Bargeld samt gutgeschriebener Zinsen */
   function forCalc(d, today, fxToEur) {
     today = today || new Date();
     var now = ym(today), out = { etf: null, etfSave: null, rent: null, konto: null };
     var add = function (k, v) { if (v > 0) out[k] = (out[k] || 0) + v; };
     (d.items || []).forEach(function (it) {
-      if (it.type === "konto") add("konto", +it.value);
+      if (it.type === "konto") add("konto", value(it, today, fxToEur));
       if (it.type === "immobilie") add("rent", +it.rent);
       if (it.type !== "etf") return;
       var v = value(it, today, fxToEur), p = it.plan;
@@ -277,5 +293,5 @@
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

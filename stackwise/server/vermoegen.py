@@ -127,12 +127,31 @@ def etf_value(it, today, to_eur):
     return max(0.0, base + booked(it, today.isoformat())) * etf_price(it, ym(today), today, fx) * fx
 
 
+def savings(it, today):
+    """Kontostand mit gutgeschriebenen Zinsen, taggenau ab dem Stand (wie savings in der App)."""
+    bal, r = num(it.get("value")), num(it.get("rate")) / 100 * (1 - num(it.get("tax")) / 100)
+    if not bal > 0 or not r > 0:
+        return bal
+    s, step = dt.date.fromisoformat(stand_day(it, today)), {"quarter": 3, "year": 12}.get(it.get("credit"), 1)
+    y, m = s.year, -(-s.month // step) * step
+    while True:
+        if m > 12:
+            y, m = y + 1, m - 12
+        e = dt.date(y, m, calendar.monthrange(y, m)[1])
+        if e > today:
+            return bal
+        bal += bal * r * (e - s).days / (366 if calendar.isleap(y) else 365)
+        s, m = e, m + step
+
+
 def value(it, now, to_eur):
     today = now.date()
     if has_tx(it):
         return etf_value(it, today, to_eur)
     if it["type"] == "kredit":
         return loan(it, today)
+    if it["type"] == "konto":
+        return savings(it, today)
     if it["type"] == "immobilie":
         return property_value(it, now)
     if it["type"] == "etf" and num(it.get("units")) > 0 and num(it.get("lastPrice")) > 0:
