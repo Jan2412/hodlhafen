@@ -1,3 +1,10 @@
+## 1.33.0
+
+- Haushaltsplan mit Partner: Es gibt nur noch eine Eingabe für den gemeinsamen Ruhestand, dein Alter zu diesem Zeitpunkt. Daneben stehen das Jahr und wie alt dein Partner dann ist. Bisher hattet ihr zwei Angaben, und der Ruhestand begann mit der späteren.
+- Die gesetzliche oder private Rente beginnt weiter für jede Person ab ihrem eigenen Alter.
+- Gespeicherte Pläne und Szenarien rechnet Stackwise um, der Ruhestand beginnt im selben Jahr wie bisher. Hattet ihr verschiedene Jahre eingetragen, läuft jetzt auch die Bitcoin-Sparrate der Person, die früher aufhören wollte, bis zum gemeinsamen Beginn weiter. Das Ergebnis fällt dann etwas höher aus.
+- Ohne Partner bleiben deine Zahlen gleich.
+
 ## 1.32.0
 
 - Haushaltsplan und FIRE-Rechner: Läuft beim Ruhestand noch ein Kredit aus deinem Gesamtvermögen, kommt die Rate bis zur letzten Zahlung zum Bedarf dazu, mit Zinsbindung und Sondertilgungen. Deshalb können sich deine Ergebnisse ändern.

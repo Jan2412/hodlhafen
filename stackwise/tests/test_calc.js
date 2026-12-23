@@ -124,14 +124,23 @@ near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am En
 const hh = BN.calc.haushalt.run({});
 ok(hh.reachYear === 2051, "Haushaltsplan: Geld reicht bis 2051 (wie Referenz)", hh.reachYear);
 near(hh.rows[0].etfValue, 140049, 0.0005, "Haushaltsplan: ETF 2027 (Jahressparbetrag zum Jahresbeginn)");
-// Haushalt mit Partner (Beispiel der Referenz: Partner 42, 0,01 BTC, 25 €/Monat, hört mit 58 auf, Rente 900 € ab 67)
-const hp = BN.calc.haushalt.run({ partner: true });
-ok(hp.retireYear === 2042, "Partner: gemeinsamer Ruhestand erst, wenn beide aufgehört haben (2042)", hp.retireYear);
+// Haushalt mit Partner (Beispiel der Referenz: Partner 42, 0,01 BTC, 25 €/Monat, Rente 900 € ab 67; gemeinsamer Ruhestand 2042 = Partner 58)
+const hp = BN.calc.haushalt.run({ partner: true, retireAge: 61 });
+ok(hp.retireYear === 2042, "Partner: ein gemeinsamer Ruhestandsbeginn (2042)", hp.retireYear);
 ok(hp.reachYear === 2076 && hp.ok, "Partner: Geld reicht bis Planende 2076", hp.reachYear);
 near(hp.wealthRetire, 754497, 0.01, "Partner: Vermögen zum Ruhestand");
 near(hp.rows.find(r => r.year === 2041).etfValue, 351370, 0.0005, "Partner: ETF-Sparrate läuft bis zum gemeinsamen Ruhestand");
 near(hp.rows.find(r => r.year === 2027).btc, 0.0810, 0.01, "Partner: Bitcoin beider Personen");
 ok(Math.abs(hp.incomeShare - 0.52) < 0.01, "Partner: Renten und Miete decken 52 %", hp.incomeShare);
+ok(hp.rows.filter(r => !r.retired).every(r => r.saveBtc === 900), "Partner: beide Bitcoin-Sparraten bis zum gemeinsamen Ruhestand");
+ok(hp.rows.find(r => r.p1 > 0).year === 2048 && hp.rows.find(r => r.p2 > 0).year === 2051, "Partner: Renten beginnen je Person mit eigenem Alter");
+{ // Eingaben bis 1.32.0 mit eigenem Alter des Partners (partnerRetire): das spätere Jahr gilt weiter
+  const U = BN.calc.haushalt.upgrade, HR = BN.calc.haushalt.run, alt = { partner: true, age: 45, retireAge: 58, partnerAge: 42, partnerRetire: 58 };
+  const neu = U(alt); ok(neu.retireAge === 61 && !("partnerRetire" in neu) && alt.partnerRetire === 58, "Alter Plan: Partner hört später auf", neu);
+  ok(HR(alt).retireYear === 2042 && U(neu) === neu, "Alter Plan: gleiches Jahr, nur einmal umgerechnet", HR(alt).retireYear);
+  ok(U(Object.assign({}, alt, { retireAge: 65 })).retireAge === 65, "Alter Plan: du hörst später auf");
+  const ohne = U(Object.assign({}, alt, { partner: false })); ok(ohne.retireAge === 58 && !("partnerRetire" in ohne), "Alter Plan ohne Partner bleibt gleich", ohne);
+}
 // Crash-Modell (Referenz: BBD-Standardplan, −75 % im Jahr 2027 → höchster LTV 241,4 % im Jahr 2028; Vorlage 2022: 248,3 % im Jahr 2027)
 const cr = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] });
 ok(cr.maxLtv.year === 2028, "Crash 2027: höchster LTV im Jahr 2028", cr.maxLtv.year);

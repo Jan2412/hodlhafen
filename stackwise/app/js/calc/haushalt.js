@@ -1,7 +1,6 @@
 /* Haushaltsplan – reine Rechenlogik (ohne DOM).
    Ansparphase bis zum Ruhestand, danach deckt jedes Jahr: Renten + Miete → ETF/Anlagen → Bitcoin → Lücke.
-   Mit Partner beginnt der gemeinsame Ruhestand, wenn beide aufgehört haben zu arbeiten. Bis dahin wird weiter in ETFs gespart;
-   Bitcoin spart jede Person bis zu ihrem eigenen Ruhestand. */
+   Mit Partner gibt es einen gemeinsamen Ruhestandsbeginn, angegeben als Alter der ersten Person (retireAge). Bis dahin laufen alle Sparraten. */
 (function (root) {
   var BN = root.BN = root.BN || {}; BN.calc = BN.calc || {};
 
@@ -10,7 +9,7 @@
     etf: 120000, etfSave: 300, etfReturn: 5, other: 0, otherReturn: 2, saveIncrease: 0,
     rent: 650, rentIndex: true,
     pension1: 1400, pensionAge1: 67, pensionIndex: true,
-    partner: false, partnerAge: 42, partnerBtc: 0.01, partnerBtcSave: 25, pension2: 900, pensionAge2: 67, partnerRetire: 58,
+    partner: false, partnerAge: 42, partnerBtc: 0.01, partnerBtcSave: 25, pension2: 900, pensionAge2: 67,
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", cur: "EUR", inflation: 2,
     taxIncome: 0, taxEtf: 0, taxBtc: 0,
@@ -18,6 +17,15 @@
     events: [],         // [{type:'ausgabe'|'einnahme'|'bedarf'|'pause', year, to, amount}]
     custom: null, crashes: null
   };
+
+  /* Bis 1.32.0 hatte der Partner ein eigenes Alter zum Aufhören (partnerRetire), der Ruhestand begann mit dem Späteren von beiden.
+     Ältere Eingaben und Pläne auf das eine Alter umrechnen, damit das Jahr gleich bleibt. */
+  function upgrade(inp) {
+    if (!inp || !("partnerRetire" in inp)) return inp;
+    var I = Object.assign({}, inp), D = Object.assign({}, DEFAULTS, inp); delete I.partnerRetire;
+    if (D.partner && D.partnerRetire != null) I.retireAge = Math.max(+D.retireAge, +D.age + (D.partnerRetire - D.partnerAge));
+    return I;
+  }
 
   // Aus einem Topf (Wert V, Einstand Bas, Steuersatz t auf den Gewinnanteil) netto X holen.
   // Rückgabe [verkauft brutto, netto erhalten]; Durchschnittskosten-Methode.
@@ -29,7 +37,7 @@
   }
 
   function run(inp, priceOverride) {
-    var m = BN.model, I = Object.assign({}, DEFAULTS, inp);
+    var m = BN.model, I = Object.assign({}, DEFAULTS, upgrade(inp));
     var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
     var opt = { model: I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var inf = 1 + (I.inflation || 0) / 100, rE = (I.etfReturn || 0) / 100, rO = (I.otherReturn || 0) / 100, sInc = 1 + (I.saveIncrease || 0) / 100;
@@ -38,9 +46,7 @@
     // Ende: beide Personen haben das Planungsalter erreicht
     var endYear = cy + Math.max(I.planAge - I.age, partner ? I.planAge - I.partnerAge : 0);
     if (endYear < y0) endYear = y0;
-    var ownRetireYear = Math.max(y0, cy + (I.retireAge - I.age));
-    var partnerRetireYear = partner ? Math.max(y0, cy + (I.partnerRetire - I.partnerAge)) : ownRetireYear;
-    var retireYear = Math.max(ownRetireYear, partnerRetireYear);   // Haushalt: erst wenn beide aufgehört haben
+    var retireYear = Math.max(y0, cy + (I.retireAge - I.age));   // mit Partner für beide gemeinsam
     var btc = I.btc + (partner ? I.partnerBtc || 0 : 0), btcBas = I.btcBasis || 0, etf = I.etf, etfBas = I.etf, oth = I.other, othBas = I.other;
     var rows = [], tot = { need: 0, income: 0, gap: 0, etf: 0, btc: 0, loan: 0 }, firstGap = null, wealthRetire = null, wealthRetireReal = null;
     // Betrag aus ETF, dann weiteren Anlagen, dann Bitcoin holen
@@ -83,7 +89,7 @@
       var spend = oneOff;   // einmalige Ausgaben auch in der Ansparphase aus den Töpfen
       if (!retired) {
         var f = Math.pow(sInc, i), se = pause ? 0 : 12 * I.etfSave * f;
-        var sb = pause ? 0 : 12 * f * ((y < ownRetireYear || y === cy ? I.btcSave : 0) + (partner && (y < partnerRetireYear || y === cy) ? I.partnerBtcSave || 0 : 0));
+        var sb = pause ? 0 : 12 * f * (I.btcSave + (partner ? I.partnerBtcSave || 0 : 0));
         // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: Jahressparbetrag zum Jahresbeginn, dann ein Jahr Rendite
         if (P > 0 && sb > 0) { btc += sb / P; btcBas += sb; }
         etf = (etf + se) * (1 + rE);
@@ -99,7 +105,7 @@
         var need = 12 * needBase * defl + (row.loan - lump), idxP = I.pensionIndex ? defl : 1, idxR = I.rentIndex ? defl : 1;
         row.p1 = a1 >= I.pensionAge1 ? 12 * I.pension1 * idxP * (1 - tI) : 0;
         row.p2 = partner && a2 >= I.pensionAge2 ? 12 * I.pension2 * idxP * (1 - tI) : 0;
-        row.inc2 = 0;   // bis 1.2.1: Partner-Einkommen im Ruhestand; jetzt beginnt der Ruhestand erst, wenn beide aufgehört haben
+        row.inc2 = 0;   // bis 1.2.1: Partner-Einkommen im Ruhestand; jetzt gehen beide gemeinsam in den Ruhestand
         row.rent = 12 * I.rent * idxR * (1 - tI);
         var incomes = row.p1 + row.p2 + row.inc2 + row.rent;
         row.need = need;
@@ -130,5 +136,5 @@
     };
   }
 
-  BN.calc.haushalt = { DEFAULTS: DEFAULTS, run: run, draw: draw };
+  BN.calc.haushalt = { DEFAULTS: DEFAULTS, run: run, draw: draw, upgrade: upgrade };
 })(typeof window !== "undefined" ? window : globalThis);

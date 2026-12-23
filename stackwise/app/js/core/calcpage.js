@@ -122,8 +122,11 @@
     }
   };
 
+  // Eingaben aus älteren Versionen auf den heutigen Stand bringen
+  function upgrade(cfg, I) { return cfg.calc.upgrade ? cfg.calc.upgrade(I) : I; }
+
   function load(cfg) {
-    var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, BN.store.get("in:" + cfg.id, {})));
+    var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, upgrade(cfg, BN.store.get("in:" + cfg.id, {}))));
     BN.holding.apply(cfg.id, I);
     var pre = BN.store.get("prefill:" + cfg.id, null);
     if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); Object.keys(pre).forEach(function (k) { BN.holding.mark(cfg.id, I, k); }); BN.store.set("in:" + cfg.id, I); }
@@ -189,7 +192,7 @@
       var plans = BN.plans.list(cfg.id), cur = plans.find(function (p) { return p.id === S.planId; });
       var sel = h("select", { "aria-label": "Gespeicherter Plan", onchange: function () {
         var p = plans.find(function (x) { return x.id === sel.value; });
-        if (p) { S.I = Object.assign({}, cfg.calc.DEFAULTS, p.inputs); S.planId = p.id; } else S.planId = null;
+        if (p) { S.I = Object.assign({}, cfg.calc.DEFAULTS, upgrade(cfg, p.inputs)); S.planId = p.id; } else S.planId = null;
         BN.store.set("plan:" + cfg.id, S.planId); BN.store.set("in:" + cfg.id, S.I); BN.holding.mark(cfg.id, S.I); draw();
       } }, [h("option", { value: "" }, [cur ? "– neuer Plan –" : "Noch nicht gespeichert"])].concat(plans.map(function (p) { return h("option", { value: p.id, selected: p.id === S.planId }, [p.name]); })));
       var b = [];
@@ -609,7 +612,7 @@
     cmpCss();
     var SC = cfg.scenario || null, F = BN.fmt, colors = ["btc", "blue", "teal", "violet"];
     var saved = BN.store.get("cmp:" + cfg.id, null) || [];
-    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3));
+    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: upgrade(cfg, v.I) }); }));
     var tab = startTab || (V.length > 1 ? "duel" : SC ? "best" : "duel"), L = 0, R = Math.min(1, V.length - 1), editing = null, goalId = null, mixShare = 0.5;
     var body = h("div");
     var cur = function (I) { return Object.assign({}, I, { cur: BN.state.cur }); };
