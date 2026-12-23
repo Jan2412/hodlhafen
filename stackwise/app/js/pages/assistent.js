@@ -16,7 +16,8 @@
   BN.page("assistent", {
     title: "Plan-Assistent", group: "Strategien",
     render: function (el) {
-      var A = BN.store.get("assist", { step: 0, goal: null, age: 40, btc: 0.5, monthly: 200, need: 3000 });
+      var A = BN.store.get("assist", { step: 0, goal: null, age: 40, btc: 0.5, monthly: 200, need: 3000 }), mine = BN.holding.values().btc;
+      if (mine > 0 && A.btc === 0.5) A.btc = mine;   // eigener Bestand statt Beispielwert
       function save() { BN.store.set("assist", A); }
       function draw() {
         el.innerHTML = "";

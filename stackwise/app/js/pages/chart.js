@@ -120,7 +120,7 @@
           return h("button", { type: "button", class: S.scale === r[0] ? "on" : "", onclick: function () { S.scale = r[0]; save(); draw(); } }, [r[1]]);
         })) : null
       ]));
-      var led = BN.ledger && BN.ledger.store ? BN.ledger.store.txs() : [], hasMine = led.length > 0;
+      var led = BN.ledger && BN.ledger.store ? BN.ledger.store.ownTxs() : [], hasMine = led.length > 0;
       if (S.view === "kurs") card.appendChild(h("details", { class: "ch-lines", open: window.innerWidth > 700, "data-k": "linien" }, [h("summary", {}, ["Linien und Markierungen"]), h("div", { class: "ch-ov", role: "group", "aria-label": "Überlagerungen" }, OVERLAYS.filter(function (o) { return !o.mine || hasMine; }).map(function (o) {
         var cb = h("input", { type: "checkbox", checked: !!S.ov[o.id], onchange: function () { S.ov[o.id] = cb.checked; save(); draw(); } });
         return h("label", {}, [cb, h("i", { style: "background:" + BN.ui.col(o.col) }), o.label]);

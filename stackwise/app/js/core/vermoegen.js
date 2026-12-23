@@ -276,7 +276,7 @@
   function toEur(cur) { var M = BN.model; return ({ EUR: 1, USD: 1, CHF: 1 })[cur] ? M.fx("EUR") / M.fx(cur) : NaN; }
   function data() { var d = BN.store.get("vermoegen", null); return d && d.items ? d : { items: [], target: null, btcManual: 0, history: {} }; }
   function btcInfo(d) {
-    var L = BN.ledger, txs = L ? L.store.txs() : [];
+    var L = BN.ledger, txs = L ? L.store.ownTxs() : [];
     if (txs.length) { var r = L.compute(txs); return { btc: r.total, src: "ledger" }; }
     return { btc: +d.btcManual || 0, src: "manual" };
   }

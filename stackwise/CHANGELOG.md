@@ -1,3 +1,10 @@
+## 1.34.1
+
+- Beispielbuchungen, die du unter „Bitcoin-Käufe“ zum Ausprobieren lädst, zählen nicht mehr zu deinem Vermögen. Bisher flossen sie auch in Übersicht, Gesamtvermögen, Rechner, Notfallordner und die Sensoren in Home Assistant ein.
+- Haushaltsplan: Die Beispielmiete von 650 € im Monat rechnet nicht mehr mit, sobald du eigene Daten eingetragen hast. Bisher blieb sie stehen, wenn im Gesamtvermögen keine Immobilie steht. Selbst eingetragene Mieten bleiben. Hast du selbst genau 650 € eingetragen, prüf den Wert bitte einmal.
+- Die Rechner übernehmen jetzt auch einen Bitcoin-Bestand, den du im Gesamtvermögen von Hand eingetragen hast. Bisher rechneten sie dann mit dem Beispielbestand.
+- Plan-Assistent: Statt 0,5 BTC steht dort dein eigener Bestand, wenn Stackwise ihn kennt.
+
 ## 1.34.0
 
 - Neue Seite „Mein Plan“ unter „Mein Vermögen“: Leg fest, wie viel jeden Monat in welchen Topf geht, auch mit späteren Änderungen. Du siehst die Aufteilung je Zeitraum, ob sie zu deinem Monatsbudget passt und wie weit jeder Topf ist. Dazu kommen Aufgaben zum Abhaken, einmalig oder jedes Jahr, und Notizen.

@@ -83,7 +83,7 @@
       var rng = h("input", { type: "range", min: Math.round(minCut), max: Math.round(td), step: 7, value: Math.round(cut), "aria-label": "Stichtag der Zeitreise",
         oninput: function () { lbl.textContent = fmtDate(mk.dateOf(+rng.value)); },
         onchange: function () { S.cutoff = +rng.value >= td - 7 ? null : +rng.value; save(); draw(); } });
-      var buys = BN.ledger ? An.purchasePoints(BN.ledger.store.txs()) : [];
+      var buys = BN.ledger ? An.purchasePoints(BN.ledger.store.ownTxs()) : [];
       card.appendChild(h("div", { class: "pl-ctl" }, [
         h("div", { class: "pl-tt" }, [h("span", {}, ["Zeitreise: Daten bis"]), rng, lbl,
           travel ? h("button", { class: "btn ghost", onclick: function () { S.cutoff = null; save(); draw(); } }, ["Heute"]) : null]),
@@ -198,7 +198,7 @@
 
     /* ---------- Meine Käufe nach Zone ---------- */
     function buysCard(el, cur, fx) {
-      var buys = BN.ledger ? A().purchasePoints(BN.ledger.store.txs()) : [];
+      var buys = BN.ledger ? A().purchasePoints(BN.ledger.store.ownTxs()) : [];
       if (!buys.length) { el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Meine Käufe im Korridor"]), h("p", { class: "mut" }, ["Noch keine Käufe eingetragen. Trägst du sie unter ", h("a", { href: "#kaeufe" }, ["Bitcoin-Käufe"]), " ein, erscheinen sie als Punkte im Diagramm – gefärbt nach der Zone am Kaufdatum."])])); return; }
       var tot = buys.reduce(function (a, b) { return a + b.btc; }, 0), by = {};
       buys.forEach(function (b) { var x = by[b.zone] || (by[b.zone] = { n: 0, btc: 0, cost: 0 }); x.n++; x.btc += b.btc; x.cost += b.usd * b.btc; });

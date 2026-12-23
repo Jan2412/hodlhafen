@@ -442,7 +442,7 @@
         h("p", { class: "mut sm" }, ["Kredite rechnet Stackwise ab dem eingetragenen Stand mit Zins und Monatsrate fort, das Nettovermögen zeigt also von selbst die sinkende Restschuld. " + (BN.server && BN.server.on ? "Nettovermögen und Bitcoin-Anteil gibt es auch als Sensoren in Home Assistant." : "")])]);
     }
 
-    function priceOpts(s, b) { return { btcNow: s.btc, txs: b.src === "ledger" ? BN.ledger.store.txs() : [], btcManual: D.btcManual, fx: toEur, price: btcPrice }; }
+    function priceOpts(s, b) { return { btcNow: s.btc, txs: b.src === "ledger" ? BN.ledger.store.ownTxs() : [], btcManual: D.btcManual, fx: toEur, price: btcPrice }; }
 
     /* Rendite je Anlagegruppe, Kennzahlen wie bei Finanzfluss */
     function returnsCard(s, b) {
@@ -501,7 +501,7 @@
       box.appendChild(h("p", {}, [X.span ? "Bleibt der Bitcoin-Kurs wie heute, hast du dann " + show(z.net.flat) + nw + " Folgt er dem unteren Band des Kursmodells, sind es " + show(z.net.low) + "." : "Mit deinen Angaben hast du dann " + show(z.net.flat) + nw]));
       g.push(inp("goal", money(o.real ? "Dein Ziel in heutiger Kaufkraft" : "Dein Ziel beim Nettovermögen")));
       var etf = D.items.some(function (x) { return x.type === "etf"; }); if (etf) g.push(inp("etfReturn", { type: "pct", label: "ETF-Rendite pro Jahr (Annahme)", dec: 1, min: -10, max: 20 }));
-      var sv = inp("btcSave", money("Bitcoin-Sparrate im Monat")), avg = b.src === "ledger" ? Math.round(P.avgBuy(BN.ledger.store.txs(), T)) : 0;
+      var sv = inp("btcSave", money("Bitcoin-Sparrate im Monat")), avg = b.src === "ledger" ? Math.round(P.avgBuy(BN.ledger.store.ownTxs(), T)) : 0;
       if (avg > 0) sv.appendChild(Math.round(o.btcSave) === avg ? h("small", { class: "mine on" }, ["✓ Schnitt deiner Käufe aus 12 Monaten"]) : h("button", { type: "button", class: "mine", onclick: function () { setOutlook("btcSave", avg); } }, ["Schnitt aus 12 Monaten übernehmen: " + eur(avg)]));
       g.push(sv); g.push(inp("inflation", { type: "pct", label: "Inflation pro Jahr (Annahme)", dec: 1, min: 0, max: 20 })); box.appendChild(h("div", { class: "vm-grid" }, g));
       box.appendChild(h("p", {}, [BN.ui.input({ id: "vm-o-real", type: "check", label: "Beträge in heutiger Kaufkraft zeigen" }, { "vm-o-real": o.real }, function (id, v) { setOutlook("real", v); })]));

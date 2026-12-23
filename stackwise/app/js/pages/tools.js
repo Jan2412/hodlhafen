@@ -243,7 +243,7 @@
 
     function draw() {
       el.innerHTML = "";
-      var txs = L ? L.store.txs() : [];
+      var txs = L ? L.store.ownTxs() : [];
       var src = BN.store.get("breakeven:src", txs.length ? "ledger" : "own");
       el.appendChild(head("Tools / Break-even", "Break-even", "Ab welchem Kurs bist du mit deinen Käufen im Plus – inklusive Gebühren?",
         "<p><b>Break-even</b> = Gesamtkosten ÷ Menge. Gesamtkosten = Σ (Menge × Kaufkurs) + Gebühren.</p><p><b>Bitcoin-Käufe:</b> Einstand der noch vorhandenen Posten nach FIFO; bezahlte Beträge enthalten dort schon die Gebühren. Verkäufe verringern Menge und Einstand.</p><p><b>Preisleiter:</b> logarithmische Skala – gleiche Abstände bedeuten gleiche prozentuale Sprünge.</p>"));
@@ -308,8 +308,8 @@
       });
       box.appendChild(h("div", { class: "row" }, [
         h("button", { class: "btn", onclick: function () { P.push({ id: "b" + Date.now().toString(36), date: "", btc: 0.01, price: Math.round(BN.model.spot(cur())), fee: 0, cur: cur() }); savePos(P); draw(); } }, ["+ Position"]),
-        L && L.store.txs().length ? h("button", { class: "btn ghost", onclick: function () {
-          var comp = L.compute(L.store.txs(), { cur: cur() });
+        L && L.store.ownTxs().length ? h("button", { class: "btn ghost", onclick: function () {
+          var comp = L.compute(L.store.ownTxs(), { cur: cur() });
           P.length = 0; comp.lots.forEach(function (l, i) { P.push({ id: "l" + i, date: l.acquired, btc: l.btc, price: l.btc > 0 ? l.cost / l.btc : 0, fee: 0, cur: cur() }); });
           savePos(P); draw();
         } }, ["Aus Bitcoin-Käufen übernehmen"]) : null

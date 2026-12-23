@@ -207,7 +207,7 @@ const ids = l => (l || []).map(x => x.id).join();
   B.calc.haushalt.DEFAULTS = HD; B.calc.fire.DEFAULTS = { btc: 0, etf: 0, etfSave: 0, rent: 0, inflation: 3 };
   B.store.set("in:haushalt", {}); B.store.set("in:fire", {}); B.holding.reset("haushalt"); B.holding.reset("fire");
   let H = start("haushalt");
-  ok(H.etf === 84000 && H.etfSave === 250 && H.rent === 650 && H.other === 0, "Vermögen: Depot und Sparrate übernommen, ohne Miete bleibt der Startwert, Konten nur angeboten", H);
+  ok(H.etf === 84000 && H.etfSave === 250 && H.rent === 0 && H.other === 0, "Vermögen: Depot und Sparrate übernommen, ohne Immobilie zählt die Beispielmiete nicht, Konten nur angeboten", H);
   ok(start("fire").etf === 84000 && start("fire").rent === 0, "Vermögen: auch im FIRE-Rechner", start("fire"));
   H.etfSave = 400; B.holding.mark("haushalt", H, "etfSave"); B.store.set("in:haushalt", H); w = { etf: 90000, etfSave: 260, rent: 700, konto: 9000 };
   H = start("haushalt"); ok(H.etf === 90000 && H.etfSave === 400 && H.rent === 700, "Vermögen: eigene Eingabe bleibt, der Rest folgt", H);
@@ -224,8 +224,10 @@ const ids = l => (l || []).map(x => x.id).join();
 
   // Eigene Daten ohne ETF: kein Beispieldepot
   w = { etf: null, etfSave: null, rent: null, konto: 5 }; mine = 0; B.vermoegen.data = () => ({ items: [{ type: "konto" }] }); B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
-  H = start("haushalt"); ok(H.etf === 0 && H.etfSave === 0, "Beispieldepot zählt nicht, sobald eigene Daten da sind", H);
-  B.vermoegen.data = () => ({}); B.holding.reset("haushalt"); H = start("haushalt"); ok(H.etf === 120000 && H.etfSave === 300, "ganz ohne eigene Daten bleibt das Beispiel", H);
+  H = start("haushalt"); ok(H.etf === 0 && H.etfSave === 0 && H.rent === 0, "Beispieldepot und Beispielmiete zählen nicht, sobald eigene Daten da sind", H);
+  B.vermoegen.data = () => ({}); B.holding.reset("haushalt"); H = start("haushalt"); ok(H.etf === 120000 && H.etfSave === 300 && H.rent === 650, "ganz ohne eigene Daten bleibt das Beispiel", H);
+  B.vermoegen.data = () => ({ items: [], btcManual: 0.7 }); B.holding.reset("haushalt"); H = start("haushalt"); ok(H.btc === 0.7 && H.etf === 0, "Bestand von Hand aus dem Gesamtvermögen gilt statt des Beispielbestands", H);
+  B.vermoegen.data = () => ({});
   // Wallets des Partners zählen beim Partner, nicht doppelt
   HD.partner = false; HD.partnerBtc = 0; mine = 0.5; B.ui.btcByOwner = () => ({ a: 0.3, b: 0.2 }); B.holding.reset("haushalt");
   H = start("haushalt"); ok(H.btc === 0.5 && H.partnerBtc === 0, "ohne Partner gilt der ganze Bestand", H);
