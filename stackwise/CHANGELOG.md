@@ -7,6 +7,8 @@
 - Buy Borrow Die: Sind die Schulden höher als der Bitcoin-Wert, ist die Fläche dazwischen rot statt als Nettovermögen beschriftet. Rechnet der Plan schon mit dem unteren Band, entfällt die doppelte Linie im LTV-Diagramm.
 - Bitcoin-Käufe, Verlauf: Der Bestand steigt jetzt gleichmäßig zum heutigen Stand statt erst am rechten Rand zu springen.
 - Stress-Test, Monte Carlo im FIRE-Rechner: Die grüne Fläche bricht nicht mehr ab, wenn das Geld in den schlechten Verläufen aufgebraucht ist, sondern läuft bis zum Planungsalter weiter.
+- Vergleich: Szenarien, die du mit einer älteren Version angelegt hast, übernehmen fehlende Angaben jetzt aus deinem Plan. Bisher konnten sie dadurch falsch abschneiden.
+- Bitcoin-Käufe, Verteilung nach Wallet: Lange Wallet-Namen werden gekürzt statt links abgeschnitten.
 - Geglättete Linien schießen nicht mehr über ihre Werte hinaus, und die BTC-Achsen zeigen überall gleich viele Nachkommastellen.
 
 ## 1.34.1

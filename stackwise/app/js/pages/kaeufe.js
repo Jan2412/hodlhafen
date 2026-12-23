@@ -407,7 +407,7 @@
         var bw = D.sum.byWallet.filter(function (w) { return w.btc > 1e-10; });
         box.appendChild(BN.ui.chart({ type: "bar", data: { labels: bw.map(function (w) { return w.name; }), datasets: [{ label: "BTC", data: bw.map(function (w) { return w.btc; }), backgroundColor: BN.ui.col("btc"), borderRadius: 4 }] },
           options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var w = bw[c.dataIndex]; return fb(w.btc) + " BTC · " + money(w.value) + " · " + F().pct(D.sum.total ? w.btc / D.sum.total : 0, 0); } } } },
-            scales: { x: { ticks: { callback: function (v, i, ts) { return F().num(v, K.tickDec(ts)); } } }, y: {} } } }, Math.max(160, 60 + bw.length * 46)));
+            scales: { x: { ticks: { callback: function (v, i, ts) { return F().num(v, K.tickDec(ts)); } } }, y: { ticks: { callback: function (v) { var n = bw[v].name, max = window.innerWidth < 600 ? 16 : 32; return n.length > max ? n.slice(0, max - 1) + "…" : n; } } } } } }, Math.max(160, 60 + bw.length * 46)));
       }
       return box;
     }

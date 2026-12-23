@@ -628,7 +628,7 @@
     cmpCss();
     var SC = cfg.scenario || null, F = BN.fmt, colors = ["btc", "blue", "teal", "violet"];
     var saved = BN.store.get("cmp:" + cfg.id, null) || [];
-    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: current(cfg, v.I) }); }));
+    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: Object.assign({}, S.I, current(cfg, v.I)) }); }));   // Angaben, die ein älteres Szenario noch nicht kennt, sind wie im eigenen Plan
     var tab = startTab || (V.length > 1 ? "duel" : SC ? "best" : "duel"), L = 0, R = Math.min(1, V.length - 1), editing = null, goalId = null, mixShare = 0.5;
     var body = h("div");
     var cur = function (I) { return Object.assign({}, I, { cur: BN.state.cur }); };
