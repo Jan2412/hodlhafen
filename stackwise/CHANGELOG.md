@@ -7,6 +7,7 @@
 - Gesamtvermögen, Verlauf: Mit „Ausblick“ läuft er 5, 10 oder 20 Jahre in die Zukunft weiter, mit ETF-Sparplänen, Kontozinsen, Tilgung und der Wertänderung deiner Immobilien. Die ETF-Rendite (Standard 5 % im Jahr) und eine Bitcoin-Sparrate stellst du selbst ein, die Sparrate auf Wunsch aus dem Schnitt deiner letzten zwölf Monate.
 - Bitcoin erscheint dort als Spanne zwischen gleichbleibendem Kurs und unterem Band des Kursmodells, der Median lässt sich einblenden. Daneben steht, wie viel Kursanstieg im Jahr das jeweils bedeutet, denn die Modelle rechnen sehr optimistisch.
 - Trag ein Ziel für dein Nettovermögen ein, und du siehst für jede Kursannahme, in welchem Jahr du es erreichst.
+- Der Ausblick zeigt Beträge in heutiger Kaufkraft, gerechnet mit 2 % Inflation im Jahr. Auch dein Ziel und das Zieljahr gelten dann in heutigem Geld. Die Inflation kannst du ändern und die Umrechnung abschalten.
 - Der Ausblick ist zunächst aus, dein bisheriger Verlauf bleibt gleich.
 
 ## 1.31.0
