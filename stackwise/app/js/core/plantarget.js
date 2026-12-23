@@ -35,7 +35,7 @@
      Rückgabe { type, start, end, cur, startBtc, months:[{month, btc, deposit, bought, price}], note, rate } */
   function target(plan, opts) {
     opts = opts || {};
-    var type = plan.type, I = Object.assign({}, BN.calc && BN.calc[type] ? BN.calc[type].DEFAULTS : {}, plan.inputs || {}), cur = I.cur || "EUR";
+    var type = plan.type, K = BN.calc && BN.calc[type] || {}, I = Object.assign({}, K.DEFAULTS, K.upgrade ? K.upgrade(plan.inputs) : plan.inputs), cur = I.cur || "EUR";
     var start = opts.start || defaultStart(plan), out = { type: type, start: start, cur: cur, months: [], note: null };
     if (type === "dca") {
       var C = BN.calc.dca, p = parse(start);

@@ -122,16 +122,36 @@ const ent = BN.calc.entnahme.run({});
 near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am Ende");
 
 const hh = BN.calc.haushalt.run({});
-ok(hh.reachYear === 2051, "Haushaltsplan: Geld reicht bis 2051 (wie Referenz)", hh.reachYear);
-near(hh.rows[0].etfValue, 140049, 0.0005, "Haushaltsplan: ETF 2027 (Jahressparbetrag zum Jahresbeginn)");
-// Haushalt mit Partner (Beispiel der Referenz: Partner 42, 0,01 BTC, 25 €/Monat, hört mit 58 auf, Rente 900 € ab 67)
-const hp = BN.calc.haushalt.run({ partner: true });
-ok(hp.retireYear === 2042, "Partner: gemeinsamer Ruhestand erst, wenn beide aufgehört haben (2042)", hp.retireYear);
+// Die Referenz zählt das laufende Jahr voll (2051). Hier zählen nur die Monate, die noch kommen, im Dezember also keiner
+ok(hh.reachYear === 2047, "Haushaltsplan: Geld reicht bis 2047", hh.reachYear);
+near(hh.rows[0].etfValue, (120000 + 3600) * 1.05, 1e-9, "Haushaltsplan: ETF 2027 (Jahressparbetrag zum Jahresbeginn)");
+// Haushalt mit Partner (Beispiel der Referenz: Partner 42, 0,01 BTC, 25 €/Monat, Rente 900 € ab 67; gemeinsamer Ruhestand 2042 = Partner 58)
+const hp = BN.calc.haushalt.run({ partner: true, retireAge: 61, partnerAge: 42, partnerBtc: 0.01, partnerBtcSave: 25, pension2: 900 });
+ok(hp.retireYear === 2042, "Partner: ein gemeinsamer Ruhestandsbeginn (2042)", hp.retireYear);
 ok(hp.reachYear === 2076 && hp.ok, "Partner: Geld reicht bis Planende 2076", hp.reachYear);
-near(hp.wealthRetire, 754497, 0.01, "Partner: Vermögen zum Ruhestand");
-near(hp.rows.find(r => r.year === 2041).etfValue, 351370, 0.0005, "Partner: ETF-Sparrate läuft bis zum gemeinsamen Ruhestand");
-near(hp.rows.find(r => r.year === 2027).btc, 0.0810, 0.01, "Partner: Bitcoin beider Personen");
+near(hp.wealthRetire, 659757, 0.01, "Partner: Vermögen zum Ruhestand (Referenz mit vollem laufendem Jahr: 754.497)");
+near(hp.rows.find(r => r.year === 2041).etfValue, 120000 * Math.pow(1.05, 15) + 3600 * 1.05 * (Math.pow(1.05, 15) - 1) / 0.05, 1e-9, "Partner: ETF-Sparrate läuft bis zum gemeinsamen Ruhestand");
+near(hp.rows.find(r => r.year === 2027).btc, 0.04 + 900 / m.price(2027, { model: "cycle" }, "EUR"), 1e-9, "Partner: Bitcoin beider Personen");
+
 ok(Math.abs(hp.incomeShare - 0.52) < 0.01, "Partner: Renten und Miete decken 52 %", hp.incomeShare);
+ok(hp.rows.filter(r => !r.retired).every(r => r.saveBtc === 900), "Partner: beide Bitcoin-Sparraten bis zum gemeinsamen Ruhestand");
+ok(hp.rows.find(r => r.p1 > 0).year === 2048 && hp.rows.find(r => r.p2 > 0).year === 2051, "Partner: Renten beginnen je Person mit eigenem Alter");
+{ // Eingaben bis 1.32.0 mit eigenem Alter des Partners (partnerRetire): das spätere Jahr gilt weiter
+  const U = BN.calc.haushalt.upgrade, HR = BN.calc.haushalt.run, alt = { partner: true, age: 45, retireAge: 58, partnerAge: 42, partnerRetire: 58 };
+  const neu = U(alt); ok(neu.retireAge === 61 && !("partnerRetire" in neu) && alt.partnerRetire === 58, "Alter Plan: Partner hört später auf", neu);
+  ok(HR(alt).retireYear === 2042 && U(neu) === neu, "Alter Plan: gleiches Jahr, nur einmal umgerechnet", HR(alt).retireYear);
+  ok(U(Object.assign({}, alt, { retireAge: 65 })).retireAge === 65, "Alter Plan: du hörst später auf");
+  const ohne = U(Object.assign({}, alt, { partner: false })); ok(ohne.retireAge === 58 && !("partnerRetire" in ohne) && ohne.partnerAge === null, "Alter Plan ohne Partner: Beispielwerte des Partners weg", ohne);
+  const leer = U({ partner: true, partnerRetire: 58 }); ok(leer.pension2 === 900 && leer.partnerBtc === 0.01 && leer.retireAge === 61, "Alter Plan mit Partner behält seine Werte", leer);
+}
+{ // Laufendes Jahr: am 15. Juni kommen noch sechs Raten und ein halbes Jahr Rendite
+  const t = m.D.today, HR = BN.calc.haushalt.run, o = { btc: 1, btcSave: 100, etf: 100000, etfSave: 100, other: 1000, otherReturn: 2, age: 45, retireAge: 47 };
+  m.D.today = new Date(Date.UTC(2026, 5, 15)); const a = HR(o).rows[0]; m.D.today = new Date(Date.UTC(2026, 0, 1)); const b = HR(o).rows[0]; m.D.today = t;
+  near(a.etfValue, ((100000 + 600) * Math.sqrt(1.05) + 1200) * 1.05 + 1000 * Math.pow(1.02, 1.5), 1e-9, "Laufendes Jahr: halbes Jahr Rendite im Juni");
+  near(a.btc, 1 + 600 / m.price(2026, { model: "cycle" }, "EUR") + 1200 / m.price(2027, { model: "cycle" }, "EUR"), 1e-9, "Laufendes Jahr: sechs Bitcoin-Raten im Juni");
+  near(b.etfValue, ((100000 + 1100) * Math.pow(1.05, 11 / 12) + 1200) * 1.05 + 1000 * Math.pow(1.02, 23 / 12), 1e-9, "Laufendes Jahr: elf Raten im Januar");
+  const p0 = HR({ partner: true }), p1 = HR({}); ok(p0.totals.wealthEnd === p1.totals.wealthEnd && p0.input.partnerAge === 45, "Partner ohne Angaben ändert nichts am Ergebnis", p0.input);
+}
 // Crash-Modell (Referenz: BBD-Standardplan, −75 % im Jahr 2027 → höchster LTV 241,4 % im Jahr 2028; Vorlage 2022: 248,3 % im Jahr 2027)
 const cr = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] });
 ok(cr.maxLtv.year === 2028, "Crash 2027: höchster LTV im Jahr 2028", cr.maxLtv.year);
