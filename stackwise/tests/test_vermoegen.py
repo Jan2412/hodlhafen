@@ -26,6 +26,7 @@ def item(i):
         if R.random() < 0.7: it["txs"] = [{"id": str(k), "date": day(), "type": R.choice(["buy", "buy", "sell"]), "units": round(R.uniform(1, 50), 4), "fiat": round(R.uniform(50, 5000), 2)} for k in range(R.randint(0, 9))]
         if R.random() < 0.6: it["hist"] = {"p": {month(): R.uniform(5, 300) for _ in range(R.randint(0, 20))}}
         if R.random() < 0.6: it["plan"] = {"id": "p%d" % i, "amount": R.choice([0, 50, 333.33]), "day": R.choice([1, 15, 28, 40]), "start": month(), "end": maybe(month(), 0.3), "last": maybe(month(), 0.3)}
+        if it.get("plan") and R.random() < 0.5: it["plan"]["steps"] = [{"from": m, "amount": R.choice([0, 75, 1000])} for m in sorted({month() for _ in range(R.randint(0, 3))})]
     return it
 cases = [{"data": {"items": [item(i) for i in range(R.randint(1, 8))], "history": {}}, "now": R.choice(["2026-12-21T09:30:00", "2026-02-28T23:59:00", "2025-01-01T00:10:00"]), "btc": R.uniform(0, 2e5)} for _ in range(600)]
 JS = r'''

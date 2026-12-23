@@ -122,7 +122,7 @@ const ids = l => (l || []).map(x => x.id).join();
   // Sicherungsdatei
   const T = (id, wallet) => ({ id, type: "buy", date: "2024-01-01", btc: 0.01, wallet });
   const full = { purchases: [T("k1", "w1")], wallets: [{ id: "w1", name: "Tresor" }], taxRules: { country: "AT" }, "plancheck:entries": [{ month: "2026-01", btc: 1 }],
-    vermoegen: { items: [{ id: "h", type: "konto", value: 5 }], history: { "2026-01": { net: 5 } }, target: 20 } };
+    vermoegen: { items: [{ id: "h", type: "konto", value: 5 }], history: { "2026-01": { net: 5 } }, target: 20 }, anlageplan: { budget: [], pots: [{ id: "topf" }], tasks: [], notes: [] } };
   const text = (await open(addon(clone(full)), {})).BN.plans.exportAll();
   let q = (await open(addon({ wallets: [{ id: "w1", name: "Meine Wallet" }] }), {})).BN; q.plans.importAll(text, "merge");
   ok(Object.keys(full).every(k => JSON.stringify(q.store.get(k)) === JSON.stringify(full[k])), "Sicherung: vollständig zurück", Object.keys(full).map(k => q.store.get(k)));

@@ -13,6 +13,15 @@
     return { year: cy + n, age2: +(I.partnerAge == null ? I.age : I.partnerAge) + n };
   };
 
+  // Dasselbe ohne Bitcoin, für alle, die ihn nur als Bonus sehen
+  var noBtc = function (I) { return Object.assign({}, I, { btc: 0, btcSave: 0, partnerBtc: 0, partnerBtcSave: 0 }); };
+  var hasBtc = function (I) { return +I.btc > 0 || +I.btcSave > 0 || (!!I.partner && (+I.partnerBtc > 0 || +I.partnerBtcSave > 0)); };
+  var bonus = function (I) {
+    if (!hasBtc(I)) return "";
+    var o = C.run(noBtc(I));
+    return " Ganz ohne Bitcoin " + (o.ok ? "reicht es auch, dann bleiben am Ende " + F.money(o.totals.wealthEnd) + "." : o.firstGap <= o.retireYear ? "fehlt schon im ersten Ruhestandsjahr Geld." : "reicht es bis " + o.reachYear + ".");
+  };
+
   BN.calcPage({
     id: "haushalt", title: "Haushaltsplan", group: "Strategien", pro: true,
     lead: "Bitcoin, ETF, Renten und Miete in einem Plan: Wer bezahlt im Ruhestand was – und reicht es bis zum Schluss?",
@@ -89,12 +98,12 @@
     hero: function (r, I) {
       var W = we(I), t, last = r.rows[r.rows.length - 1];
       if (r.ok) {
-        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". " + incTxt(I) + " tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ").";
+        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". " + incTxt(I) + " tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ")." + bonus(I);
         return { value: "Alter " + I.planAge, label: W + " Geld reicht bis zum Planungsalter", tone: "good", text: t };
       }
       var gapRow = r.rows.find(function (x) { return x.year === r.firstGap; });
       var before = r.firstGap <= r.retireYear;
-      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen " + incTxt(I, ", ") + " und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt.";
+      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen " + incTxt(I, ", ") + " und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt." + bonus(I);
       var share = (r.firstGap - r.retireYear) / Math.max(1, r.endYear - r.retireYear + 1);
       return { value: before ? "–" : String(r.reachYear), label: before ? "Schon im ersten Ruhestandsjahr fehlt Geld" : W + " Geld reicht bis " + r.reachYear + " (Alter " + (gapRow.age - 1) + ")", tone: share >= 0.8 ? "warn" : "bad", text: t };
     },
@@ -192,6 +201,7 @@
       ];
     },
     whatif: [
+      { id: "nobtc", label: function () { return "Ganz ohne Bitcoin"; }, show: hasBtc, apply: noBtc },
       { id: "floor", label: function () { return "Kurs nur entlang des unteren Bands"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
       { id: "longer", label: function (I) { return "5 Jahre länger leben (bis " + (I.planAge + 5) + ")"; }, apply: function (I) { return Object.assign({}, I, { planAge: I.planAge + 5 }); } }
     ],

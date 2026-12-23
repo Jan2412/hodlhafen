@@ -665,6 +665,59 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(eq(P.avgBuy([{ type: "buy", date: "2026-01-05", fiat: 600 }, { type: "buy", date: "2025-12-23", fiat: 999 }, { type: "sell", date: "2026-02-01", fiat: 50 }, { type: "buy", date: "2026-12-23", fiat: 600, cur: "EUR" }], T), 100), "Ausblick: Schnitt der Käufe aus zwölf Monaten");
 }
 
+// ---------------------------------------------------------------- Mein Plan
+{
+  const A = BN.anlageplan, VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), last = a => a[a.length - 1];
+  const r = (from, to, amount) => ({ id: from + amount, from, to, amount });
+  const D = A.clean({ budget: [r("2027-01", "2027-02", 900), r("2027-03", null, 800)], pots: [
+    { id: "a", name: "Welt", use: "anlegen", isin: "IE00B4L5Y983", rates: [r("2027-01", "2027-02", 100), r("2027-03", null, 500)] },
+    { id: "b", name: "Tilgung", use: "kredit", item: "geld", rates: [r("2027-01", null, 200)] },
+    { id: "c", name: "Reserve", use: "ruecklage", item: "konto", goal: 1500, rates: [r("2027-01", "2027-02", 600)] }] });
+  const loan = { id: "kr", type: "kredit", balance: 50000, date: "2026-12", rate: 0, payment: 100, extras: [{ id: "x", date: "2027-12-15", amount: 2400, yearly: true, until: "2028-12" }] };
+  const items = [{ id: "welt", type: "etf", isin: "IE00B4L5Y983", value: 1000 }, { id: "geld", type: "etf", value: 100, ret: 0 }, { id: "konto", type: "konto", value: 500 }, loan];
+  const ps = A.periods(D, T);
+  ok(ps.length === 2 && ps[0].from === "2027-01" && ps[0].to === "2027-02" && ps[0].total === 900 && ps[0].budget === 900 && ps[1].to === null && ps[1].total === 700 && ps[1].budget === 800, "Mein Plan: Zeiträume mit Summe und Budget", ps);
+  ok(A.item(D.pots[0], items).id === "welt" && A.potOf(D, items, items[1]).id === "b" && A.loan(D.pots[1], items) === loan, "Mein Plan: Posten über ISIN oder Auswahl, einziger Kredit von selbst");
+  let S = A.status(D.pots[1], items, T, one);
+  ok(S.due.date === "2027-12-15" && S.coming === 2400 && S.missing === 0 && S.have === 100, "Mein Plan: Topf reicht bis zur Sondertilgung", S);
+  ok(A.nextExtra(loan, new Date("2028-12-16T00:00:00Z")) === null && A.nextExtra(loan, new Date("2028-01-02T00:00:00Z")).date === "2028-12-15", "Mein Plan: jährliche Sondertilgung endet");
+  S = A.status(D.pots[2], items, T, one); ok(S.reach === "2027-02" && A.status(Object.assign({}, D.pots[2], { goal: 9000 }), items, T, one).reach === null, "Mein Plan: Ziel erreicht oder nicht", S);
+
+  // Sparplan aus dem Topf
+  let q = A.savingsPlan(D.pots[0], null, T, "n");
+  ok(q.start === "2027-01" && q.amount === 100 && q.end === null && JSON.stringify(q.steps) === '[{"from":"2027-03","amount":500}]' && VM.planRate(q, "2027-02") === 100 && VM.planRate(q, "2030-01") === 500, "Mein Plan: neuer Sparplan mit späterer Rate", q);
+  const due = VM.planDue({ plan: Object.assign({}, q, { steps: [{ from: "2027-02", amount: 0 }].concat(q.steps) }) }, new Date("2027-03-05T00:00:00Z"), d => ({ price: 10, date: d }));
+  ok(due.txs.map(t => t.date + ":" + t.fiat + ":" + t.units).join() === "2027-01-01:100:10,2027-03-01:500:50" && due.last === "2027-03", "Sparplan: Pause und neue Rate werden gebucht", due);
+  const old = { id: "alt", amount: 50, day: 9, start: "2025-01", end: "2026-11", last: "2026-11" }; q = A.savingsPlan(D.pots[0], old, T, "n");
+  ok(q.id === "alt" && q.day === 9 && q.last === "2026-11" && ["2025-05", "2026-12", "2027-01", "2027-04"].map(m => VM.planRate(q, m)).join() === "50,0,100,500", "Mein Plan: laufender Sparplan behält Vergangenheit und Kennung", q);
+  ok(A.inSync(D.pots[0], { type: "etf", plan: q }, T) && !A.inSync(D.pots[0], { type: "etf", plan: old }, T) && !A.inSync(D.pots[0], { type: "etf" }, T), "Mein Plan: Abweichung vom Sparplan erkannt");
+  ok(A.savingsPlan({ rates: [r("2025-01", null, 70)] }, null, T, "n").start === "2026-12", "Mein Plan: nichts wird rückwirkend gebucht");
+
+  // Ausblick: Raten bis zum Ziel, Sondertilgung kommt aus dem Topf
+  const run = (its, plan, months) => last(P.run({ items: its }, { btc: 0, months, etfReturn: 0, btcSave: 0, fx: one, plan }, T));
+  let z = run(items, D, 12);
+  ok(eq(z.by.etf, 1000 + 200 + 5000 + 100 + 2400 - 2400) && eq(z.by.konto, 1500) && eq(z.by.kredit, 50000 - 1200 - 2400), "Ausblick mit Plan: Raten, Ziel und Sondertilgung", z.by);
+  ok(eq(z.base - (1600 - 50000), 200 + 5000 + 2400 + 1000 + 1200), "Ausblick mit Plan: Nettovermögen steigt nur um Raten und Tilgung, die Sondertilgung zählt nicht zusätzlich", z.base);
+  const same = Object.assign({}, items[0], { plan: A.savingsPlan(D.pots[0], null, T, "n") });
+  ok(eq(run([same].concat(items.slice(1)), D, 12).base, z.base), "Ausblick mit Plan: übernommener Sparplan zählt nicht doppelt");
+  z = run([items[1], Object.assign({}, loan, { balance: 1000, payment: 0 })], D, 12); ok(eq(z.by.etf, 1500) && z.by.kredit === 0, "Ausblick mit Plan: nur die offene Restschuld geht vom Topf ab", z.by);
+  const zins = Object.assign({}, items[2], { rate: 12, credit: "year", value: 0 }), y = run([zins], { pots: [Object.assign({}, D.pots[2], { goal: 0 })] }, 12).by.konto;
+  ok(y > 1200 + 120 && y < 1200 + 135, "Ausblick mit Plan: Einzahlungen werden verzinst", y);
+  ok(eq(run([{ type: "etf", value: 1000, ret: 10 }], null, 12).by.etf, 1000 * Math.pow(1.1, 372.5 / 365.25), 1e-6), "Ausblick: eigene Rendite je ETF");
+
+  // Rechner: nur Geld für den Ruhestand
+  let c = VM.forCalc({ items }, T, one, D); ok(c.etf === 1000 && c.etfSave === 500 && c.konto === 500, "Rechner mit Plan: Topf für Sondertilgung zählt nicht zum Depot", c);
+  c = VM.forCalc({ items }, T, one, A.clean({ pots: [Object.assign({}, D.pots[1], { use: "ruecklage" })] })); ok(c.etf === 1000 && c.konto === 600 && c.etfSave === null, "Rechner mit Plan: Notgroschen im ETF zählt zu den Konten", c);
+  ok(JSON.stringify(VM.forCalc({ items }, T, one, A.clean(null))) === JSON.stringify({ etf: 1100, etfSave: null, rent: null, konto: 500 }), "Rechner ohne Plan: wie bisher");
+
+  // Aufgaben
+  const t = { id: "t", due: "2025-12", yearly: true, until: "2027-12", done: null }, st = () => A.task(t, T);
+  ok(st().over && st().due === "2025-12", "Aufgabe: überfällig"); A.check(t, T); ok(st().now && st().due === "2026-12", "Aufgabe: nächstes Jahr"); A.check(t, T); A.check(t, T); ok(st().done, "Aufgabe: nach dem letzten Mal erledigt");
+  A.uncheck(t); ok(!st().done && st().due === "2027-12", "Aufgabe: Abhaken zurückgenommen"); A.uncheck(t); A.uncheck(t); ok(t.done === null, "Aufgabe: ganz zurück");
+  const o = { id: "o" }; A.check(o, T); ok(A.task(o, T).done, "Aufgabe ohne Termin"); A.uncheck(o); ok(!A.task(o, T).done, "Aufgabe wieder offen");
+  const mg = A.merge({ pots: [{ id: "a", name: "meins" }] }, D); ok(mg.pots.length === 3 && mg.pots[0].name === "meins" && mg.budget.length === 2, "Sicherung ergänzen: eigene Töpfe bleiben");
+}
+
 // ---------------------------------------------------------------- Freigrenze und Marktdaten
 {
   const L = BN.ledger, DE = { country: "DE", freigrenze: 1000 };

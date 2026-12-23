@@ -1,5 +1,11 @@
 ## 1.34.0
 
+- Neue Seite „Mein Plan“ unter „Mein Vermögen“: Leg fest, wie viel jeden Monat in welchen Topf geht, auch mit späteren Änderungen. Du siehst die Aufteilung je Zeitraum, ob sie zu deinem Monatsbudget passt und wie weit jeder Topf ist. Dazu kommen Aufgaben zum Abhaken, einmalig oder jedes Jahr, und Notizen.
+- Ein Topf lässt sich mit einem Konto oder ETF aus dem Gesamtvermögen verknüpfen. Stand und Sondertilgungen liest er dort, und seine Beträge übernimmst du mit einem Klick in den ETF-Sparplan.
+- Gesamtvermögen: ETF-Sparpläne können jetzt ab einem bestimmten Monat eine andere Rate haben. Das Add-on bucht dann von selbst den neuen Betrag.
+- Ausblick: Für verknüpfte Töpfe gelten die Beträge aus „Mein Plan“, höchstens bis zum Ziel. Bezahlt ein Topf die Sondertilgungen, geht das Geld dort ab und zählt nicht mehr doppelt. Für einzelne ETFs, zum Beispiel Geldmarktfonds, kannst du eine eigene Rendite eintragen.
+- FIRE-Rechner und Haushaltsplan zählen Töpfe für Sondertilgungen oder spätere Ausgaben nicht zum ETF-Depot und nicht zur Sparrate. Ein Notgroschen im ETF zählt zu den Konten.
+- Haushaltsplan: Neben dem Ergebnis steht jetzt, wie weit das Geld ganz ohne Bitcoin reicht. Unter „Was wäre wenn“ rechnest du den ganzen Plan ohne Bitcoin durch.
 - FIRE-Rechner und Entnahmeplan: Dein Bedarf gilt jetzt in heutiger Kaufkraft und steigt ab heute mit der Inflation, wie im Haushaltsplan. Bisher galt er in Geld des ersten Rentenjahrs, und im Entnahmeplan war die Inflation ausgeschaltet. Deine Ergebnisse fallen dadurch schlechter aus: Im FIRE-Beispiel mit 2 % Inflation brauchst du 107 statt 72 € Sparrate im Monat. Beides lässt sich in den Rechnern umstellen. Gespeicherte Pläne rechnen wie bisher.
 - Altersvorsorge-Vergleich: Das laufende Jahr zählt nicht mehr mit zwölf Raten zum heutigen Kurs. Die erste Rate kommt im nächsten Monat, und bewertet wird im letzten Jahr der Laufzeit, wie im DCA-Plan. Bitcoin fällt dadurch deutlich niedriger aus: 500 € im Monat über 20 Jahre ergeben im Beispiel rund 2,0 statt 3,3 Mio. €. Die anderen Sparformen ändern sich nicht.
 - Behoben: „Kurs fällt im Korrekturjahr aufs untere Band“ rechnete in Buy. Borrow. Die. und im Entnahmeplan mit einem zu hohen Kurs, im Beispiel 129.000 statt 98.000 € im Jahr 2030. Das Ergebnis sah dadurch zu gut aus.
