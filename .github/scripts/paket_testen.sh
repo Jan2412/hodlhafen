@@ -11,9 +11,9 @@ trap aufraeumen EXIT
 starten() {
   aufraeumen
   docker run -d --name "$name" --platform "$plattform" -v "$daten:/data" "$1" >/dev/null
-  for _ in $(seq 60); do
+  for _ in $(seq 240); do
     if abfrage GET /api/info >/dev/null 2>&1; then return; fi
-    sleep 2
+    sleep 0.5
   done
   docker logs "$name"
   echo "::error::$1 ($plattform) startet nicht"

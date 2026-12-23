@@ -1,8 +1,9 @@
 name: CI
 
+# Auf main ruft paket.yml diese Prüfungen vor der Freigabe auf.
 on:
-  push:
   pull_request:
+  workflow_call:
 
 jobs:
   tests:

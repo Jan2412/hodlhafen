@@ -62,7 +62,7 @@ Updates erscheinen in Home Assistant wie bei jedem anderen Add-on.
 - Oberfläche: statische Web-App ohne Build-Schritt (klassisches JavaScript, Chart.js)
 - Dienst: Python-Standardbibliothek (Auslieferung der App, Speicherung, Marktdaten)
 - Architekturen: amd64, aarch64
-- Tests: `node stackwise/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node stackwise/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 stackwise/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen bei jedem Push automatisch auf GitHub.
+- Tests: `node stackwise/tests/test_calc.js` (Rechenkerne, Steuerlogik), `node stackwise/tests/test_store.js` (Speicher und Sicherungsdatei der App) und `python3 stackwise/tests/test_server.py` (Dienst), alle ohne Netz. Sie laufen automatisch auf GitHub: in jedem Pull Request und auf `main` vor jeder Freigabe.
 
 ### Neue Version veröffentlichen
 
