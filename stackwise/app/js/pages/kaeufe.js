@@ -398,16 +398,16 @@
         if (ser.length > 240) ser = ser.filter(function (x, i) { return i % 3 === 0 || i === ser.length - 1; });
         box.appendChild(BN.ui.chart({ type: "line", data: { labels: ser.map(function (x) { return x.month.slice(5) + "/" + x.month.slice(0, 4); }), datasets: [
           { label: "Kurswert", data: ser.map(function (x) { return x.value; }), borderColor: BN.ui.col("btc"), backgroundColor: "rgba(242,169,0,.15)", fill: true, pointRadius: 0, borderWidth: 2, tension: 0.2, yAxisID: "y" },
-          { label: "Eingezahlt", data: ser.map(function (x) { return x.invested; }), borderColor: BN.ui.col("grey"), backgroundColor: BN.ui.col("grey"), stepped: true, pointRadius: 0, borderWidth: 2, yAxisID: "y" },
-          { label: "Bestand (BTC)", data: ser.map(function (x) { return x.btc; }), borderColor: BN.ui.col("blue"), backgroundColor: BN.ui.col("blue"), borderDash: [5, 4], pointRadius: 0, borderWidth: 2, stepped: true, yAxisID: "y1" }
+          { label: "Eingezahlt", data: ser.map(function (x) { return x.invested; }), borderColor: BN.ui.col("grey"), backgroundColor: BN.ui.col("grey"), pointRadius: 0, borderWidth: 2, yAxisID: "y" },
+          { label: "Bestand (BTC)", data: ser.map(function (x) { return x.btc; }), borderColor: BN.ui.col("blue"), backgroundColor: BN.ui.col("blue"), borderDash: [5, 4], pointRadius: 0, borderWidth: 2, yAxisID: "y1" }
         ] }, options: { plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + (c.dataset.yAxisID === "y1" ? fb(c.parsed.y) + " BTC" : money(c.parsed.y)); } } } },
           scales: { x: { ticks: { maxTicksLimit: 8 } }, y: { position: "left", ticks: { callback: function (v) { return F().short(v); } } }, y1: { position: "right", grid: { drawOnChartArea: false }, ticks: { callback: function (v, i, ts) { return F().num(v, K.tickDec(ts)); } } } } } }, 300));
-        box.appendChild(h("p", { class: "mut sm" }, ["Kurswert = Bestand × Kurs am Monatsende. Eingezahlt = Summe deiner Käufe und Startbestände (ohne Abzug von Verkäufen). Bestand auf der rechten Achse."]));
+        box.appendChild(h("p", { class: "mut sm" }, ["Kurswert = Bestand × Kurs am Monatsende. Eingezahlt = Summe deiner Käufe und Startbestände (ohne Abzug von Verkäufen). Bestand auf der rechten Achse. Der letzte Punkt ist der heutige Stand."]));
       } else {
         var bw = D.sum.byWallet.filter(function (w) { return w.btc > 1e-10; });
         box.appendChild(BN.ui.chart({ type: "bar", data: { labels: bw.map(function (w) { return w.name; }), datasets: [{ label: "BTC", data: bw.map(function (w) { return w.btc; }), backgroundColor: BN.ui.col("btc"), borderRadius: 4 }] },
           options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var w = bw[c.dataIndex]; return fb(w.btc) + " BTC · " + money(w.value) + " · " + F().pct(D.sum.total ? w.btc / D.sum.total : 0, 0); } } } },
-            scales: { x: { ticks: { callback: function (v, i, ts) { return F().num(v, K.tickDec(ts)); } } }, y: {} } } }, Math.max(160, 60 + bw.length * 46)));
+            scales: { x: { ticks: { callback: function (v, i, ts) { return F().num(v, K.tickDec(ts)); } } }, y: { ticks: { callback: function (v) { var n = bw[v].name, max = window.innerWidth < 600 ? 16 : 32; return n.length > max ? n.slice(0, max - 1) + "…" : n; } } } } } }, Math.max(160, 60 + bw.length * 46)));
       }
       return box;
     }
