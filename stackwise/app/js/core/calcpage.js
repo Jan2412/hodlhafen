@@ -23,7 +23,7 @@
 
   BN.calcPage = function (cfg) {
     BN.page(cfg.id, {
-      title: cfg.title, group: cfg.group || "Strategien", pro: cfg.pro, nav: cfg.nav,
+      title: cfg.title, group: cfg.group || "Rechner", pro: cfg.pro, nav: cfg.nav,
       render: function (el) { render(el, cfg); }
     });
   };
@@ -188,7 +188,7 @@
 
     function head(res, I) {
       return h("header", { class: "phead" }, [
-        h("div", { class: "crumb" }, [(cfg.group || "Strategien") + " / " + cfg.title]),
+        h("div", { class: "crumb" }, [(cfg.group || "Rechner") + " / " + cfg.title]),
         h("h1", {}, [cfg.title, cfg.pro ? null : null]),
         h("p", { class: "lead" }, [cfg.lead]),
         cfg.help ? h("details", { class: "help" }, [h("summary", {}, ["So funktioniert’s"]), h("div", { html: typeof cfg.help === "function" ? cfg.help(res, I) : cfg.help })]) : null
@@ -208,14 +208,14 @@
       if (cfg.stress) b.push(h("button", { class: "btn", onclick: function () { openStress(cfg, S); } }, ["Stress-Test"]));
       (cfg.tools || []).forEach(function (t) { b.push(h("button", { class: "btn", onclick: function () { t.open(S, effective(), set); } }, [t.label])); });
       b.push(h("button", { class: "btn", onclick: function () { openReport(cfg, S, effective()); } }, ["Bericht"]));
-      // gespeicherter Plan: direkt mit dem echten Bestand vergleichen (Plan-Check)
+      // gespeicherter Plan: direkt mit dem echten Bestand vergleichen (Soll-Ist-Vergleich)
       if (cur && BN.pages && BN.pages.plancheck) b.push(h("button", { class: "btn", title: "Soll laut diesem Plan gegen deinen Bestand aus „Bitcoin-Käufe“", onclick: function () { BN.store.set("plancheck:plan", cur.id); location.hash = "plancheck"; } }, ["Liege ich im Plan?"]));
       b.push(h("button", { class: "btn pri", onclick: function () { savePlan(); } }, [cur ? "Plan aktualisieren" : "Plan speichern"]));
       return h("div", { class: "planbar" }, [h("div", { class: "planpick" }, [h("span", { class: "kl" }, ["Dein Plan"]), sel]), h("div", { class: "pbtns" }, b)]);
     }
     function savePlan() {
       var cur = BN.plans.list(cfg.id).find(function (p) { return p.id === S.planId; });
-      var inp = h("input", { value: cur ? cur.name : cfg.title + " " + new Date().toLocaleDateString("de-DE"), style: "width:100%" });
+      var inp = h("input", { value: cur ? cur.name : (cfg.planName || cfg.title) + " " + new Date().toLocaleDateString("de-DE"), style: "width:100%" });
       var m = BN.ui.modal("Plan speichern", h("div", {}, [h("label", {}, ["Name"]), inp, h("p", { class: "mut" }, ["Gespeichert wird " + (BN.server.on ? "im Add-on" : "nur in diesem Browser") + ". Sichere deine Pläne ab und zu unter „Meine Daten“."])]), {
         buttons: [h("button", { class: "btn pri", onclick: function () {
           var r = BN.plans.save(cfg.id, inp.value || cfg.title, S.I, S.planId);

@@ -42,11 +42,11 @@
       el.innerHTML = "";
       var cur = BN.state.cur, R = A().compare(Object.assign({}, I, { cur: cur })), n = R.years, P = A().PRODUCTS;
       el.appendChild(h("header", { class: "phead" }, [
-        h("div", { class: "crumb" }, ["Analyse / Altersvorsorge-Vergleich"]),
+        h("div", { class: "crumb" }, ["Rechner / Altersvorsorge-Vergleich"]),
         h("h1", {}, ["Altersvorsorge-Vergleich"]),
         h("p", { class: "lead" }, ["Dasselbe Geld, verschiedene Wege: Was wird aus deinem Geld in Bitcoin, ETF, Immobilie, Gold oder einem geförderten Vorsorgeprodukt?"]),
         h("details", { class: "help" }, [h("summary", {}, ["So wird gerechnet"]), h("div", { html:
-          "<p><b>Zeitraum</b>: " + n + (n === 1 ? " Sparjahr" : " Sparjahre") + " mit je 12 Monatsraten, die erste im " + BN.calc.dca.MONTHS[R.first.month - 1] + " " + R.first.year + ". <b>Bitcoin</b>: Jeden Monat wird für die Sparrate gekauft, im laufenden Jahr zum heutigen Kurs, danach alle Käufe eines Jahres zum Modellkurs am 1.1. dieses Jahres. Bewertet wird jedes Jahr zum Kurs am 1.1. des Jahres, der Endwert also zum Kurs am 1.1." + R.endYear + ", wie im DCA-Plan. Das Startkapital kauft sofort zum heutigen Kurs.</p>" +
+          "<p><b>Zeitraum</b>: " + n + (n === 1 ? " Sparjahr" : " Sparjahre") + " mit je 12 Monatsraten, die erste im " + BN.calc.dca.MONTHS[R.first.month - 1] + " " + R.first.year + ". <b>Bitcoin</b>: Jeden Monat wird für die Sparrate gekauft, im laufenden Jahr zum heutigen Kurs, danach alle Käufe eines Jahres zum Modellkurs am 1.1. dieses Jahres. Bewertet wird jedes Jahr zum Kurs am 1.1. des Jahres, der Endwert also zum Kurs am 1.1." + R.endYear + ", wie im Sparplan-Rechner. Das Startkapital kauft sofort zum heutigen Kurs.</p>" +
           "<p><b>Andere Pfade</b>: gleiche Zahl an Monatsraten. Einzahlung am Monatsanfang, danach ein Monat Rendite (Jahresrendite ÷ 12, monatlicher Zinseszins). Zuschüsse und Steuerboni werden einmal im Jahr nach der 12. Rate gutgeschrieben und weiter verzinst. Höchstbeträge in fremder Währung werden mit dem heutigen Wechselkurs umgerechnet.</p>" +
           "<p><b>Höchstbeträge</b>: Bei bAV, Rürup und Altersvorsorgedepot ist der Höchstbetrag ein Förderdeckel – die ganze Rate fließt ins Produkt, gefördert wird nur der Teil bis zum Höchstbetrag. Bei Säule 3a, 401(k) und Roth IRA ist er eine gesetzliche Einzahlungsgrenze – ins Produkt geht nur der Höchstbetrag, der Überschuss wird im ETF angelegt (ausgewiesen als „+ Überschuss im ETF“).</p>" +
           "<p><b>Startkapital</b>: Es fließt zu Beginn in jeden Pfad, damit der Vergleich fair bleibt. Bei der Immobilie ist es das Eigenkapital. Bei Säule 3a, 401(k) und Roth IRA geht es wegen der Einzahlungsgrenze in den ETF.</p>" +
@@ -151,5 +151,5 @@
     draw();
   }
 
-  BN.page("vergleich", { title: "Altersvorsorge-Vergleich", group: "Analyse", render: render });
+  BN.page("vergleich", { title: "Altersvorsorge-Vergleich", group: "Rechner", render: render });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -68,6 +68,10 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .seg button,.tabs button{flex:1 0 auto;font:inherit;font-size:14.5px;border:0;border-radius:8px;background:transparent;color:var(--ink);padding:7px 13px;cursor:pointer;min-height:36px}
 .seg button:hover,.tabs button:hover{color:var(--acc)}
 .seg button.on,.tabs button.on{background:var(--card);color:var(--acc);font-weight:600;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.08)}
+/* Umschalter zwischen verwandten Seiten, über dem Seitenkopf */
+.fam{max-width:1240px;margin:0 auto;padding:18px clamp(16px,3vw,36px) 0}.fam+.page{padding-top:12px}
+.seg a{font-size:14.5px;border-radius:8px;color:var(--ink);text-decoration:none;padding:7px 13px;min-height:36px;display:inline-flex;align-items:center}.seg a:hover{color:var(--acc)}
+.seg a.on{background:var(--card);color:var(--acc);font-weight:600;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.08)}
 .seg.small button{padding:4px 10px;min-height:32px;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:16px 0}.card>p:last-child,.card>div:last-child>p:last-child{margin-bottom:0}.card>h2:first-child+.kf-list,.card>h2:first-child+.lst{margin-top:4px}
 /* --cols setzt BN.ui.kpis; schmaler als 138 px wird keine Kachel, am Handy stehen also zwei nebeneinander */
@@ -181,7 +185,7 @@ table.cmp td{white-space:normal}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;z-index:60;transition:opacity .4s}.toast.out{opacity:0}
 .plist{list-style:none;padding:0;margin:0}.plist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .err{color:var(--bad);white-space:pre-wrap}
-@media print{#nav,#top,#dock,.nowbar,.planbar,.inputs,.teaser,.mhead .mbtns{display:none!important}body.printing .app{display:none}.modalbg{position:static;background:none;padding:0}.modal{box-shadow:none;width:100%}}
+@media print{#nav,.fam,#top,#dock,.nowbar,.planbar,.inputs,.teaser,.mhead .mbtns{display:none!important}body.printing .app{display:none}.modalbg{position:static;background:none;padding:0}.modal{box-shadow:none;width:100%}}
 .spot{white-space:nowrap}#top .seg{flex-wrap:nowrap;flex:none}
 @media(max-width:900px){.toast,#offline-banner{bottom:74px!important}}
 @media(max-width:600px){.lead{font-size:15.5px}.page{padding-top:14px}.card{padding:14px;margin:12px 0}.ask{padding:10px 14px}.nowbar{margin:14px -14px 0;padding:8px 14px}.kpi{padding:10px 12px}.kpi b{font-size:20px;overflow-wrap:anywhere}

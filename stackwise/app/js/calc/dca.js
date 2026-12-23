@@ -1,4 +1,4 @@
-/* DCA-Plan (monatlicher Sparplan) – reine Rechenlogik (ohne DOM).
+/* Sparplan-Rechner (monatlicher Sparplan) – reine Rechenlogik (ohne DOM).
    Bitcoin und ETF laufen nebeneinander, jeder mit eigener Rate. btc, invested, valueEnd, avgPrice und startValue im Ergebnis meinen nur Bitcoin,
    etf nur den ETF, total beide zusammen. Ohne ETF ist total gleich Bitcoin. Der ETF wächst mit fester Rendite, auch in der Vergangenheit. */
 (function (root) {

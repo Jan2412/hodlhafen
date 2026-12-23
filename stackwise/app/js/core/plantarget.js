@@ -1,11 +1,11 @@
-/* Plan-Check: Soll-Bestand je Monat aus einem gespeicherten Plan, Ist-Reihe aus Buchungen oder Monatseinträgen, Vergleich.
+/* Soll-Ist-Vergleich: Soll-Bestand je Monat aus einem gespeicherten Plan, Ist-Reihe aus Buchungen oder Monatseinträgen, Vergleich.
    Reine Logik ohne DOM, in Node testbar. Dazu Beispieldaten (Buchungs-IDs mit Präfix "demo-") für leere Listen.
 
    Monatsschlüssel 'YYYY-MM'. Soll(m) = Bestand am Ende des Monats m, nachdem der Kauf dieses Monats erledigt ist.
    Kurse je Monat wie im DCA-Rechner: vergangene Monate echter Kurs am Monatsanfang, künftige Monate Modellkurs des Jahres (1.1.). */
 (function (root) {
   var BN = root.BN = root.BN || {};
-  var TYPES = { dca: "DCA-Plan", fire: "FIRE-Rechner", haushalt: "Haushaltsplan", entnahme: "Entnahmeplan", bbd: "Buy. Borrow. Die." };
+  var TYPES = { dca: "Sparplan-Rechner", fire: "FIRE-Rechner", haushalt: "Haushaltsplan", entnahme: "Entnahmeplan", bbd: "Buy. Borrow. Die." };
   var WITHDRAW = { entnahme: 1, bbd: 1 };   // Pläne ohne Ansparphase: Soll = Bestand aus dem Plan, Ist = Planbestand + eigene Bewegungen seit Start
   var MAXM = 720;
 
@@ -257,7 +257,7 @@
     if ("2026-03-12" <= today) { sell("s2", "2026-03-12", "demo-ex", 0.005); sell("s3", "2026-03-12", "demo-app", 0.003); }
     return out;
   }
-  // Beispielplan (für Plan-Check ohne gespeicherten Plan) – passt zu den Beispieldaten
+  // Beispielplan (für Soll-Ist-Vergleich ohne gespeicherten Plan) – passt zu den Beispieldaten
   function demoPlan() {
     return { id: "demo-plan", type: "dca", name: "Beispielplan (erfunden)", demo: true, created: "2023-01-01T00:00:00Z",
       inputs: { rate: 150, startMonth: 1, startYear: 2023, years: 10, startBtc: 0.05, startAmount: 0, increase: 0, model: "cycle", cur: "EUR", events: [] } };

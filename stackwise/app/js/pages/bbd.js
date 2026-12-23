@@ -37,7 +37,7 @@
   }
 
   BN.calcPage({
-    id: "bbd", title: "Buy. Borrow. Die.", group: "Strategien",
+    id: "bbd", title: "Buy. Borrow. Die.", group: "Rechner",
     lead: "Bitcoin beleihen statt verkaufen: Du lebst von Krediten, deine Bitcoin bleiben als Sicherheit liegen.",
     help: helpHtml, terms: TERMS,
     calc: C,

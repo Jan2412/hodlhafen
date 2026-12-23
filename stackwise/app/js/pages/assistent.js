@@ -1,4 +1,4 @@
-/* Plan-Assistent: wenige Fragen → passender Rechner mit vorausgefüllten Werten */
+/* „Passenden Rechner finden“: wenige Fragen → passender Rechner mit vorausgefüllten Werten */
 (function () {
   var h = function () { return BN.ui.h.apply(null, arguments); };
   var GOALS = [
@@ -14,14 +14,14 @@
     need: ["need", "annualNeed", "needNet", "income", "spend"], needMonthly: ["needMonthly", "monthlyNeed", "retireNeedMonthly"]
   };
   BN.page("assistent", {
-    title: "Plan-Assistent", group: "Strategien",
+    title: "Passenden Rechner finden", group: "Rechner",
     render: function (el) {
       var A = BN.store.get("assist", { step: 0, goal: null, age: 40, btc: 0.5, monthly: 200, need: 3000 }), mine = BN.holding.values().btc;
       if (mine > 0 && A.btc === 0.5) A.btc = mine;   // eigener Bestand statt Beispielwert
       function save() { BN.store.set("assist", A); }
       function draw() {
         el.innerHTML = "";
-        el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Strategien / Plan-Assistent"]), h("h1", {}, ["Plan-Assistent"]), h("p", { class: "lead" }, ["Vier kurze Fragen, dann öffnet sich der passende Rechner – schon ausgefüllt."])]));
+        el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Rechner / Passenden Rechner finden"]), h("h1", {}, ["Passenden Rechner finden"]), h("p", { class: "lead" }, ["Vier kurze Fragen, dann öffnet sich der passende Rechner – schon ausgefüllt."])]));
         var card = h("section", { class: "card" }); el.appendChild(card);
         card.appendChild(h("p", { class: "mut sm" }, ["Schritt " + (A.step + 1) + " von 4"]));
         var nextBtn = function (txt) { return h("button", { class: "btn pri", onclick: function () { A.step++; save(); draw(); } }, [txt || "Weiter"]); };

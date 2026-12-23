@@ -1,6 +1,6 @@
 # Stackwise
 
-Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on: Rechner (DCA, FIRE, Buy-Borrow-Die, Entnahme, Haushalt) mit Power-Law-Kursmodellen, Stress-Test und Monte Carlo, Buchungsliste mit Steuerplaner, Plan-Check, Indikatoren, Charts und Tools.
+Persönlicher Bitcoin-Ruhestandsplaner als Home-Assistant-Add-on: Rechner (DCA, FIRE, Buy-Borrow-Die, Entnahme, Haushalt) mit Power-Law-Kursmodellen, Stress-Test und Monte Carlo, Buchungsliste mit Steuerplaner, Soll-Ist-Vergleich, Indikatoren, Charts und Tools.
 
 ## Wo liegen meine Daten?
 

@@ -7,24 +7,24 @@ Stackwise rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entne
 ## Funktionen
 
 ### Planen
-- **DCA-Plan:** regelmäßiger Kauf mit Startbestand, Einmalbetrag, Sparziel und Vergleich mit dem S&P 500
+- **Sparplan-Rechner:** regelmäßiger Kauf (DCA) mit Startbestand, Einmalbetrag, Sparziel und Vergleich mit dem S&P 500
 - **FIRE-Rechner:** benötigte Sparrate für einen Ruhestand zum Wunschtermin oder frühester möglicher Ausstieg, auf Wunsch mit ETF-Depot und Mieteinnahmen; noch laufende Kredite zählen mit
 - **Buy. Borrow. Die.:** von Krediten gegen Bitcoin leben, mit LTV-Verlauf, Margin-Call- und Liquidationskurs
 - **Entnahmeplan:** wie lange der Bestand reicht, mit vereinfachter Steuer für DE, AT, CH und USA
 - **Haushaltsplan:** Bitcoin, ETF, Rente, Miete und Partner in einem Plan; Depot, ETF-Sparrate, Miete und noch laufende Kredite kommen aus dem Gesamtvermögen
 - **Sparplan nach Bewertung:** Rückblick seit 2013, ob es sich gelohnt hätte, unter dem Fair Value mehr und darüber weniger zu kaufen
-- **Plan-Assistent:** führt mit wenigen Fragen zum passenden Rechner
+- **Passenden Rechner finden:** führt mit wenigen Fragen zum passenden Rechner
 
 Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle Rechner. Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
 
 ### Mein Vermögen
-- **Gesamtvermögen:** Konten mit Zinsen, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung, Zinsbindung und Sondertilgung neben deinem Bitcoin, Nettovermögen mit Verlauf (auch Bitcoin und ETFs einzeln) und Ausblick auf 5, 10 oder 20 Jahre mit Ziel, Rendite je Anlagegruppe (TWROR, IZF, Inflation, Realrendite) und Bitcoin-Anteil mit Ziel
-- **Mein Plan:** monatliche Aufteilung auf Töpfe mit Budget, Zielen, Aufgaben und Notizen, dazu ein monatlicher Abgleich von Plan und tatsächlichen Einzahlungen
+- **Gesamtvermögen:** Konten mit Zinsen, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung, Zinsbindung und Sondertilgung neben deinem Bitcoin, Nettovermögen mit Verlauf (auch Bitcoin und ETFs einzeln) und Ausblick auf 5, 10 oder 20 Jahre mit drei Annahmen zum Bitcoin-Kurs und Ziel, Rendite je Anlagegruppe (TWROR, IZF, Inflation, Realrendite) und Bitcoin-Anteil mit Ziel
+- **Mein Plan:** monatliche Aufteilung auf Töpfe mit Budget, Zielen, Aufgaben und Notizen, dazu für jeden Monat der Vergleich mit den tatsächlichen Einzahlungen
 - **Bitcoin-Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
 - **ETF-Steuer:** Vorabpauschale, Teilfreistellung, Ausschüttungen und Sparerpauschbetrag (auch gemeinsam), Steuer je Jahr und Verkauf durchspielen
 - **Notfallordner:** Kontakte, Dokumente, Verträge und wo Konten, Depots und Wallets zu finden sind, verschlüsselt gespeichert, als PDF für Angehörige; ohne Seed-Wörter, Passwörter und PINs
-- **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
+- **Soll-Ist-Vergleich:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Home Assistant
 - **Sensoren:** Kurs, Fair Value, Kurs zum Fair Value, Zyklusphase, Marktlage, Gebühren, Blockhöhe, Halving-Countdown, Nettovermögen, Bitcoin-Anteil sowie Bestand, Wert, Einstand, unrealisierter Gewinn, steuerfreie Bitcoin und der nächste Steuerfrei-Termin als Entitäten `sensor.stackwise_*` für Dashboards und eigene Automationen. Übersicht unter „Meine Daten“.

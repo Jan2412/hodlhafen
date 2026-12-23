@@ -1,3 +1,10 @@
+## 1.36.0
+
+- Mein Plan: Deine Töpfe stehen nur noch in einer Liste, der laufende Monat ganz oben. Jede Zeile zeigt, was diesen Monat schon eingezahlt ist, den Stand und das Ziel. Antippen öffnet den Topf zum Ändern und zum Eintragen einer Einzahlung. Spätere Änderungen und frühere Monate stehen eingeklappt darunter. Deine Töpfe, Aufgaben und Notizen bleiben unverändert.
+- Menü: drei Gruppen statt vier und 19 statt 24 Einträge, „Mein Vermögen“ steht oben. „Steuerplaner“ und „ETF-Steuer“ liegen zusammen unter „Steuern“, „Sparplan nach Bewertung“ beim Sparplan-Rechner, und Kursrechner, Break-even und Sats-Rechner unter „Kurs & Sats“. Dort wechselst du oben auf der Seite.
+- Klarere Namen: „DCA-Plan“ heißt jetzt „Sparplan-Rechner“, „Plan-Check“ heißt „Soll-Ist-Vergleich“, und der „Plan-Assistent“ heißt „Passenden Rechner finden“. Du erreichst ihn über die Übersicht und „Alle Seiten“. Alte Links funktionieren weiter, und die Suche unter „Alle Seiten“ findet auch die alten Namen.
+- Gesamtvermögen, Ausblick: Du wählst jetzt, mit welchem Bitcoin-Kurs das Diagramm rechnet. Nettovermögen, Bitcoin und ETFs behalten dabei ihre Farbe und laufen gepunktet weiter. „Vergleich“ zeigt das Nettovermögen bei allen drei Annahmen, jede in einer eigenen Farbe. Die Zahlen sind dieselben wie bisher.
+
 ## 1.35.0
 
 - Mein Plan: Der neue „Monatliche Abgleich“ zeigt für jeden Monat, was geplant war und was wirklich in jeden Topf ging. Er beginnt mit dem ersten Monat deines Plans, der laufende Monat gilt noch nicht als Abweichung. Kursgewinne und Zinsen zählen nicht mit.
