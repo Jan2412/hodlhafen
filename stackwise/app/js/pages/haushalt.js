@@ -10,15 +10,22 @@
   // Mit Partner: Jahr des gemeinsamen Ruhestands und wie alt der Partner dann ist
   var joint = function (I) {
     var cy = BN.model.currentYear(), n = Math.max(1, I.retireAge - I.age);
-    return { year: cy + n, age2: +I.partnerAge + n };
+    return { year: cy + n, age2: +(I.partnerAge == null ? I.age : I.partnerAge) + n };
   };
 
   BN.calcPage({
     id: "haushalt", title: "Haushaltsplan", group: "Strategien", pro: true,
     lead: "Bitcoin, ETF, Renten und Miete in einem Plan: Wer bezahlt im Ruhestand was – und reicht es bis zum Schluss?",
-    help: "<p>Bis zum Ruhestand sparst du in Bitcoin und ETFs – das laufende Jahr zählt schon mit. Bitcoin kaufst du dabei zum Kurs vom 1. Januar des jeweiligen Jahres (im laufenden Jahr zum heutigen Kurs), der ETF-Sparbetrag eines Jahres wird zum Jahresbeginn angelegt. Mit Partner gibt es einen gemeinsamen Beginn, den du als dein Alter angibst: Bis dahin laufen alle Sparraten weiter, ab dann deckt der Plan den Bedarf für euch beide. Die Renten können für jede Person ab einem anderen Alter beginnen. Ab dem Ruhestand deckt der Plan euren Bedarf jedes Jahr in fester Reihenfolge: zuerst Renten und Miete, dann Verkäufe aus ETF und weiteren Anlagen, erst danach Bitcoin (zum Kurs vom 1. Januar). Was dann noch fehlt, ist die <b>Lücke</b>. Das Depot wächst im Ruhestand jeweils übers Jahr, bevor entnommen wird.</p>" +
+    help: "<p>Bis zum Ruhestand sparst du in Bitcoin und ETFs – vom laufenden Jahr zählen die Monate, die noch kommen; die Rate dieses Monats steckt schon in deinem Bestand. Bitcoin kaufst du dabei zum Kurs vom 1. Januar des jeweiligen Jahres (im laufenden Jahr zum heutigen Kurs), der ETF-Sparbetrag eines Jahres wird zum Jahresbeginn angelegt. Mit Partner gibt es einen gemeinsamen Beginn, den du als dein Alter angibst: Bis dahin laufen alle Sparraten weiter, ab dann deckt der Plan den Bedarf für euch beide. Die Renten können für jede Person ab einem anderen Alter beginnen. Ab dem Ruhestand deckt der Plan euren Bedarf jedes Jahr in fester Reihenfolge: zuerst Renten und Miete, dann Verkäufe aus ETF und weiteren Anlagen, erst danach Bitcoin (zum Kurs vom 1. Januar). Was dann noch fehlt, ist die <b>Lücke</b>. Das Depot wächst im Ruhestand jeweils übers Jahr, bevor entnommen wird.</p>" +
       "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ruhestand zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation. Auf Wunsch löst der Plan die Restschuld am 1. Januar des ersten Ruhestandsjahres ab. Vor dem Ruhestand zahlst du die Rate aus deinem laufenden Haushalt.</p><p>Bedarf, Renten und Miete gibst du in heutiger Kaufkraft an; sie steigen mit der Inflation. Mieteinnahmen vor dem Ruhestand fließen in deinen laufenden Haushalt, nicht ins Vermögen. Überschüsse im Ruhestand (Einkünfte größer als Bedarf) fließen ins Depot. Steuern sind stark vereinfacht und standardmäßig 0: ein pauschaler Abzug auf Renten und Miete, ein Satz auf den Gewinnanteil bei ETF-Verkäufen (z. B. 18,5 % ≈ Abgeltungsteuer nach Teilfreistellung) und einer für Bitcoin (0 % = in Deutschland nach einem Jahr Haltedauer steuerfrei). Der Plan läuft, bis beide das Planungsalter erreicht haben; Renten laufen bis zum Ende weiter (keine Hinterbliebenen-Regeln).</p>",
     calc: C,
+    // Beim Einschalten ist der Partner zunächst so alt wie du, alles andere trägst du ein
+    onInput: function (I, id) { if (id === "partner" && I.partner && I.partnerAge == null) I.partnerAge = I.age; return I; },
+    // Der eigene Bestand umfasst alle Wallets, solange keine dem Partner zugeordnet ist
+    hint: function (I, v) {
+      if (!I.partner || !(I.partnerBtc > 0) || v.partnerBtc != null || !(v.btc > 0) || !BN.holding.same("btc", I.btc, v.btc) || BN.ledger.store.wallets().length < 2) return null;
+      return ["Dein Bestand enthält alle deine Wallets. Gehört eine davon deinem Partner, zählt sie hier doppelt. Trag beim Partner dann nur ein, was in Stackwise noch fehlt, oder ordne die Wallets im ", BN.ui.h("a", { href: "#steuer" }, ["Steuerplaner"]), " zu (Zusammenveranlagung)."];
+    },
     loans: { word: "Ruhestand", rows: function (r) {
       return [
         { label: "Geld reicht bis", n: r.ok ? r.endYear : r.reachYear, better: 1, exact: true, fmt: function (v) { return v < r.retireYear ? "reicht nicht" : String(v); } },
@@ -66,7 +73,7 @@
           { id: "partnerAge", label: "Alter Partner heute", type: "num", suffix: "Jahre", min: 18, max: 100, show: function (I) { return I.partner; } },
           { id: "pension2", label: "Rente Partner pro Monat (heutige Kaufkraft)", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; } },
           { id: "pensionAge2", suffix: "", label: "Rente Partner ab Alter", type: "num", min: 50, max: 80, show: function (I) { return I.partner; } },
-          { id: "partnerBtc", label: "Bitcoin Partner heute", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return I.partner; } },
+          { id: "partnerBtc", mine: true, label: "Bitcoin Partner heute", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return I.partner; } },
           { id: "partnerBtcSave", label: "Sparrate Bitcoin Partner pro Monat", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; }, help: "Läuft bis zum gemeinsamen Ruhestand." }
         ] },
         BN.loanFields("Ruhestand"),

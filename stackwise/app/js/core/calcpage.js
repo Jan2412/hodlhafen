@@ -77,19 +77,23 @@
      und bleibt. Ohne Vermerk (ältere Daten) zählt nur der unveränderte Startwert als nicht eingetragen.
      Felder in OFFER werden nur zum Übernehmen angeboten, nicht von selbst eingesetzt. */
   BN.holding = {
-    CALCS: { fire: ["btc", "etf", "etfSave", "rent", "loans"], bbd: ["btc"], entnahme: ["btc"], haushalt: ["btc", "etf", "etfSave", "rent", "other", "loans"] },
+    CALCS: { fire: ["btc", "etf", "etfSave", "rent", "loans"], bbd: ["btc"], entnahme: ["btc"], haushalt: ["btc", "etf", "etfSave", "rent", "other", "loans", "partnerBtc"] },
     OFFER: { other: 1 },
     LABELS: { etf: "ETF-Depot", etfSave: "ETF-Sparrate", rent: "Mieteinnahmen", other: "Konten und Bargeld" },
-    // eigene Werte in der angezeigten Währung; fehlt ein Feld, ist dazu nichts eingetragen
-    values: function () {
-      var out = {}, b = BN.ui.myBtc(), V = BN.vermoegen; if (b > 0) out.btc = b;
+    /* Eigene Werte in der angezeigten Währung; fehlt ein Feld, ist dazu nichts eingetragen.
+       Plant I mit Partner und sind Wallets zugeordnet, bekommt jede Person ihren Teil des Bestands. */
+    values: function (I) {
+      var out = {}, b = BN.ui.myBtc(), V = BN.vermoegen, own = I && I.partner && BN.ui.btcByOwner ? BN.ui.btcByOwner() : null;
+      if (own) { out.btc = own.a; out.partnerBtc = own.b; } else if (b > 0) out.btc = b;
       if (!V) return out;
       var w = V.forCalc(V.data(), new Date(), V.toEur), k = BN.model.fx(BN.state.cur) / BN.model.fx("EUR");
       [["etf", "etf"], ["etfSave", "etfSave"], ["rent", "rent"], ["other", "konto"]].forEach(function (x) { if (w[x[1]] != null) out[x[0]] = Math.round(w[x[1]] * k); });
+      // Wer eigene Daten eingetragen hat, rechnet ohne ETF im Gesamtvermögen auch ohne ETF, nicht mit dem Beispieldepot
+      if (b > 0 || (V.data().items || []).length) ["etf", "etfSave"].forEach(function (f) { if (out[f] == null) out[f] = 0; });
       var ls = BN.kredit ? BN.kredit.forCalc(V.data(), new Date()) : []; if (ls.length) out.loans = ls;   // laufende Kredite, immer in EUR
       return out;
     },
-    same: function (f, a, b) { return f === "loans" ? JSON.stringify(a || []) === JSON.stringify(b || []) : Math.abs((+a || 0) - b) < (f === "btc" ? 1e-8 : 0.5); },
+    same: function (f, a, b) { return f === "loans" ? JSON.stringify(a || []) === JSON.stringify(b || []) : Math.abs((+a || 0) - b) < (f === "btc" || f === "partnerBtc" ? 1e-8 : 0.5); },
     is: function (f, a, b) { return f === "loans" ? this.same(f, a, b) : a === b; },   // unveränderter Startwert?
     src: function (id) { return Object.assign({ btc: BN.store.get("btcsrc:" + id, null) }, BN.store.get("vmsrc:" + id, {})); },
     keep: function (id, s) {
@@ -101,7 +105,7 @@
     // Herkunft festhalten. field = gerade von Hand geändert; ohne field alle Felder, etwa nach dem Öffnen eines Plans
     mark: function (id, I, field) {
       var fs = this.CALCS[id], me = this; if (!fs || (field && fs.indexOf(field) < 0)) return;
-      var v = this.values(), s = this.src(id), def = BN.calc[id].DEFAULTS;
+      var v = this.values(I), s = this.src(id), def = BN.calc[id].DEFAULTS;
       (field ? [field] : fs).forEach(function (f) {
         if (v[f] != null && me.same(f, I[f], v[f])) s[f] = "mine";
         else if (!field && v[f] == null && (I[f] == null || me.is(f, I[f], def[f]))) delete s[f];   // unveränderter Startwert
@@ -111,7 +115,7 @@
     },
     apply: function (id, I) {
       var fs = this.CALCS[id], me = this; if (!fs || BN.store.get("plan:" + id, null)) return I;
-      var v = this.values(), s = this.src(id), def = BN.calc[id].DEFAULTS;
+      var v = this.values(I), s = this.src(id), def = BN.calc[id].DEFAULTS;
       fs.forEach(function (f) {
         if (s[f] !== "mine" && (s[f] || me.OFFER[f] || !me.is(f, I[f], def[f]))) return;
         if (v[f] != null) { I[f] = v[f]; s[f] = "mine"; }                 // vermerken, sonst gälte der Wert nach dem nächsten Speichern als selbst eingetragen
@@ -149,6 +153,7 @@
       if (cfg.onInput) S.I = cfg.onInput(S.I, id) || S.I;
       BN.shared.push(cfg.id, id, S.I);
       BN.holding.mark(cfg.id, S.I, id);
+      if (id === "partner") BN.holding.apply(cfg.id, S.I);   // Bestand neu auf die Personen aufteilen
       BN.store.set("in:" + cfg.id, S.I); draw();
     }
     BN.onChange(function () { if (!el.isConnected) return; BN.holding.apply(cfg.id, S.I); draw(); });   // andere Währung: eigene Werte neu umrechnen
@@ -302,14 +307,15 @@
       var fields = cfg.fields(S.I), parts = cfg.sentence(S.I), ids = sentenceIds();
       var box = h("section", { class: "card ask" }, [BN.ui.sentence(parts, fields, S.I, set, cfg.terms)]);
       // Herkunft der Werte: übernommene aus dem Gesamtvermögen in einer Zeile, abweichende als Knopf
-      var row = [], vm = [], v = BN.holding.values();
+      var row = [], vm = [], v = BN.holding.values(S.I), tip = cfg.hint ? cfg.hint(S.I, v) : null;
       fields.forEach(function (g) { g.items.forEach(function (x) {
         if (!x.mine || ids.indexOf(x.id) < 0) return;
-        if (x.id !== "btc" && v[x.id] != null && BN.holding.same(x.id, S.I[x.id], v[x.id])) { if (v[x.id] > 0) vm.push(BN.holding.LABELS[x.id]); return; }
+        if (x.id !== "btc" && x.id !== "partnerBtc" && v[x.id] != null && BN.holding.same(x.id, S.I[x.id], v[x.id])) { if (v[x.id] > 0) vm.push(BN.holding.LABELS[x.id]); return; }
         var mb = BN.ui.mineBtn(x, S.I, set, v); if (mb) row.push(mb);
       }); });
       if (vm.length) row.splice(1, 0, h("small", { class: "mine on" }, ["✓ " + vm.join(", ").replace(/, ([^,]*)$/, " und $1") + " aus ", h("a", { href: "#vermoegen" }, ["Gesamtvermögen"])]));
       if (row.length) box.appendChild(h("p", { class: "mine-row" }, row));
+      if (tip) box.appendChild(h("p", { class: "note" }, tip));
       return box;
     }
     function sentenceIds() { return cfg.sentence(S.I).filter(function (x) { return x && x.f; }).map(function (x) { return x.f; }); }

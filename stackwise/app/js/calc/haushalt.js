@@ -9,7 +9,7 @@
     etf: 120000, etfSave: 300, etfReturn: 5, other: 0, otherReturn: 2, saveIncrease: 0,
     rent: 650, rentIndex: true,
     pension1: 1400, pensionAge1: 67, pensionIndex: true,
-    partner: false, partnerAge: 42, partnerBtc: 0.01, partnerBtcSave: 25, pension2: 900, pensionAge2: 67,
+    partner: false, partnerAge: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67,   // partnerAge null = so alt wie du
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", cur: "EUR", inflation: 2,
     taxIncome: 0, taxEtf: 0, taxBtc: 0,
@@ -20,12 +20,19 @@
 
   /* Bis 1.32.0 hatte der Partner ein eigenes Alter zum Aufhören (partnerRetire), der Ruhestand begann mit dem Späteren von beiden.
      Ältere Eingaben und Pläne auf das eine Alter umrechnen, damit das Jahr gleich bleibt. */
+  var OLD = { partnerAge: 42, partnerBtc: 0.01, partnerBtcSave: 25, pension2: 900 };   // Beispielwerte des Partners bis 1.32.0
   function upgrade(inp) {
     if (!inp || !("partnerRetire" in inp)) return inp;
-    var I = Object.assign({}, inp), D = Object.assign({}, DEFAULTS, inp); delete I.partnerRetire;
-    if (D.partner && D.partnerRetire != null) I.retireAge = Math.max(+D.retireAge, +D.age + (D.partnerRetire - D.partnerAge));
+    var I = Object.assign({}, inp), D = Object.assign({}, DEFAULTS, OLD, inp); delete I.partnerRetire;
+    if (D.partner) {
+      I = Object.assign({}, OLD, I);
+      if (D.partnerRetire != null) I.retireAge = Math.max(+D.retireAge, +D.age + (D.partnerRetire - D.partnerAge));
+    } else for (var k in OLD) if (I[k] === OLD[k]) I[k] = DEFAULTS[k];   // nie mit Partner gerechnet: Beispielwerte weg
     return I;
   }
+
+  // Volle Monate, die vom laufenden Jahr noch kommen. Die Rate dieses Monats steckt schon im Bestand
+  function restMonths() { return 11 - BN.model.D.today.getUTCMonth(); }
 
   // Aus einem Topf (Wert V, Einstand Bas, Steuersatz t auf den Gewinnanteil) netto X holen.
   // Rückgabe [verkauft brutto, netto erhalten]; Durchschnittskosten-Methode.
@@ -38,6 +45,7 @@
 
   function run(inp, priceOverride) {
     var m = BN.model, I = Object.assign({}, DEFAULTS, upgrade(inp));
+    if (I.partnerAge == null) I.partnerAge = I.age;
     var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
     var opt = { model: I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var inf = 1 + (I.inflation || 0) / 100, rE = (I.etfReturn || 0) / 100, rO = (I.otherReturn || 0) / 100, sInc = 1 + (I.saveIncrease || 0) / 100;
@@ -68,8 +76,9 @@
       row.gap += rest > 0.01 ? rest : 0;
     }
     var hasLoan = !!BN.kredit && BN.kredit.active(I);
-    // Das laufende Jahr zählt als erstes Sparjahr (Jahre bis Ruhestand = Ruhestandsalter − Alter).
+    // Vom laufenden Jahr zählen nur die restlichen Monate, bei Sparraten und Rendite.
     // Es erzeugt keine Zeile; Bitcoin wird zum heutigen Kurs gekauft.
+    var rest = restMonths();
     for (var y = cy; y <= endYear; y++) {
       var i = y - cy, defl = Math.pow(inf, i), retired = y >= retireYear;
       if (y === cy && retireYear <= cy) continue;   // schon im Ruhestand: kein Sparjahr mehr
@@ -88,12 +97,13 @@
       row.wealthBefore = btc * P + etf + oth;   // Stand am 1.1.
       var spend = oneOff;   // einmalige Ausgaben auch in der Ansparphase aus den Töpfen
       if (!retired) {
-        var f = Math.pow(sInc, i), se = pause ? 0 : 12 * I.etfSave * f;
-        var sb = pause ? 0 : 12 * f * (I.btcSave + (partner ? I.partnerBtcSave || 0 : 0));
-        // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: Jahressparbetrag zum Jahresbeginn, dann ein Jahr Rendite
+        var n = y === cy ? rest : 12, gE = Math.pow(1 + rE, n / 12), gO = Math.pow(1 + rO, n / 12);
+        var f = Math.pow(sInc, i), se = pause ? 0 : n * I.etfSave * f;
+        var sb = pause ? 0 : n * f * (I.btcSave + (partner ? I.partnerBtcSave || 0 : 0));
+        // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: Jahressparbetrag zum Jahresbeginn, dann Rendite bis Jahresende
         if (P > 0 && sb > 0) { btc += sb / P; btcBas += sb; }
-        etf = (etf + se) * (1 + rE);
-        etfBas += se; oth *= 1 + rO;
+        etf = (etf + se) * gE;
+        etfBas += se; oth *= gO;
         row.saveBtc = sb; row.saveEtf = se;
       } else {
         // Kreditrate kommt zum Bedarf dazu. Eine Ablösung wird am 1.1. bezahlt, das Geld wächst also nicht mehr mit

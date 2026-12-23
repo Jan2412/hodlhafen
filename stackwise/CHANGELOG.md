@@ -3,7 +3,10 @@
 - Haushaltsplan mit Partner: Es gibt nur noch eine Eingabe für den gemeinsamen Ruhestand, dein Alter zu diesem Zeitpunkt. Daneben stehen das Jahr und wie alt dein Partner dann ist. Bisher hattet ihr zwei Angaben, und der Ruhestand begann mit der späteren.
 - Die gesetzliche oder private Rente beginnt weiter für jede Person ab ihrem eigenen Alter.
 - Gespeicherte Pläne und Szenarien rechnet Stackwise um, der Ruhestand beginnt im selben Jahr wie bisher. Hattet ihr verschiedene Jahre eingetragen, läuft jetzt auch die Bitcoin-Sparrate der Person, die früher aufhören wollte, bis zum gemeinsamen Beginn weiter. Das Ergebnis fällt dann etwas höher aus.
-- Ohne Partner bleiben deine Zahlen gleich.
+- Haushaltsplan, laufendes Jahr: Es zählen nur noch die Monate, die wirklich noch kommen, bei Sparraten und Rendite. Bisher rechnete der Plan auch im Dezember noch zwölf Raten und ein volles Jahr ETF-Rendite dazu. Deine Ergebnisse fallen dadurch niedriger aus, je später im Jahr, desto deutlicher.
+- Schaltest du den Partner neu ein, sind Bitcoin, Sparrate und Rente leer statt mit Beispielwerten gefüllt. In Plänen mit Partner bleiben eure Werte stehen. Prüf dort, ob noch die alten Beispielwerte drinstehen: 0,01 BTC, 25 € Sparrate und 900 € Rente.
+- Hast du im Steuerplaner bei der Zusammenveranlagung Wallets deinem Partner zugeordnet, verteilt der Haushaltsplan den Bestand auf euch beide. Bisher zählten alle Wallets als deine und konnten doppelt in den Plan geraten. Ohne Zuordnung weist er auf die Gefahr hin.
+- Ohne ETFs im Gesamtvermögen rechnet der Haushaltsplan nicht mehr mit dem Beispiel von 120.000 € Depot und 300 € Sparrate, sobald du eigene Daten eingetragen hast.
 
 ## 1.32.0
 

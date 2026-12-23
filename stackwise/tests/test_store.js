@@ -222,6 +222,18 @@ const ids = l => (l || []).map(x => x.id).join();
   w = { etf: null, etfSave: null, rent: 0, konto: null }; B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
   ok(start("haushalt").rent === 0, "Vermögen: selbst bewohntes Haus, die Beispielmiete zählt nicht", start("haushalt"));
 
+  // Eigene Daten ohne ETF: kein Beispieldepot
+  w = { etf: null, etfSave: null, rent: null, konto: 5 }; mine = 0; B.vermoegen.data = () => ({ items: [{ type: "konto" }] }); B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
+  H = start("haushalt"); ok(H.etf === 0 && H.etfSave === 0, "Beispieldepot zählt nicht, sobald eigene Daten da sind", H);
+  B.vermoegen.data = () => ({}); B.holding.reset("haushalt"); H = start("haushalt"); ok(H.etf === 120000 && H.etfSave === 300, "ganz ohne eigene Daten bleibt das Beispiel", H);
+  // Wallets des Partners zählen beim Partner, nicht doppelt
+  HD.partner = false; HD.partnerBtc = 0; mine = 0.5; B.ui.btcByOwner = () => ({ a: 0.3, b: 0.2 }); B.holding.reset("haushalt");
+  H = start("haushalt"); ok(H.btc === 0.5 && H.partnerBtc === 0, "ohne Partner gilt der ganze Bestand", H);
+  B.store.set("in:haushalt", { partner: true }); H = start("haushalt"); ok(H.btc === 0.3 && H.partnerBtc === 0.2, "mit Partner nach Eigentümer der Wallets geteilt", H);
+  B.store.set("in:haushalt", { partner: true, btc: 0.5, partnerBtc: 0.2 }); B.holding.reset("haushalt"); B.store.set("btcsrc:haushalt", "mine"); H = start("haushalt");
+  ok(H.btc === 0.3 && H.partnerBtc === 0.2, "bisher doppelt gezählter Bestand wird bereinigt", H);
+  delete B.ui.btcByOwner; mine = 0.5; B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
+
   // Kredite aus dem Gesamtvermögen
   let ks = [{ id: "k", balance: 1000 }]; w = { etf: null, etfSave: null, rent: null, konto: null };
   B.kredit = { forCalc: () => clone(ks) }; HD.loans = []; B.calc.fire.DEFAULTS.loans = []; B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
