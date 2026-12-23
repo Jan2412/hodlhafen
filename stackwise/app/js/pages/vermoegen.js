@@ -15,6 +15,7 @@
     ".vm-grid input[type=date]{width:100%;box-sizing:border-box;min-width:0}.vm-tx{margin-top:14px;max-height:46vh;overflow:auto}",
     ".vm-ret td small{display:block;font-size:12px;color:var(--mut)}.vm-ret tr.sum td{font-weight:600;border-top:2px solid var(--line)}.vm-ret table.data td small{font-weight:400}.vm-ret .lst-dot{display:inline-block;margin-right:8px}.vm-ret .up{color:var(--good)}.vm-ret .dn{color:var(--bad)}",
     "@media(max-width:640px){.vm-ret thead{display:none}.vm-ret table.data,.vm-ret tbody{display:block}.vm-ret tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.vm-ret tr.sum{border-top:2px solid var(--line)}.vm-ret table.data td,.vm-ret tr.sum td{display:block;text-align:left;border:0;padding:0}.vm-ret table.data td:first-child{grid-column:1/-1;font-weight:600}.vm-ret td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--mut)}}",
+    ".vm-loan h3{margin:18px 0 6px}.vm-cmp{display:flex;align-items:center;gap:12px;padding:10px 14px}.vm-cmp+.vm-cmp{border-top:1px solid var(--line)}.vm-cmp .lst-nm{flex:1;min-width:0}.vm-warn{border-left:4px solid var(--warn,#e8a317);padding:6px 12px;margin:10px 0}",
     ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("vm-css")) return; var s = document.createElement("style"); s.id = "vm-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -247,6 +248,8 @@
         var props = D.items.filter(function (x) { return x.type === "immobilie"; });
         if (props.length) g.push(fld(it, "linkTo", { type: "select", label: "Gehört zu", options: [{ v: "", l: "keiner Immobilie" }].concat(props.map(function (p) { return { v: p.id, l: p.name || "Immobilie" }; })) }));
         var L = V().loan(it, new Date());
+        g.push(monthFld(it, "fixEnd", "Zinsbindung bis (optional)")); g.push(fld(it, "nextRate", { type: "pct", label: "Zins danach (Annahme)", dec: 2, min: 0, max: 30 }));
+        g.push(fld(it, "extraMax", money("Sondertilgung erlaubt im Jahr")));
         note = L.never ? "Die Rate deckt nicht einmal die Zinsen, die Restschuld sinkt so nicht." : "Stackwise rechnet die Restschuld Monat für Monat mit Zins und Rate fort.";
       }
       return { g: g, note: note };
@@ -259,18 +262,94 @@
       }
       if (it.type === "etf") return +it.units > 0 && it.lastPrice ? (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? "⚠ " + it.quoteError : "Summe" + (it.date ? ", Stand " + dTxt(it.date) : "");
       if (it.type === "immobilie") return +it.buyPrice > 0 ? "seit Kauf " + (v >= +it.buyPrice ? "+" : "−") + F().num(Math.abs(v / +it.buyPrice - 1) * 100, 1) + "\u00a0%" + (+it.growth ? " · " + F().num(+it.growth, 1) + " % im Jahr" : "") + (+it.rent > 0 ? " · Miete " + show(+it.rent) + " im Monat" : "") : "Kaufpreis fehlt";
-      if (it.type === "kredit") { var L = V().loan(it, new Date()); return F().num(+it.rate || 0, 2) + " % · " + show(+it.payment || 0) + " im Monat · " + (L.never ? "sinkt nicht" : L.payoff ? "abbezahlt " + mTxt(L.payoff) : "abbezahlt"); }
+      if (it.type === "kredit") { var L = V().loan(it, new Date()); return F().num(L.rate, 2) + " % · " + show(L.pay) + " im Monat · " + (L.never ? "sinkt nicht" : L.payoff ? "abbezahlt " + mTxt(L.payoff) : "abbezahlt"); }
       return "";
+    }
+    /* Kredit: Zinsbindung, Tilgungsverlauf, Sondertilgungen, Vergleich mit Anlegen */
+    var eur = function (v, dec) { return F().money(v, "EUR", dec); };
+    function loanPanel(it, box) {
+      var K = BN.kredit, T = new Date(), now = thisMonth(), L = V().loan(it, T), from = (it.date || now).slice(0, 7);
+      if (!(+it.balance > 0) || !(+it.payment > 0)) { box.appendChild(h("p", { class: "mut sm" }, ["Mit Restschuld und Monatsrate siehst du hier den Tilgungsverlauf und kannst Sondertilgungen eintragen."])); return; }
+      var P = K.plan(it, T), kp = [], pc = function (v, d) { return F().num(v, d == null ? 2 : d) + "\u00a0%"; };
+      var warn = function (t) { box.appendChild(h("p", { class: "vm-warn" }, [t])); };
+      if (it.fixEnd && it.fixEnd < now && from < it.fixEnd) warn("Die Zinsbindung ist seit " + mTxt(it.fixEnd) + " vorbei. " + (it.nextRate != null ? "Stackwise rechnet seitdem mit deiner Annahme weiter. " : "Stackwise rechnet mit dem alten Zins weiter. ") + "Trag Restschuld, Stand, Zins und Rate aus dem neuen Vertrag ein.");
+      if (P.fix) {
+        var f = P.fix, mid = f.pays.filter(function (x) { return x.rate === f.rate; })[0], oth = f.pays.filter(function (x) { return x !== mid; });
+        kp.push({ label: "Restschuld Ende " + mTxt(f.m), value: eur(f.bal), sub: f.bal > 0 ? P.has ? "ohne Sondertilgung " + eur(f.base) : "am Ende der Zinsbindung" : "dann schon abbezahlt" });
+        if (f.bal > 0) kp.push({ label: "Rate danach bei " + pc(f.rate), value: eur(mid.pay), sub: oth.map(function (x) { return "bei " + pc(x.rate) + ": " + eur(x.pay); }).join(" · ") });
+      }
+      if (P.has && P.saved != null) kp.push({ label: "Gesparte Zinsen", value: eur(P.saved), sub: "durch Sondertilgung, über die ganze Laufzeit", tone: "good" });
+      if (P.payoff) kp.push({ label: "Abbezahlt", value: mTxt(P.payoff), sub: P.has && P.basePayoff && P.basePayoff !== P.payoff ? "ohne Sondertilgung " + mTxt(P.basePayoff) : null });
+      if (kp.length) box.appendChild(BN.ui.kpis(kp));
+      if (P.fix && P.fix.bal > 0) box.appendChild(h("p", { class: "mut sm" }, ["Die Rate danach ist so gewählt, dass du gleich schnell fertig wirst wie mit dem alten Zins. " + (P.fix.set ? "Mit ihr rechnet Stackwise nach der Zinsbindung weiter." : "Trag den erwarteten Zins ein, bis dahin gilt der heutige auch danach.")]));
+
+      if (P.rows.length > 1) {
+        var line = function (label, key, color, dash) { return { label: label, data: P.rows.map(function (x) { return x[key]; }), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: dash ? 2 : 2.5, borderDash: dash, pointRadius: 0, pointHoverRadius: 5 }; };
+        box.appendChild(h("h3", {}, ["Tilgungsverlauf"]));
+        box.appendChild(BN.ui.chart({ type: "line", data: { labels: P.rows.map(function (x) { return mTxt(x.m); }), datasets: [line(P.has ? "mit Sondertilgung" : "Restschuld", "bal", "blue")].concat(P.has ? [line("ohne Sondertilgung", "base", "grey", [5, 4])] : []) },
+          options: { scales: { y: { min: 0, ticks: { callback: function (v) { return F().short(v, "EUR"); } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + eur(c.parsed.y); } } } } } }, 240));
+      }
+
+      box.appendChild(h("h3", {}, ["Sondertilgungen"]));
+      var ex = (it.extras || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      if (ex.length) box.appendChild(h("div", { class: "lst" }, ex.map(function (x) {
+        var inc = x.date.slice(0, 7) <= from;
+        return BN.ui.listRow({ color: "blue", title: x.yearly ? "Jedes Jahr am " + x.date.slice(8) + "." + x.date.slice(5, 7) + "." : dTxt(x.date), sub: (x.yearly ? "ab " + x.date.slice(0, 4) + (x.until ? " bis " + mTxt(x.until) : "") : x.date <= todayIso() ? "gezahlt" : "geplant") + (inc ? x.yearly ? " · bis " + mTxt(from) + " in der Restschuld enthalten" : " · in der Restschuld enthalten" : ""), value: eur(+x.amount || 0), onclick: function () { extraForm(it, x); } });
+      })));
+      else box.appendChild(h("p", { class: "mut sm" }, ["Noch keine eingetragen."]));
+      if (P.over) warn(P.over.year + " kommen " + eur(P.over.sum) + " zusammen, erlaubt sind " + eur(+it.extraMax) + " im Jahr. Für den Rest kann die Bank eine Vorfälligkeitsentschädigung verlangen.");
+      box.appendChild(h("div", { class: "vm-add" }, [h("button", { class: "btn", onclick: function () { extraForm(it); } }, ["+ Sondertilgung"])]));
+      box.appendChild(h("p", { class: "mut sm" }, ["Geplante Sondertilgungen zählen im Nettovermögen ab ihrem Tag. Das Geld zieht Stackwise nicht von deinen Konten ab, den Kontostand passt du selbst an."]));
+
+      if (L.now > 0) comparePart(it, box, pc);
+    }
+    function comparePart(it, box, pc) {
+      if (it.cmpAmount == null) it.cmpAmount = Math.min(10000, Math.floor(V().loan(it, new Date()).now / 2)); if (it.cmpEtf == null) it.cmpEtf = 5;
+      var R = BN.ledger.rules(BN.ledger.store.taxRules()), c = BN.kredit.compare(it, it.cmpAmount, it.cmpEtf, BN.etfTax.rate(R), new Date());
+      box.appendChild(h("h3", {}, ["Sondertilgen oder anlegen?"]));
+      box.appendChild(h("div", { class: "vm-grid" }, [fld(it, "cmpAmount", money("Betrag heute")), fld(it, "cmpEtf", { type: "pct", label: "ETF-Rendite pro Jahr (Annahme)", dec: 1, min: -10, max: 20 })]));
+      if (!c) return;
+      if (c.full) { box.appendChild(h("p", { class: "sm" }, ["Der Betrag löst den Kredit ganz oder fast ganz ab (Restschuld " + eur(c.now) + "). Dafür gibt es keinen Vergleich."])); return; }
+      var row = function (color, title, sub, v) { return h("div", { class: "vm-cmp" }, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(color) }), h("span", { class: "lst-nm" }, [h("b", {}, [title]), h("small", {}, [sub])]), h("span", { class: "lst-v" }, [eur(v)])]); };
+      box.appendChild(h("p", {}, ["Das wird aus " + eur(+it.cmpAmount) + " bis " + mTxt(c.to) + (c.atFix ? ", dem Ende der Zinsbindung:" : ":")]));
+      box.appendChild(h("div", { class: "lst" }, [
+        row("blue", "Sondertilgung", "sicher: so viel weniger Restschuld", c.repay),
+        row("teal", "Aktien-ETF", "Annahme " + pc(+it.cmpEtf, 1) + " im Jahr, nach Steuern", c.etf),
+        row("btc", "Bitcoin, unteres Band", "Kursmodell, " + (c.needBtc == null ? "vor Steuern" : "steuerfrei nach einem Jahr"), c.low),
+        row("btc", "Bitcoin, Median", "nur wenn der Kurs zum Fair Value zurückkehrt", c.mid)]));
+      box.appendChild(h("p", {}, ["Anlegen lohnt sich ab " + pc(c.needEtf, 1) + " im Jahr mit einem ETF" + (c.needBtc == null ? "." : " und ab " + pc(c.needBtc, 1) + " mit Bitcoin.")]));
+      if (c.over) box.appendChild(h("p", { class: "vm-warn" }, ["Mit diesem Betrag kommen " + c.over.year + " " + eur(c.over.sum) + " Sondertilgung zusammen, erlaubt sind " + eur(+it.extraMax) + ". Eine Vorfälligkeitsentschädigung ist im Vergleich nicht enthalten."]));
+      box.appendChild(h("p", { class: "mut sm" }, ["Nur die Sondertilgung ist sicher, ETF und Bitcoin können auch im Minus enden. Vereinfacht nach deutschem Steuerrecht: Die Steuer auf den ETF fällt beim Verkauf an, ohne Sparerpauschbetrag und Vorabpauschale." + (c.atFix ? "" : " Ohne laufende Zinsbindung reicht der Vergleich höchstens 10 Jahre.") + " Halte vorher eine Reserve zurück, an getilgtes Geld kommst du nicht mehr heran."]));
+    }
+    function extraForm(it, x) {
+      var from = (it.date || thisMonth()).slice(0, 7), del = false, yearly = !!(x && x.yearly), err = h("p", { class: "vm-err", role: "alert" });
+      var lab = function (label, inp) { return h("div", { class: "fld" }, [h("label", { for: inp.id }, [label]), inp]); };
+      var date = h("input", { type: "date", id: "lx-d", value: x ? x.date : todayIso() }), amt = h("input", { id: "lx-a", inputmode: "decimal", value: x ? (+x.amount).toLocaleString("de-DE", { maximumFractionDigits: 2 }) : "" }), until = h("input", { type: "month", id: "lx-u", value: (x && x.until) || "" });
+      var ub = lab("Bis (optional)", until), seg = h("div");
+      var drawSeg = function () { ub.style.display = yearly ? "" : "none"; seg.innerHTML = ""; seg.appendChild(BN.ui.input({ id: "lx-y", type: "seg", label: "Wiederholung", options: [{ v: 0, l: "Einmalig" }, { v: 1, l: "Jedes Jahr" }] }, { "lx-y": yearly ? 1 : 0 }, function (k, v) { yearly = !!v; drawSeg(); })); }; drawSeg();
+      var delBtn = x ? h("button", { class: "lnk del", onclick: function () { if (!del) { del = true; delBtn.textContent = "Wirklich löschen"; return; } it.extras = it.extras.filter(function (y) { return y !== x; }); dlg.close(); save(); } }, ["Löschen"]) : null;
+      var go = function () {
+        var a = BN.ui.parseNum(amt.value, "money");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value)) { err.textContent = "Wähle ein Datum."; return; }
+        if (!(a > 0)) { err.textContent = "Trag den Betrag ein."; return; }
+        if (yearly && until.value && until.value < date.value.slice(0, 7)) { err.textContent = "Das Ende liegt vor dem Beginn."; return; }
+        var n = x || { id: uid() }; n.date = date.value; n.amount = a; n.yearly = yearly; n.until = yearly && until.value || null;
+        if (!x) it.extras = (it.extras || []).concat([n]);
+        dlg.close(); save();
+      };
+      var dlg = BN.ui.modal("Sondertilgung: " + (it.name || "Kredit"), h("div", {}, [seg, h("div", { class: "vm-grid" }, [lab("Datum", date), lab("Betrag in €", amt), ub]),
+        h("p", { class: "mut sm" }, ["Deine Restschuld ist mit dem Stand " + mTxt(from) + " eingetragen. Sondertilgungen bis einschließlich diesem Monat gelten als darin enthalten und ändern den heutigen Stand nicht. Hast du im selben Monat erst nach dem Eintragen getilgt, trag stattdessen die neue Restschuld ein."]), err,
+        h("div", { class: "vm-foot" }, [delBtn, h("button", { class: "btn pri", onclick: go }, ["Speichern"])])]));
     }
     var confirmDel = null, openNew = null;
     function row(it, sub) {
       var T = V().TYPES[it.type], v = V().value(it, new Date(), toEur), f = fields(it, v);
-      var del = confirmDel === it.id;
+      var del = confirmDel === it.id, more = it.type === "kredit" ? h("div", { class: "vm-loan" }) : null;
       var d = h("details", { class: "lst-row" + (sub ? " lst-sub" : ""), "data-k": "vm:" + it.id }, [
         h("summary", {}, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[it.type] || "debt") }),
           h("span", { class: "lst-nm" }, [h("b", {}, [it.name || T.label]), h("small", {}, [subline(it, v)])]),
           h("span", { class: "lst-v" + (T.debt ? " neg" : "") }, [(T.debt ? "−" : "") + show(v)])]),
-        h("div", { class: "lst-body" }, [h("div", { class: "vm-grid" }, f.g), f.note ? h("p", { class: "lst-note" }, [f.note]) : null,
+        h("div", { class: "lst-body" }, [h("div", { class: "vm-grid" }, f.g), f.note ? h("p", { class: "lst-note" }, [f.note]) : null, more,
           h("div", { class: "lst-act" }, [
             it.type === "etf" ? h("button", { class: "lnk", onclick: function () { bookings(it); } }, [V().hasTx(it) ? "Buchungen (" + it.txs.length + ")" : "Käufe und Sparplan eintragen"]) : null,
             it.type === "etf" ? h("a", { class: "lnk", href: "#etfsteuer" }, ["Steuer"]) : null,
@@ -281,6 +360,10 @@
               confirmDel = null; D.items = D.items.filter(function (x) { return x !== it; });
               D.items.forEach(function (x) { if (x.linkTo === it.id) x.linkTo = ""; }); save();
             } }, [del ? "Wirklich entfernen" : "Entfernen"])])])]);
+      if (more) {   // Diagramm erst zeichnen, wenn es sichtbar ist. Schon offene Posten sofort füllen, sonst ginge beim Neuzeichnen der Fokus verloren
+        var fill = function () { if (d.open && !more.firstChild) loanPanel(it, more); };
+        fill(); d.addEventListener("toggle", fill);
+      }
       if (openNew === it.id) { d.setAttribute("open", ""); setTimeout(function () { var n = document.getElementById("f-" + it.id + "-name"); if (n) { n.focus(); n.select(); } }, 0); }
       return d;
     }

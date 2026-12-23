@@ -40,12 +40,40 @@ def items_of(data):
 
 
 # ---------------------------------------------------------------- Werte der Posten
+def extra_in(it, m, upto):
+    """Sondertilgungen im Monat m, höchstens bis zum Tag upto."""
+    out = 0.0
+    for x in it.get("extras") or []:
+        d = x.get("date") or ""
+        if len(d) != 10:
+            continue
+        hit = d[:7] == m or (x.get("yearly") and d[5:7] == m[5:7] and m > d[:7] and (not x.get("until") or m <= x["until"]))
+        if hit and m + d[7:] <= upto:
+            out += num(x.get("amount"))
+    return out
+
+
+def next_pay(bal, r, pay, r2):
+    """Rate nach der Zinsbindung bei gleicher Restlaufzeit."""
+    if not bal > 0:
+        return pay
+    if not pay > bal * r:
+        return pay + bal * (r2 - r)
+    n = -math.log(1 - bal * r / pay) / math.log(1 + r) if r > 0 else bal / pay
+    return bal * r2 / (1 - (1 + r2) ** -n) if r2 > 0 else bal / n
+
+
 def loan(it, today):
+    m, now, upto = (it.get("date") or ym(today))[:7], ym(today), today.isoformat()
     bal, r, pay = num(it.get("balance")), num(it.get("rate")) / 100 / 12, num(it.get("payment"))
-    for _ in range(max(0, months_between((it.get("date") or ym(today))[:7], ym(today)))):
-        if bal <= 0:
-            break
-        bal = max(0.0, bal * (1 + r) - pay)
+    fix = it.get("fixEnd")
+    switch = bool(fix) and it.get("nextRate") not in (None, "") and fix > m
+    while m < now and bal > 0:
+        m = month_add(m, 1)
+        if switch and m > fix:
+            r2, switch = num(it.get("nextRate")) / 100 / 12, False
+            r, pay = r2, next_pay(bal, r, pay, r2)
+        bal = max(0.0, max(0.0, bal * (1 + r) - pay) - extra_in(it, m, upto))
     return bal
 
 

@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "data/bip39.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -307,6 +307,37 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(SD.weight(1, "normal") === 1 && SD.weight(0.5, "normal") === 3 && Math.abs(SD.weight(2, "sanft") - 0.5) < 1e-12, "Bewertung: Gewichte");
   ok(r.moreBtc > 0, "Bewertung: seit 2018 mehr Bitcoin als der feste Plan", r.moreBtc);
   ok(SD.run({ start: "2005-03" }).rows[0].month === "2013-01", "Bewertung: Start frühestens 2013");
+}
+
+// ---------------------------------------------------------------- Kredite: Zinsbindung, Sondertilgung, Vergleich
+{
+  const VM = BN.vermoegen, K = BN.kredit, T = new Date(Date.UTC(2026, 11, 23)), at = s => new Date(s + "T12:00:00Z");
+  const x = o => Object.assign({ id: "e", date: "2027-01-10", amount: 5000 }, o), k0 = { type: "kredit", balance: 100000, date: "2026-12", rate: 0, payment: 1000 };
+  const now = (o, d) => VM.loan(Object.assign({}, k0, o), at(d)).now;
+  ok(now({ extras: [x()] }, "2027-01-09") === 99000 && now({ extras: [x()] }, "2027-01-10") === 94000 && now({ extras: [x()] }, "2027-02-01") === 93000, "Kredit: Sondertilgung zählt ab ihrem Tag");
+  ok(now({ extras: [x({ date: "2026-12-05" })] }, "2026-12-23") === 100000, "Kredit: Sondertilgung im Monat des Stands ist darin enthalten");
+  ok(now({ extras: [x({ yearly: true, until: "2028-12" })] }, "2029-12-01") === 100000 - 36000 - 10000, "Kredit: jährliche Sondertilgung bis zum Ende");
+  ok(VM.loan(Object.assign({}, k0, { extras: [x({ amount: 99000 })] }), at("2027-01-05")).payoff === "2027-01", "Kredit: noch in diesem Monat geplante Ablösung");
+  ok(VM.loan(Object.assign({}, k0, { rate: 6, payment: 400, extras: [x({ yearly: true, amount: 9000 })] }), T).never === false, "Kredit: Rate unter den Zinsen, Sondertilgung gleicht es aus");
+  const F = { type: "kredit", balance: 200000, date: "2026-12", rate: 2, payment: 1000, fixEnd: "2032-12" };
+  const p = K.plan(F, T), mid = p.fix.pays.find(y => y.rate === 2);
+  near(mid.pay, 1000, 1e-9, "Zinsbindung: gleicher Zins, gleiche Rate"); ok(!p.fix.set && !p.has && p.saved === 0, "Zinsbindung: ohne Annahme und Sondertilgung", p.fix);
+  near(p.fix.bal, 200000 * Math.pow(1 + 0.02 / 12, 72) - 1000 * (Math.pow(1 + 0.02 / 12, 72) - 1) / (0.02 / 12), 1e-9, "Zinsbindung: Restschuld nach Annuitätenformel");
+  const G = Object.assign({}, F, { nextRate: 4 }), g = K.plan(G, T), after = VM.loan(G, at("2033-06-01"));
+  ok(Math.abs(VM.monthsBetween(g.payoff, p.payoff)) <= 1 && after.pay > 1000 && Math.abs(after.rate - 4) < 1e-9, "Zinsbindung: neuer Zins, gleiche Laufzeit", [g.payoff, p.payoff, after]);
+  near(after.pay, g.fix.pays.find(y => y.rate === 4).pay, 1e-9, "Zinsbindung: angezeigte Rate ist die gerechnete");
+  ok(VM.loan(Object.assign({}, G, { date: "2032-12" }), at("2033-06-01")).pay === 1000, "Zinsbindung: Stand am Ende oder danach nutzt die neuen Angaben");
+  const E = Object.assign({}, F, { rate: 3.5, extraMax: 5000, extras: [x({ date: "2027-06-01", yearly: true })] }), e = K.plan(E, T);
+  ok(e.has && e.saved > 0 && e.payoff < e.basePayoff && e.fix.bal < e.fix.base && e.over === null, "Sondertilgung: spart Zinsen und Zeit, erlaubte Höhe eingehalten", [e.saved, e.payoff, e.basePayoff]);
+  ok(K.over(Object.assign({}, E, { extraMax: 4000 }), T, 0).year === 2027 && K.over(E, T, 5001).year === 2026, "Sondertilgung: Hinweis über der erlaubten Höhe");
+  const c = K.compare(Object.assign({}, F, { rate: 3.5 }), 10000, 5, 0.26375, T), D = 10000 * Math.pow(1 + 0.035 / 12, 72), k = 0.26375 * 0.7;
+  near(c.repay, D, 1e-9, "Vergleich: Sondertilgung wächst mit dem Kreditzins"); ok(c.months === 72 && c.atFix, "Vergleich: bis zum Ende der Zinsbindung", c);
+  near(c.needBtc, 3.557, 1e-3, "Vergleich: nötige Rendite Bitcoin"); near(c.needEtf, 4.28, 5e-3, "Vergleich: nötige Rendite ETF");
+  const gleich = K.compare(Object.assign({}, F, { rate: 3.5 }), 10000, c.needEtf, 0.26375, T); near(gleich.etf, D, 1e-9, "Vergleich: bei der nötigen Rendite gleich viel");
+  ok(K.compare(F, 200000, 5, 0.26, T).full && K.compare(F, 0, 5, 0.26, T) === null && K.compare(Object.assign({}, F, { fixEnd: "2027-06" }), 1000, 5, 0.26, T).needBtc === null, "Vergleich: volle Ablösung, kein Betrag, unter einem Jahr");
+  const H = { items: [{ id: "h", type: "immobilie", buyPrice: 300000, buyDate: "2020-01", growth: 0 }, Object.assign({}, k0, { linkTo: "h", extras: [x({ date: "2026-06-15" })] })], history: {} };
+  VM.remember(H, VM.summary(H, 0, T, () => 1), T); const s = VM.series(H, { price: () => 1 }, T), net = q => s.find(y => y.month === q).net;
+  ok(net("2026-06") - net("2026-05") === 6000 && net("2026-07") - net("2026-06") === 1000, "Verlauf: frühere Sondertilgung zurückgerechnet", [net("2026-05"), net("2026-06")]);
 }
 
 // ---------------------------------------------------------------- Gesamtvermögen
