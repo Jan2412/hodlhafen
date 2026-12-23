@@ -563,19 +563,24 @@
       var ahead = function (label, f, color, x) { return Object.assign({ label: label, data: lead.concat(fut.map(function (r) { return f(r) * k; })), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: 2, borderDash: [2, 3], pointRadius: 0, pointHoverRadius: 5 }, x); };
       var sets = [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)].concat(all.some(function (p) { return p.etf > 0; }) ? [line("davon ETFs", "etf", "teal", 2)] : []), marks = [];
       if (fut) {
-        if (X.span) sets.push(ahead("Ausblick: Kurs wie heute", function (r) { return r.net.flat; }, "blue", { fill: { target: "+1", above: BN.ui.col("blue") + "22", below: BN.ui.col("blue") + "22" } }), ahead("Ausblick: unteres Band", function (r) { return r.net.low; }, "violet"), ahead("Ausblick: Median", function (r) { return r.net.mid; }, "grey", { hidden: true }));
+        // grp: Linien, die ein Eintrag der Legende gemeinsam ein- und ausblendet
+        var area = function (c) { var a = BN.ui.col(c) + "22"; return { fill: { target: "+1", above: a, below: a } }; };
+        if (X.span) sets.push(ahead("Ausblick: Kurs wie heute", function (r) { return r.net.flat; }, "blue", area("blue")), ahead("Ausblick: unteres Band", function (r) { return r.net.low; }, "violet"), ahead("Ausblick: Median", function (r) { return r.net.mid; }, "grey", { hidden: true, grp: "mid" }),
+          ahead("Ausblick: Bitcoin, Kurs wie heute", function (r) { return r.btc.flat; }, "btc", Object.assign({ grp: "btc" }, area("btc"))), ahead("Ausblick: Bitcoin, unteres Band", function (r) { return r.btc.low; }, "btc", { grp: "btc" }), ahead("Ausblick: Bitcoin, Median", function (r) { return r.btc.mid; }, "btc", { hidden: true, grp: "mid", borderDash: [8, 3] }));
         else sets.push(ahead("Ausblick", function (r) { return r.net.flat; }, "blue"));
-        if (fut[fut.length - 1].by.etf > 0) sets.push(ahead("Ausblick: ETFs", function (r) { return r.by.etf; }, "teal"));
+        if (fut[fut.length - 1].by.etf > 0) sets.push(ahead("Ausblick: ETFs", function (r) { return r.by.etf; }, "teal", { grp: "etf" }));
+        sets[1].grp = "btc"; if (sets[2].label === "davon ETFs") sets[2].grp = "etf";
         if (X.o.goal > 0) sets.push({ label: "Ziel", data: all.concat(next).map(function () { return X.o.goal * k; }), borderColor: BN.ui.col("good"), backgroundColor: BN.ui.col("good"), borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
         marks.push({ id: "heute", afterDatasetsDraw: function (ch) {
           var c = ch.ctx, a = ch.chartArea, x = ch.scales.x.getPixelForValue(h0 - 1); c.save(); c.strokeStyle = c.fillStyle = BN.ui.css("--mut"); c.lineWidth = 1; c.beginPath(); c.moveTo(x, a.top); c.lineTo(x, a.bottom); c.stroke();
           c.font = "12px Inter, system-ui, sans-serif"; c.textBaseline = "top"; c.fillText("heute", x + 5, a.top + 2); c.restore(); } });
       }
       card.appendChild(BN.ui.chart({ type: "line", plugins: marks, data: { labels: all.concat(next).map(function (p) { return mTxt(p.month); }), datasets: sets },
-        options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { legend: { labels: { filter: function (i) { return i.text !== "Ausblick: ETFs"; } } }, tooltip: { filter: function (c) { return c.dataIndex !== h0 - 1 || c.dataset.label.indexOf("Ausblick") < 0; }, callbacks: {
+        options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { legend: { labels: { filter: function (i) { return !/^Ausblick: (ETFs|Bitcoin)/.test(i.text); } },
+          onClick: function (e, i, lg) { var ch = lg.chart, g = sets[i.datasetIndex].grp, on = !ch.isDatasetVisible(i.datasetIndex); sets.forEach(function (d, n) { if (n === i.datasetIndex || (g && d.grp === g)) ch.setDatasetVisibility(n, on); }); ch.update(); } }, tooltip: { filter: function (c) { return c.dataIndex !== h0 - 1 || c.dataset.label.indexOf("Ausblick") < 0; }, callbacks: {
           title: function (t) { var i = t.length ? t[0].dataIndex : -1; return i < 0 ? "" : t[0].label + (i >= h0 ? " (Ausblick)" : all[i].saved ? "" : " (zurückgerechnet)"); },
           label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, fut ? 340 : 300));
-      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick" + (X.o.real ? " in heutiger Kaufkraft" : "") + ". Die Fläche liegt zwischen gleichbleibendem Bitcoin-Kurs und dem unteren Band des Kursmodells. Den Median blendest du über die Legende ein, er liegt so hoch, dass alles andere flach aussieht."]));
+      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick" + (X.o.real ? " in heutiger Kaufkraft" : "") + ". Die Flächen bei Nettovermögen und Bitcoin liegen zwischen gleichbleibendem Bitcoin-Kurs und dem unteren Band des Kursmodells. Den Median blendest du über die Legende ein, er liegt so hoch, dass alles andere flach aussieht."]));
       if (est) {
         var has = function (f) { return D.items.some(f); }, fix = [];
         if (has(function (x) { return x.type === "konto"; })) fix.push("Konten");

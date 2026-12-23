@@ -1,3 +1,8 @@
+## 1.34.2
+
+- Gesamtvermögen, Ausblick: Auch die Linie „davon Bitcoin“ läuft jetzt in die Zukunft weiter, als Spanne zwischen gleichbleibendem Kurs und unterem Band. Bisher endete sie am heutigen Tag.
+- „davon Bitcoin“ und „davon ETFs“ blendest du in der Legende samt Ausblick aus und ein. „Median“ zeigt neben dem Nettovermögen jetzt auch den Bitcoin-Wert.
+
 ## 1.34.1
 
 - Beispielbuchungen, die du unter „Bitcoin-Käufe“ zum Ausprobieren lädst, zählen nicht mehr zu deinem Vermögen. Bisher flossen sie auch in Übersicht, Gesamtvermögen, Rechner, Notfallordner und die Sensoren in Home Assistant ein.
