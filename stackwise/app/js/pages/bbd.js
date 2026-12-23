@@ -146,19 +146,20 @@
     charts: function (r, I) {
       var years = r.rows.map(function (x) { return x.year; }), ui = BN.ui;
       var mcL = years.map(function () { return I.mc; }), liqL = years.map(function () { return I.liq; });
+      var atFloor = r.rows.every(function (x) { return Math.abs(x.ltv - x.ltvFloor) < 1e-6; });   // Kursmodell ist schon das untere Band
       var top = Math.max(110, Math.min(300, Math.ceil(Math.max.apply(null, r.rows.map(function (x) { return x.ltvFloor * 100; })) / 10) * 10 + 10));
       return [
-        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation. Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt.", config: {
+        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation." + (atFloor ? " Der Plan rechnet schon mit dem unteren Band." : " Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt."), config: {
           type: "line", data: { labels: years, datasets: [
             { label: "LTV", data: r.rows.map(function (x) { return x.ltv * 100; }), borderColor: "#228be6", backgroundColor: "#228be6", pointRadius: 2, borderWidth: 2.5, tension: 0.2 },
             { label: "LTV am unteren Band", data: r.rows.map(function (x) { return x.ltvFloor * 100; }), borderColor: ui.col("violet"), borderDash: [3, 4], pointRadius: 0, borderWidth: 2 },
             { label: "Margin Call", data: mcL, borderColor: ui.col("warn"), backgroundColor: "rgba(232,163,23,.12)", pointRadius: 0, borderWidth: 1, fill: { target: { value: top }, above: "rgba(232,163,23,.10)" } },
             { label: "Liquidation", data: liqL, borderColor: ui.col("bad"), backgroundColor: "rgba(214,51,108,.14)", pointRadius: 0, borderWidth: 1, fill: { target: { value: top }, above: "rgba(214,51,108,.14)" } }
-          ] }, options: { scales: { x: {}, y: { min: 0, max: top, ticks: { callback: function (v) { return v + "\u00a0%"; } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.num(c.parsed.y, 1) + "\u00a0%"; } } } } }
+          ].filter(function (d) { return !atFloor || d.label !== "LTV am unteren Band"; }) }, options: { scales: { x: {}, y: { min: 0, max: top, ticks: { callback: function (v) { return v + "\u00a0%"; } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.num(c.parsed.y, 1) + "\u00a0%"; } } } } }
         } },
-        { label: "Wert und Schulden", note: "Die Fläche zwischen Bitcoin-Wert und Schulden ist dein Nettovermögen.", config: {
+        { label: "Wert und Schulden", note: "Die Fläche zwischen Bitcoin-Wert und Schulden ist dein Nettovermögen." + (r.rows.some(function (x) { return x.debt > x.collateral; }) ? " Rot: Die Schulden sind höher als der Bitcoin-Wert, dir fehlt also Geld." : ""), config: {
           type: "line", data: { labels: years, datasets: [
-            { label: "Bitcoin-Sicherheit", data: r.rows.map(function (x) { return x.collateral; }), borderColor: ui.col("btc"), backgroundColor: "rgba(242,169,0,.15)", fill: "+1", pointRadius: 0, borderWidth: 2.5, tension: 0.2 },
+            { label: "Bitcoin-Sicherheit", data: r.rows.map(function (x) { return x.collateral; }), borderColor: ui.col("btc"), backgroundColor: "rgba(242,169,0,.15)", fill: { target: "+1", above: "rgba(242,169,0,.15)", below: "rgba(214,51,108,.2)" }, pointRadius: 0, borderWidth: 2.5, tension: 0.2 },
             { label: "Schulden", data: r.rows.map(function (x) { return x.debt; }), borderColor: ui.col("debt"), pointRadius: 0, borderWidth: 2.5, tension: 0.2 }
           ] }, options: { scales: { x: {}, y: { ticks: { callback: function (v) { return F.short(v); } } } }, plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.money(c.parsed.y); } } } } }
         } }

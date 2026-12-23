@@ -2,6 +2,12 @@
 
 - Gesamtvermögen, Ausblick: Auch die Linie „davon Bitcoin“ läuft jetzt in die Zukunft weiter, als Spanne zwischen gleichbleibendem Kurs und unterem Band. Bisher endete sie am heutigen Tag.
 - „davon Bitcoin“ und „davon ETFs“ blendest du in der Legende samt Ausblick aus und ein. „Median“ zeigt neben dem Nettovermögen jetzt auch den Bitcoin-Wert.
+- FIRE-Rechner: „Gespart“ zählt jetzt auch die ETF-Sparrate, in den Kennzahlen, im Diagramm „Entnahmen“ und in der Tabelle. Bisher stand dort 0 €, wenn du nur in ETFs sparst.
+- „Was bringt am meisten?“ und der Vergleich erkennen jetzt auch einen Unterschied von einem Jahr. Bisher hieß es dann, keine Änderung bewege das Ziel. Im FIRE-Rechner wird außerdem die ETF-Sparrate mit durchgespielt.
+- Buy Borrow Die: Sind die Schulden höher als der Bitcoin-Wert, ist die Fläche dazwischen rot statt als Nettovermögen beschriftet. Rechnet der Plan schon mit dem unteren Band, entfällt die doppelte Linie im LTV-Diagramm.
+- Bitcoin-Käufe, Verlauf: Der Bestand steigt jetzt gleichmäßig zum heutigen Stand statt erst am rechten Rand zu springen.
+- Stress-Test, Monte Carlo im FIRE-Rechner: Die grüne Fläche bricht nicht mehr ab, wenn das Geld in den schlechten Verläufen aufgebraucht ist, sondern läuft bis zum Planungsalter weiter.
+- Geglättete Linien schießen nicht mehr über ihre Werte hinaus, und die BTC-Achsen zeigen überall gleich viele Nachkommastellen.
 
 ## 1.34.1
 

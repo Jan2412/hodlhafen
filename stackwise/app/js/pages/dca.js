@@ -113,7 +113,7 @@
           type: "bar", data: { labels: years, datasets: [
             { type: "line", label: "Bestand", data: r.rows.map(function (x) { return x.btc; }), borderColor: ui.col("btc"), backgroundColor: ui.col("btc"), pointRadius: 2, borderWidth: 2.5, tension: 0.2, yAxisID: "y" },
             { type: "bar", label: "Gekauft im Jahr", data: r.rows.map(function (x) { return x.boughtBtc; }), backgroundColor: "rgba(77,124,254,.45)", yAxisID: "y" }
-          ] }, options: { scales: { x: {}, y: { beginAtZero: true, ticks: { callback: function (v) { return F.num(v, v < 1 ? 3 : 2); } } } },
+          ] }, options: { scales: { x: {}, y: { beginAtZero: true, ticks: { callback: function (v, i, ts) { return F.num(v, BN.kaeufe.tickDec(ts)); } } } },
             plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + F.btc(c.parsed.y, 5); } } } } }
         } }
       ];
