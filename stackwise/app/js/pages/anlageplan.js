@@ -10,6 +10,7 @@
     "@media(max-width:600px){.ap-r{grid-template-columns:1fr 1fr}.ap-r .lnk{text-align:right}}",
     ".ap-line{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}.lst-gh+.ap-line,.ap-line:first-child{border-top:0}.ap-line .lst-nm{flex:1;min-width:0}",
     ".ap-t{display:flex;align-items:flex-start;border-top:1px solid var(--line)}.ap-t:first-child{border-top:0}.ap-t>label{padding:14px 0 14px 14px;cursor:pointer}.ap-t>label input{width:20px;height:20px;min-height:0;margin:0;display:block}.ap-t>.lst-row{flex:1;min-width:0;border-top:0}",
+    ".ap-rv{padding:10px 0;border-top:1px solid var(--line)}.ap-rv:first-child{border-top:0}.ap-rv .ap-line{padding:0;border:0;align-items:flex-start}.ap-rv .lst-dot{margin-top:7px}.ap-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0 22px}.ap-in input{width:110px}.ap-in label{font-size:13px;color:var(--mut)}",
     ".ap small.late{color:var(--bad)}.ap-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("ap-css")) return; var s = document.createElement("style"); s.id = "ap-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -83,6 +84,57 @@
         }
       }
       card.appendChild(h("details", { "data-k": "ap:budget" }, [h("summary", {}, [h("b", {}, ["Monatsbudget"]), h("span", { class: "mut" }, [D.budget.length ? "" : " (optional)"])]), h("p", { class: "mut sm" }, ["Was du im Monat zurücklegen kannst. Stackwise vergleicht es mit der Summe deiner Töpfe."]), rateRows("budget", D.budget, "Budget")]));
+      return card;
+    }
+
+    /* Abgleich: geplant und wirklich eingezahlt, Monat für Monat. Abweichungen stehen neutral da, sie sind kein Fehler */
+    function reviewRow(r, m, running) {
+      var p = r.pot, sub = [], d = r.have == null ? 0 : r.have - r.plan, k = "f-ap-hand-" + p.id + "-" + m;
+      if (r.have != null) {
+        if (!(r.plan > 0)) { if (r.have > 0) sub.push("nicht eingeplant"); }
+        else if (Math.abs(d) < 0.5) sub.push("wie geplant");
+        else if (running && d < 0) sub.push("bisher");
+        else sub.push(show(Math.abs(d)) + (d > 0 ? " mehr" : " weniger") + " als geplant");
+        if (r.src === "hand") sub.push("von dir eingetragen");
+        else if (r.src === "konto") sub.push("passt zum Kontostand vom " + dTxt(r.move.to));
+        else if (r.auto > 0) sub.push((r.auto < r.have - 0.005 ? show(r.auto) + " davon" : "") + (r.auto < r.have - 0.005 ? " " : "") + "vom Sparplan eingetragen, " + (r.seen ? "von dir geprüft" : "bei der Bank noch nicht geprüft"));
+        else if (r.src === "buchung") sub.push(r.have > 0 ? "laut deinen Buchungen" : "kein Kauf gebucht");
+      } else sub.push(r.why === "offen" ? (running ? "Der Sparplan-Kauf ist noch nicht eingetragen" : "Der Sparplan-Kauf fehlt noch, meist weil kein Kurs abrufbar war") : r.why === "link" ? "Nicht verknüpft, Stackwise kennt die Einzahlung nicht" : r.why === "geteilt" ? "Mehrere Töpfe liegen im selben Posten, die Aufteilung kennt Stackwise nicht"
+        : r.why === "buchung" ? "Kein Kauf gebucht" : "Einzahlung noch nicht bekannt");
+      if (r.sold > 0) sub.push(show(r.sold) + " verkauft");
+      var box = h("div", { class: "ap-rv" }, [h("div", { class: "ap-line" }, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[p.use]) }), h("span", { class: "lst-nm" }, [h("b", {}, [p.name || "Topf"]), h("small", {}, [sub.join(" · ")])]),
+        h("span", { class: "lst-v" }, [r.have == null ? "offen" : show(r.have), h("small", {}, ["geplant " + show(r.plan)])])])]);
+      if (r.move && !r.move.sure && r.src !== "hand") box.appendChild(h("p", { class: "mut sm", style: "margin:6px 0 0 22px" }, ["Vom " + dTxt(r.move.from) + " bis " + dTxt(r.move.to) + " ist der Kontostand ohne Zinsen um " + show(Math.abs(r.move.amount)) + (r.move.amount < 0 ? " gesunken." : " gestiegen.")]));
+      if (r.src === "hand" || (r.have == null && r.why !== "offen")) {
+        var put = function (v) { if (v == null) delete p.hand[m]; else p.hand[m] = v; save(); };
+        var inp = h("input", { id: k, inputmode: "decimal", value: r.src === "hand" ? (+p.hand[m]).toLocaleString("de-DE", { maximumFractionDigits: 2 }) : "", onchange: function () {
+          var n = inp.value.trim() === "" ? null : BN.ui.parseNum(inp.value, "money"); if (n != null && !(n >= 0)) { BN.ui.toast("Trag einen Betrag ab 0 € ein."); return; } put(n); } });
+        box.appendChild(h("div", { class: "ap-in" }, [h("label", { for: k }, ["Eingezahlt in €"]), inp, r.src === "hand" ? h("button", { class: "lnk", onclick: function () { put(null); } }, ["Angabe entfernen"]) : h("button", { class: "btn", onclick: function () { put(r.plan); } }, ["Wie geplant"])]));
+      }
+      return box;
+    }
+    function reviewCard(T, vm) {
+      var start = A.planned(D), ms = A.reviewMonths(D, T); if (!start) return null;
+      var card = h("section", { class: "card" }, [h("h2", {}, ["Monatlicher Abgleich"])]);
+      if (!ms.length) { card.appendChild(h("p", { class: "mut sm" }, ["Dein Plan beginnt im " + mTxt(start) + ". Ab dann vergleicht Stackwise hier jeden Monat, was geplant war und was wirklich in die Töpfe ging."])); return card; }
+      var all = ms.map(function (m) { return A.review(D, vm.items, m, T); }).filter(function (x) { return x.rows.length || x.extras.length; }).reverse(), past = all.filter(function (x) { return !x.running; });
+      var sum = function (k) { return past.reduce(function (a, x) { return a + x[k]; }, 0); }, miss = sum("missing"), d = sum("have") - sum("known");
+      if (past.length) card.appendChild(h("p", {}, [sum("known") > 0 || sum("have") > 0 ? "Bis Ende " + mTxt(past[0].m) + " sind " + show(sum("have")) + " in deine Töpfe gegangen, geplant waren " + show(sum("known")) + (Math.abs(d) < 0.5 ? "." : ". Das sind " + show(Math.abs(d)) + (d > 0 ? " mehr." : " weniger.")) : "",
+        miss ? (sum("known") > 0 || sum("have") > 0 ? " Nicht mitgezählt: " : "Noch keine Summe möglich: ") + (miss === 1 ? "eine Einzahlung, die Stackwise nicht kennt." : miss + " Einzahlungen, die Stackwise nicht kennt.") : ""]));
+      var line = function (x) {
+        var same = x.rows.filter(function (r) { return r.plan > 0 && r.have != null && Math.abs(r.have - r.plan) < 0.5; }).length, n = x.rows.filter(function (r) { return r.plan > 0; }).length, sub = [];
+        if (x.running) sub.push("läuft noch");
+        if (n) sub.push(same + " von " + n + (n === 1 ? " Topf" : " Töpfen") + " wie geplant");
+        if (x.missing && !x.running) sub.push(x.missing + " offen");
+        if (x.check && !x.running) sub.push("Sparplan noch nicht geprüft");
+        var body = x.rows.map(function (r) { return reviewRow(r, x.m, x.running); });
+        x.extras.forEach(function (e) { body.push(h("p", { class: "sm" }, ["Beim Kredit „" + (e.loan.name || "Kredit") + "“ ist in diesem Monat eine Sondertilgung von " + show(e.amount) + " eingetragen. Ob sie überwiesen wurde, weiß Stackwise nicht."])); });
+        if (x.check) body.push(h("div", { class: "row" }, [h("button", { class: "btn", onclick: function () { x.rows.forEach(function (r) { if (r.auto > 0) r.pot.seen[x.m] = r.auto; }); save(); } }, ["Sparplan-Käufe stimmen mit der Bank überein"])]),
+          h("p", { class: "mut sm" }, ["Lief ein Kauf anders, ändere oder lösche ihn im ", h("a", { href: "#vermoegen" }, ["Gesamtvermögen"]), " beim ETF unter „Buchungen“."]));
+        return BN.ui.listRow({ key: "ap:rv-" + x.m, title: mTxt(x.m), sub: sub.join(" · "), value: show(x.have), note: "von " + show(x.plan), body: body });
+      };
+      if (all.length) card.appendChild(h("div", { class: "lst" }, all.slice(0, 12).map(line).concat(all.length > 12 ? [BN.ui.listArchive("ap:rv-old", "Frühere Monate", all.length - 12 === 1 ? "1 Monat" : all.length - 12 + " Monate", all.slice(12).map(line))] : [])));
+      card.appendChild(h("p", { class: "mut sm" }, ["Es zählt nur, was du einzahlst, ohne Kursgewinne und Zinsen. ETF-Käufe kommen aus den Buchungen im Gesamtvermögen, Einzahlungen auf Konten aus den Kontoständen, die du dort einträgst. Passt der Kontostand nicht eindeutig, fragt Stackwise hier nach."]));
       return card;
     }
 
@@ -176,7 +228,7 @@
       if (!el.isConnected) return;
       var T = new Date(), vm = V.data(), y = root.scrollY; el.innerHTML = "";
       el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Vermögen / Mein Plan"]), h("h1", {}, ["Mein Plan"]), h("p", { class: "lead" }, ["Wie viel jeden Monat in welchen Topf geht, wie weit du bist und was noch zu tun ist."])]));
-      [monthCard(T), potsCard(T, vm), tasksCard(T), notesCard()].forEach(function (x) { el.appendChild(x); });
+      [monthCard(T), reviewCard(T, vm), potsCard(T, vm), tasksCard(T), notesCard()].forEach(function (x) { if (x) el.appendChild(x); });
       el.appendChild(h("p", { class: "disc" }, ["Rechenhilfe, keine Anlage-, Steuer- oder Rechtsberatung."]));
       root.scrollTo(0, y);
     }
