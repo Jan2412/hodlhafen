@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "data/bip39.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/prognose.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -572,6 +572,36 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(T([D("p", 1500)], J({ p: "b" }, { lossCarry: 5000 })).taxBase === 1500 && T([D("p", 1500)], J({ p: "b" }, { lossCarryB: 500 })).taxBase === 1000, "Gemeinsam: Verlustvortrag nur für eigene Gewinne");
   const I = R => L.taxYear({ disposals: [], incomes: [{ date: "2025-02-01", wallet: "w", value: 500 }] }, 2025, R).tax;
   ok(I(J({ w: "ab" })) === 0 && I(J({})) === 125, "Gemeinsam: Freigrenze für Erträge je Person");
+}
+
+// ---------------------------------------------------------------- Ausblick im Gesamtvermögen
+{
+  const VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), end = x => new Date(Date.UTC(+x.slice(0, 4), +x.slice(5, 7), 0));
+  const run = (items, o) => P.run({ items }, Object.assign({ btc: 0, months: 240, etfReturn: 0, btcSave: 0, fx: one }, o), T), last = a => a[a.length - 1];
+  const konten = ["month", "quarter", "year"].map(credit => ({ type: "konto", value: 10000, rate: 3, credit, tax: "26.375", date: "2026-11-10" }));
+  const kredite = [{ type: "kredit", balance: 200000, date: "2026-10", rate: 2, payment: 1000, fixEnd: "2032-12", nextRate: 4, extras: [{ id: "a", date: "2026-12-28", amount: 3000 }, { id: "b", date: "2028-05-01", amount: 5000, yearly: true }] },
+    { type: "kredit", balance: 5000, date: "2026-12", rate: 0, payment: 500 }, { type: "kredit", balance: 9000, date: "2027-06", rate: 1, payment: 100 }];
+  const haus = { type: "immobilie", value: 300000, date: "2026-06", growth: 2 };
+  konten.concat(kredite, [haus]).forEach((it, i) => {
+    const r = run([it]);
+    ok(eq(r[0].by[it.type], VM.value(it, T, one)) && r.slice(1).every(x => eq(x.by[it.type], VM.value(it, end(x.month), one), 1e-4)), "Ausblick: Posten " + i + " wie in der Vermögensrechnung am jeweiligen Tag");
+  });
+  ok(last(run([kredite[1]])).base === 0 && run([kredite[0]])[0].base < 0, "Ausblick: Schulden zählen negativ und enden bei 0");
+  ok(last(run([{ type: "konto", value: 100, rate: 12 }], { months: 12 })).base > 112, "Ausblick: Konto ohne Stand verzinst ab heute");
+  ok(eq(last(run([{ type: "kredit", balance: 1000, rate: 0, payment: 100 }], { months: 4 })).base, -600), "Ausblick: Kredit ohne Stand tilgt ab heute");
+  const etf = (o, x) => last(run([{ type: "etf", value: 1000, plan: Object.assign({ id: "p", amount: 100, day: 1, start: "2026-01", last: "2026-12" }, o) }], Object.assign({ months: 12 }, x))).by.etf;
+  ok(eq(etf({}), 2200) && eq(etf({ end: "2027-03" }), 1300) && eq(etf({ start: "2027-11" }), 1200), "Ausblick: ETF-Sparplan mit Beginn und Ende", etf({}));
+  ok(eq(etf({ day: 28, last: "2026-11" }), 2300) && eq(etf({ day: 5, last: "2026-11" }), 2200), "Ausblick: Rate dieses Monats nur, wenn sie noch bevorsteht");
+  near(etf({ amount: 0 }, { etfReturn: 5 }), 1000 * Math.pow(1.05, 372.5 / 365.25), 1e-9, "Ausblick: ETF-Rendite pro Jahr");
+  const b = run([], { btc: 1, btcSave: 100, months: 120 }), spot = m.spot("EUR"), z = last(b), fair = m.fairUSD(m.daysSince(end(z.month).getTime())) * m.fx("EUR");
+  ok(b.length === 121 && z.month === "2036-12" && P.CASES.every(c => eq(b[0].net[c], spot)), "Ausblick: beginnt beim heutigen Wert");
+  ok(eq(z.net.flat, spot + 12000, 1e-3), "Ausblick: gleicher Kurs, nur Sparrate kommt dazu");
+  ok(eq(z.price.low / fair, m.PL.floor) && eq(z.price.mid / fair, 1), "Ausblick: nach 4 Jahren auf Band und Median");
+  ok(b.every((x, i) => !i || P.CASES.every(c => Math.abs(Math.log(x.price[c] / b[i - 1].price[c])) < 0.1)), "Ausblick: Kurs ohne Sprung");
+  near(P.yearly(b, "flat", T) + 1, 1, 1e-9, "Ausblick: gleicher Kurs heißt 0 % im Jahr");
+  const g = P.reach(run([{ type: "etf", value: 0, plan: { amount: 1000, day: 1, start: "2027-01" } }]), 24000);
+  ok(g.flat === "2028-12" && g.mid === "2028-12" && P.reach(b, 1e12).mid === null && P.reach(b, 1).flat === "2026-12", "Ausblick: Monat, in dem das Ziel erreicht ist", g);
+  ok(eq(P.avgBuy([{ type: "buy", date: "2026-01-05", fiat: 600 }, { type: "buy", date: "2025-12-23", fiat: 999 }, { type: "sell", date: "2026-02-01", fiat: 50 }, { type: "buy", date: "2026-12-23", fiat: 600, cur: "EUR" }], T), 100), "Ausblick: Schnitt der Käufe aus zwölf Monaten");
 }
 
 // ---------------------------------------------------------------- Freigrenze und Marktdaten

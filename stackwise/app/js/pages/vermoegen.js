@@ -16,6 +16,8 @@
     ".vm-ret td small{display:block;font-size:12px;color:var(--mut)}.vm-ret tr.sum td{font-weight:600;border-top:2px solid var(--line)}.vm-ret table.data td small{font-weight:400}.vm-ret .lst-dot{display:inline-block;margin-right:8px}.vm-ret .up{color:var(--good)}.vm-ret .dn{color:var(--bad)}",
     "@media(max-width:640px){.vm-ret thead{display:none}.vm-ret table.data,.vm-ret tbody{display:block}.vm-ret tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.vm-ret tr.sum{border-top:2px solid var(--line)}.vm-ret table.data td,.vm-ret tr.sum td{display:block;text-align:left;border:0;padding:0}.vm-ret table.data td:first-child{grid-column:1/-1;font-weight:600}.vm-ret td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--mut)}}",
     ".vm-loan h3{margin:18px 0 6px}.vm-cmp{display:flex;align-items:center;gap:12px;padding:10px 14px}.vm-cmp+.vm-cmp{border-top:1px solid var(--line)}.vm-cmp .lst-nm{flex:1;min-width:0}.vm-warn{border-left:4px solid var(--warn,#e8a317);padding:6px 12px;margin:10px 0}",
+    ".vm-segs{display:flex;flex-wrap:wrap;gap:10px 24px}.vm-segs>div>small{display:block;color:var(--mut);margin-bottom:4px}.vm-out{margin-top:14px}.vm-out .mine{margin-top:4px}.vm-out td small{display:block;font-size:12px;color:var(--mut);font-weight:400}.vm-out tr.sum td{font-weight:600;border-top:2px solid var(--line)}",
+    "@media(max-width:640px){.vm-out table.data{font-size:13px}.vm-out table.data th,.vm-out table.data td{padding-left:4px;padding-right:4px}.vm-out table.data th,.vm-out td small{white-space:normal}}",
     ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("vm-css")) return; var s = document.createElement("style"); s.id = "vm-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -477,31 +479,91 @@
       return card;
     }
 
-    /* Verlauf: gespeicherte Monate durchgezogen, zurückgerechnete gestrichelt */
+    /* Ausblick: Angaben am Datenstand (D.outlook), gerechnet in prognose.js. rows = null, wenn er aus ist */
+    function outlook(s, b) {
+      var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
+      if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
+      var all = P.run(D, { btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur }, T);
+      return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
+    }
+    function setOutlook(k, v) { D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
+    var CASE = { flat: "Kurs wie heute", low: "Unteres Band", mid: "Median" };
+    function outlookPart(X, b) {
+      var P = BN.prognose, o = X.o, rows = X.rows, z = rows[rows.length - 1], cs = X.span ? P.CASES : ["flat"], T = new Date(), pc = function (v) { return F().num(v, 0) + "\u00a0%"; };
+      var box = h("div", { class: "vm-out" }, [h("h3", {}, ["Ausblick bis " + mTxt(z.month)])]), g = [];
+      var inp = function (k, def) { var v = {}; v["vm-o-" + k] = o[k] || (k === "etfReturn" ? 0 : null); return h("div", {}, [h("label", { for: "f-vm-o-" + k }, [def.label]), BN.ui.input(Object.assign({ id: "vm-o-" + k }, def), v, function (id, x) { setOutlook(k, x); })]); };
+      box.appendChild(h("p", {}, [X.span ? "Bleibt der Bitcoin-Kurs wie heute, hast du dann " + show(z.net.flat) + " Nettovermögen. Folgt er dem unteren Band des Kursmodells, sind es " + show(z.net.low) + "." : "Mit deinen Angaben hast du dann " + show(z.net.flat) + " Nettovermögen."]));
+      g.push(inp("goal", money("Dein Ziel beim Nettovermögen")));
+      var etf = D.items.some(function (x) { return x.type === "etf"; }); if (etf) g.push(inp("etfReturn", { type: "pct", label: "ETF-Rendite pro Jahr (Annahme)", dec: 1, min: -10, max: 20 }));
+      var sv = inp("btcSave", money("Bitcoin-Sparrate im Monat")), avg = b.src === "ledger" ? Math.round(P.avgBuy(BN.ledger.store.txs(), T)) : 0;
+      if (avg > 0) sv.appendChild(Math.round(o.btcSave) === avg ? h("small", { class: "mine on" }, ["✓ Schnitt deiner Käufe aus 12 Monaten"]) : h("button", { type: "button", class: "mine", onclick: function () { setOutlook("btcSave", avg); } }, ["Schnitt aus 12 Monaten übernehmen: " + eur(avg)]));
+      g.push(sv); box.appendChild(h("div", { class: "vm-grid" }, g));
+
+      if (X.reach) box.appendChild(BN.ui.kpis(cs.map(function (c) {
+        var m = X.reach[c], done = m === rows[0].month;
+        return { label: X.span ? "Ziel erreicht: " + CASE[c] : "Ziel erreicht", value: done ? "schon heute" : m ? m.slice(0, 4) : "nicht bis " + X.until.slice(0, 4), sub: done ? null : m ? "im " + BN.calc.dca.MONTHS[+m.slice(5, 7) - 1] : "mit diesen Angaben" };
+      })));
+
+      var line = function (name, f, sub, cls) { return h("tr", { class: cls || "" }, [h("td", {}, [name])].concat(cs.map(function (c) { return h("td", {}, [f(c), sub ? h("small", {}, [sub(c)]) : null]); }))); };
+      var sh = function (v) { var c = BN.state.cur; return F().short(v * BN.model.fx(c) / BN.model.fx("EUR"), c); }, body = [];
+      if (X.span) {
+        body.push(line("Bitcoin-Kurs", function (c) { return sh(z.price[c]); }, function (c) { var y = P.yearly(rows, c, T); return c === "flat" ? "gleich" : (y < 0 ? "−" : "+") + pc(Math.abs(y)) + " im Jahr"; }));
+        body.push(line("Bitcoin", function (c) { return sh(z.btc[c]); }));
+      }
+      ["etf", "konto", "immobilie", "sonstiges", "kredit"].forEach(function (k) { if (D.items.some(function (x) { return x.type === k; })) body.push(line({ etf: "ETFs", konto: "Konten" }[k] || V().TYPES[k].plural, function () { return sh(k === "kredit" && z.by[k] > 0.5 ? -z.by[k] : z.by[k]); })); });
+      body.push(line("Nettovermögen", function (c) { return sh(z.net[c]); }, null, "sum"));
+      box.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, [h("th", { scope: "col" }, ["Ende " + mTxt(z.month)])].concat(cs.map(function (c) { return h("th", { scope: "col" }, [X.span ? CASE[c] : "Wert"]); })))]), h("tbody", {}, body)])]));
+
+      if (X.span) box.appendChild(h("p", { class: "vm-warn" }, [P.yearly(rows, "low", T) < 1 ? "Der Median ist ein sehr optimistisches Kursmodell. Bitcoin kann auch unter das untere Band fallen." : "Die Kursmodelle sind sehr optimistisch: Schon das untere Band heißt, dass Bitcoin bis dahin im Schnitt um " + pc(P.yearly(rows, "low", T)) + " im Jahr steigt, der Median um " + pc(P.yearly(rows, "mid", T)) + ". Plane eher mit dem gleichbleibenden Kurs. Bitcoin kann auch fallen."]));
+      var plans = V().forCalc(D, T, toEur).etfSave, n = [];
+      n.push((plans ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
+      n.push("Nicht enthalten sind anderes Sparen, Mieteinnahmen und Steuern beim Verkauf. Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
+      n.push("Die Inflation ist nicht abgezogen: Bei 2\u00a0% im Jahr sind " + show(100000) + " dann noch so viel wert wie heute " + show(100000 / Math.pow(1.02, o.years)) + ".");
+      box.appendChild(h("p", { class: "mut sm" }, [n.join(" ")]));
+      return box;
+    }
+
+    /* Verlauf: gespeicherte Monate durchgezogen, zurückgerechnete gestrichelt, dahinter auf Wunsch der Ausblick */
     function historyCard(s, b) {
       var cur = BN.state.cur, k = BN.model.fx(cur) / BN.model.fx("EUR");
-      var all = V().series(D, priceOpts(s, b), new Date());
-      var card = h("section", { class: "card" }, [h("h2", {}, ["Verlauf"])]);
-      if (all.length < 2) {
-        card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Stackwise ihn aus, sobald Buchungen in „Bitcoin-Käufe“ stehen, ein ETF Buchungen oder eine Immobilie ein Kaufdatum hat."]));
-        return card;
-      }
+      var all = V().series(D, priceOpts(s, b), new Date()), X = outlook(s, b), fut = X.rows;
+      var card = h("section", { class: "card" }, [h("h2", {}, ["Verlauf"])]), segs = h("div", { class: "vm-segs" });
+      var seg = function (label, id, opts, on, fn) { segs.appendChild(h("div", {}, [h("small", {}, [label]), BN.ui.input({ id: id, type: "seg", label: label, options: opts.map(function (r) { return { v: r[0], l: r[1] }; }) }, (function () { var o = {}; o[id] = on; return o; })(), function (x, v) { fn(v); })])); };
+      var few = all.length < 2;
+      if (few) card.appendChild(h("p", { class: "mut sm" }, ["Hier entsteht dein Verlauf, Monat für Monat. Rückwirkend rechnet Stackwise ihn aus, sobald Buchungen in „Bitcoin-Käufe“ stehen, ein ETF Buchungen oder eine Immobilie ein Kaufdatum hat."]));
       var opts = [[12, "1 Jahr"], [36, "3 Jahre"], [60, "5 Jahre"]].filter(function (r) { return all.length > r[0] + 1; });
       if (opts.length) {
         opts.push([0, "Alles"]);
         var on = opts.some(function (r) { return r[0] === range; }) ? range : 0;
-        card.appendChild(BN.ui.input({ id: "vm-range", type: "seg", label: "Zeitraum", options: opts.map(function (r) { return { v: r[0], l: r[1] }; }) }, { "vm-range": on }, function (id, v) { range = v; draw(); }));
+        seg("Rückblick", "vm-range", opts, on, function (v) { range = v; draw(); });
         if (on) all = all.slice(-on - 1);
       }
+      if (s.gross > 0 || s.debt > 0) seg("Ausblick", "vm-years", [[0, "Aus"], [5, "5 Jahre"], [10, "10 Jahre"], [20, "20 Jahre"]], X.o.years, function (v) { setOutlook("years", v); });
+      if (segs.firstChild) card.appendChild(segs);
+      if (few && !fut) return card;
+      var h0 = all.length, next = fut ? fut.slice(1) : [], pad = next.map(function () { return null; }), lead = all.slice(1).map(function () { return null; });
       var est = all.some(function (p) { return !p.saved; }), dots = all.map(function (p, i) { return p.saved && !(all[i - 1] && all[i - 1].saved) && !(all[i + 1] && all[i + 1].saved) ? 4 : 0; });   // einzelner Stand ohne Nachbarn wäre sonst unsichtbar
       var line = function (label, key, color, w) {
-        return { label: label, data: all.map(function (p) { return p[key] * k; }), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: w, pointRadius: dots, pointHoverRadius: 5,
+        return { label: label, data: all.map(function (p) { return p[key] * k; }).concat(pad), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: w, pointRadius: dots, pointHoverRadius: 5,
           segment: { borderDash: function (c) { return all[c.p0DataIndex].saved && all[c.p1DataIndex].saved ? undefined : [5, 4]; } } };
       };
-      card.appendChild(BN.ui.chart({ type: "line", data: { labels: all.map(function (p) { return mTxt(p.month); }), datasets: [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)].concat(all.some(function (p) { return p.etf > 0; }) ? [line("davon ETFs", "etf", "teal", 2)] : []) },
-        options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { tooltip: { callbacks: {
-          title: function (t) { return t[0].label + (all[t[0].dataIndex].saved ? "" : " (zurückgerechnet)"); },
-          label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, 300));
+      // Zukunft: beginnt am letzten Punkt des Verlaufs
+      var ahead = function (label, f, color, x) { return Object.assign({ label: label, data: lead.concat(fut.map(function (r) { return f(r) * k; })), borderColor: BN.ui.col(color), backgroundColor: BN.ui.col(color), borderWidth: 2, borderDash: [2, 3], pointRadius: 0, pointHoverRadius: 5 }, x); };
+      var sets = [line("Nettovermögen", "net", "blue", 2.5), line("davon Bitcoin", "btc", "btc", 2)].concat(all.some(function (p) { return p.etf > 0; }) ? [line("davon ETFs", "etf", "teal", 2)] : []), marks = [];
+      if (fut) {
+        if (X.span) sets.push(ahead("Ausblick: Kurs wie heute", function (r) { return r.net.flat; }, "blue", { fill: { target: "+1", above: BN.ui.col("blue") + "22", below: BN.ui.col("blue") + "22" } }), ahead("Ausblick: unteres Band", function (r) { return r.net.low; }, "violet"), ahead("Ausblick: Median", function (r) { return r.net.mid; }, "grey", { hidden: true }));
+        else sets.push(ahead("Ausblick", function (r) { return r.net.flat; }, "blue"));
+        if (fut[fut.length - 1].by.etf > 0) sets.push(ahead("Ausblick: ETFs", function (r) { return r.by.etf; }, "teal"));
+        if (X.o.goal > 0) sets.push({ label: "Ziel", data: all.concat(next).map(function () { return X.o.goal * k; }), borderColor: BN.ui.col("good"), backgroundColor: BN.ui.col("good"), borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
+        marks.push({ id: "heute", afterDatasetsDraw: function (ch) {
+          var c = ch.ctx, a = ch.chartArea, x = ch.scales.x.getPixelForValue(h0 - 1); c.save(); c.strokeStyle = c.fillStyle = BN.ui.css("--mut"); c.lineWidth = 1; c.beginPath(); c.moveTo(x, a.top); c.lineTo(x, a.bottom); c.stroke();
+          c.font = "12px Inter, system-ui, sans-serif"; c.textBaseline = "top"; c.fillText("heute", x + 5, a.top + 2); c.restore(); } });
+      }
+      card.appendChild(BN.ui.chart({ type: "line", plugins: marks, data: { labels: all.concat(next).map(function (p) { return mTxt(p.month); }), datasets: sets },
+        options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { legend: { labels: { filter: function (i) { return i.text !== "Ausblick: ETFs"; } } }, tooltip: { filter: function (c) { return c.dataIndex !== h0 - 1 || c.dataset.label.indexOf("Ausblick") < 0; }, callbacks: {
+          title: function (t) { var i = t.length ? t[0].dataIndex : -1; return i < 0 ? "" : t[0].label + (i >= h0 ? " (Ausblick)" : all[i].saved ? "" : " (zurückgerechnet)"); },
+          label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, fut ? 340 : 300));
+      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick. Die Fläche liegt zwischen gleichbleibendem Bitcoin-Kurs und dem unteren Band des Kursmodells. Den Median blendest du über die Legende ein, er liegt so hoch, dass alles andere flach aussieht."]));
       if (est) {
         var has = function (f) { return D.items.some(f); }, fix = [];
         if (has(function (x) { return x.type === "konto"; })) fix.push("Konten");
@@ -516,6 +578,7 @@
           (fix.length ? " Für " + fix.join(", ").replace(/, ([^,]*)$/, " und $1") + " gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand." : "") +
           " Ab jetzt merkt sich Stackwise jeden Monat" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest." : ", in dem du diese Seite öffnest.")]));
       }
+      if (fut) card.appendChild(outlookPart(X, b));
       return card;
     }
 
