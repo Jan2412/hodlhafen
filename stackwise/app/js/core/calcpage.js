@@ -286,6 +286,9 @@
       if (L.list.some(function (x) { return !x.it.fixEnd || x.it.fixEnd >= X + "-01"; })) notes.push("Läuft die Zinsbindung beim Ablösen noch, kann die Bank eine Vorfälligkeitsentschädigung verlangen. Sie fehlt in diesem Vergleich.");
       var old = L.list.filter(function (x) { return x.it.fixEnd && x.it.nextRate == null && (!x.last || x.last > x.it.fixEnd); }).map(function (x) { return x.it.name; });
       if (old.length) notes.push("Nach der Zinsbindung rechnet Stackwise hier mit dem bisherigen Zins weiter (" + old.join(", ") + "). Einen anderen trägst du im Gesamtvermögen ein.");
+      // Das untere Band klingt vorsichtig, steigt aber selbst stark: Anstieg vom Ruhestand bis zur letzten Zahlung, mindestens ein Jahr
+      var y2 = Math.max(X + 1, L.last && L.list.every(function (x) { return x.last; }) ? +L.last.slice(0, 4) : res.endYear), up = (Math.pow(BN.model.priceUSD(y2, { model: "floor" }) / BN.model.priceUSD(X, { model: "floor" }), 1 / (y2 - X)) - 1) * 100;
+      if ((lo || m).win !== "payoff") notes.unshift("Auch das untere Band ist optimistisch: Bitcoin steigt dort in dieser Zeit um rund " + f.num(up, 0) + "\u00a0% im Jahr. Steigt der Kurs weniger, kann Ablösen besser sein.");
       if (L.left > 0.5) notes.push("Am Planende sind noch " + f.money(L.left) + " offen. Im Vergleich sind sie vom Endvermögen abgezogen, im Diagramm nicht.");
       p([notes.join(" ")], "mut sm");
       return box;
