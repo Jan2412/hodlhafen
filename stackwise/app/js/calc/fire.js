@@ -17,7 +17,7 @@
   var DEFAULTS = {
     calcMode: "rate",                // 'rate' = benötigte Sparrate bei festem Rentenalter | 'exit' = frühester Ausstieg bei fester Sparrate
     age: 40, btc: 0, retireAge: 60, needMonthly: 3000, endAge: 80,
-    saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "retire",
+    saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "today",   // Bedarf in Kaufkraft von heute oder ('retire') des ersten Rentenjahrs
     tax: "DE", taxRate: 26, costBasis: 0, startTaxFree: true, atAlt: false,   // costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
     etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
     bufferYears: 0, safety: 1, floorCheck: false,
@@ -32,9 +32,11 @@
      Eingaben von damals erkennt man am fehlenden atAlt. */
   function upgrade(inp) {
     if (!inp || "atAlt" in inp) return inp;
-    var I = Object.assign({}, inp, { atAlt: false }); if (+I.costBasis === 30000) I.costBasis = 0;
+    var I = Object.assign({ needBase: "retire" }, inp, { atAlt: false }); if (+I.costBasis === 30000) I.costBasis = 0;
     return I;
   }
+  // Laufende Eingaben (kein gespeicherter Plan) von damals: Bedarf wie im Haushaltsplan in heutiger Kaufkraft
+  function renew(inp) { return !inp || "atAlt" in inp ? inp : Object.assign(upgrade(inp), { needBase: "today" }); }
 
   // Ist ein Los (Kaufjahr ly) beim Verkauf im Jahr y steuerpflichtig?
   function taxable(country, ly, y) {
@@ -229,5 +231,5 @@
     return searchRate(I, X, y0, n, fx, (I.crashes || []).concat([{ year: X, depth: 0.75, recovery: 4 }]));
   }
 
-  BN.calc.fire = { TAX: TAX, etfRate: etfRate, DEFAULTS: DEFAULTS, upgrade: upgrade, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
+  BN.calc.fire = { TAX: TAX, etfRate: etfRate, DEFAULTS: DEFAULTS, upgrade: upgrade, renew: renew, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -137,10 +137,12 @@ near(dca.valueEnd, 356355, 0.02, "DCA: Endwert");
   near(run({ etfSave: 100, etfReturn: 0, increase: 10, years: 2 }).etf.value, 1200 * 2.1, 1e-9, "DCA: Steigerung gilt auch für den ETF");
 }
 
-const fire = BN.calc.fire.run({});
+// Referenz: Bedarf in Geld des ersten Rentenjahrs, Entnahmeplan ohne Inflation
+const FREF = { needBase: "retire" }, EREF = { inflationOn: false };
+const fire = BN.calc.fire.run(FREF);
 ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
 
-const ent = BN.calc.entnahme.run({});
+const ent = BN.calc.entnahme.run(EREF);
 near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am Ende");
 
 const hh = BN.calc.haushalt.run({});
@@ -182,14 +184,26 @@ const c22 = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.77, recovery: 2 }
 near(c22.maxLtv.v, 2.483, 0.015, "Crash wie 2022: höchster LTV im Crashjahr");
 ok(m.price(2031, { model: "cycle", crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] }, "EUR") === m.price(2031, { model: "cycle" }, "EUR"), "Nach der Erholung wieder Modellkurs");
 // Entnahmeplan mit Lebensereignis (Referenz: Wohnung 60.000 € im Jahr 2038 → Rest 0,2002 BTC)
-const ew = BN.calc.entnahme.run({ events: [{ type: "ausgabe", year: 2038, amount: 60000 }] });
+const ew = BN.calc.entnahme.run({ inflationOn: false, events: [{ type: "ausgabe", year: 2038, amount: 60000 }] });
 near(ew.rows.find(r => r.year === 2038).gross, 100000, 1e-9, "Ereignis: Entnahme 2038 = 40.000 + 60.000");
 near(ew.rows[ew.rows.length - 1].btc, 0.2002, 0.02, "Ereignis: Rest am Ende");
-const ee = BN.calc.entnahme.run({ events: [{ type: "einnahme", year: 2038, amount: 100000 }] });
+const ee = BN.calc.entnahme.run({ inflationOn: false, events: [{ type: "einnahme", year: 2038, amount: 100000 }] });
 ok(ee.rows.find(r => r.year === 2038).sold === 0 && ee.rows[ee.rows.length - 1].btc > ent.rows[ent.rows.length - 1].btc, "Einmalige Einnahme deckt den Bedarf, Rest wird angelegt");
 // Zyklusmodell: Jahreskurse der Referenzrechnung (EUR, Entnahmeplan 2030–2049), Abweichung inkl. Wechselkurs < 1,2 %
 const REF = { 2030: 222494, 2033: 800829, 2035: 731397, 2039: 1720296, 2042: 3260589, 2045: 7368395, 2047: 6976068, 2049: 13157808 };
 for (const y in REF) near(m.price(+y, { model: "cycle" }, "EUR"), REF[y], 0.012, "Zykluskurs " + y);
+
+{ // Bedarf in heutiger Kaufkraft; ältere Pläne rechnen wie bisher, laufende Eingaben wechseln
+  const FI = BN.calc.fire, E = BN.calc.entnahme, cy = m.currentYear(), n = 60 - 40;
+  near(FI.run({ inflation: 2 }).firstNeed, 36000 * Math.pow(1.02, n), 1e-9, "FIRE: Bedarf steigt ab heute"); ok(FI.run({ inflation: 2 }).needRate === 107 && FI.run({ inflation: 2, needBase: "retire" }).needRate === 72, "FIRE: Sparrate 107 statt 72 €", FI.run({ inflation: 2 }).needRate);
+  const a = E.run({ startYear: cy + 4 }), b = E.run({ startYear: cy + 4, needBase: "start" });
+  near(a.rows[0].need, 40000 * Math.pow(1.02, 4), 1e-9, "Entnahme: Bedarf im Startjahr um vier Jahre Inflation höher"); near(a.rows[3].cash, 40000, 1e-9, "Entnahme: Netto in heutiger Kaufkraft"); near(b.rows[1].need, 40800, 1e-9, "Entnahme: Kaufkraft des Startjahrs");
+  ok(E.run({ startYear: cy }).rows[0].need === 40000, "Entnahme: Start im laufenden Jahr ohne Aufschlag");
+  const pe = Object.assign({}, E.DEFAULTS, E.upgrade({})), pf = Object.assign({}, FI.DEFAULTS, FI.upgrade({}));
+  ok(E.run(pe).totals.btcLeft === ent.totals.btcLeft && FI.run(pf).needRate === fire.needRate, "Ältere Pläne ohne Vermerk rechnen wie bisher");
+  ok(E.renew({ btc: 2, inflationOn: false }).inflationOn && FI.renew({ needBase: "retire" }).needBase === "today", "Laufende Eingaben wechseln auf heutige Kaufkraft");
+  const e1 = { needBase: "start", inflationOn: false }, f1 = { needBase: "retire", atAlt: false }; ok(E.renew(e1) === e1 && FI.renew(f1) === f1, "Eigene Wahl danach bleibt");
+}
 
 // ---------------------------------------------------------------- Indikatoren
 const ind = BN.indicators.today();
@@ -270,16 +284,16 @@ ok(aG.delay < 0, "Plan-Check: Vorsprung erreicht das Ziel früher", aG);
 
 // Stress-Test wie die Referenz (Entnahme-Standardplan: Crash im Startjahr 2030 → reicht bis 2031, bei 30.000 € bis 2034;
 // Belastungsgrenze „kein Puffer“ im Jahr 2028, weil der Absturz zum Vorjahreskurs zählt)
-const EN = BN.calc.entnahme, crashAt = (y, d, extra) => EN.run(Object.assign({ crashes: [{ year: y, depth: d, recovery: 4 }] }, extra || {}));
+const EN = BN.calc.entnahme, crashAt = (y, d, extra) => EN.run(Object.assign({ inflationOn: false, crashes: [{ year: y, depth: d, recovery: 4 }] }, extra || {}));
 ok(crashAt(2030, 0.75).reachYear === 2031, "Stress: Crash im Startjahr, reicht bis 2031", crashAt(2030, 0.75).reachYear);
 ok(crashAt(2030, 0.75, { need: 30000 }).reachYear === 2034, "Stress: 30.000 €, reicht bis 2034", crashAt(2030, 0.75, { need: 30000 }).reachYear);
 ok(!crashAt(2028, 0.02).ok && crashAt(2028, 0.5, { need: 30000 }).ok && !crashAt(2028, 0.6, { need: 30000 }).ok, "Stress: Belastungsgrenze 2028 (kein Puffer / gut −55 %)");
 near(m.priceUSD(2030, { model: "cycle", crashes: [{ year: 2030, depth: 0.75, recovery: 4 }] }), 0.25 * m.priceUSD(2029, { model: "cycle" }), 1e-9, "Crash: −75 % zum Vorjahreskurs");
 // FIRE: Sparrate für den Ernstfall (−75 % im Ausstiegsjahr); Referenz 133 €, eigene Rechnung 126 €, 0,1 BTC → 0
-near(BN.calc.fire.crashRate({}), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
-ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
+near(BN.calc.fire.crashRate(FREF), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
+ok(BN.calc.fire.crashRate({ needBase: "retire", btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
 { // Referenz-Annahmen (Inflation aus, Sicherheitsfaktor 1,2): Referenz zeigt 75 / 132 €, Modell liegt ~1–2 % höher
-  const ref = { inflation: 0, safety: 1.2 }, r = BN.calc.fire.run(ref), plain = BN.calc.fire.run({ inflation: 0 });
+  const ref = { inflation: 0, safety: 1.2, needBase: "retire" }, r = BN.calc.fire.run(ref), plain = BN.calc.fire.run({ inflation: 0 });
   near(r.needRate, 75, 0.04, "FIRE: Sparrate mit Referenz-Annahmen", r.needRate);
   near(BN.calc.fire.crashRate(ref), 132, 0.03, "FIRE: Ernstfall mit Referenz-Annahmen");
   near(r.needRate / plain.needRate, 1.2, 0.03, "FIRE: Sicherheitsfaktor hebt die Sparrate etwa um den Faktor");

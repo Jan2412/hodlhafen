@@ -13,7 +13,8 @@
   var cy0 = BN.model && BN.model.D && BN.model.D.today ? BN.model.currentYear() + 4 : null;   // Standard: Start in 4 Jahren (2030)
   var DEFAULTS = {
     btc: 1, years: 20, startYear: cy0, need: 40000, model: "cycle", cur: "EUR",
-    inflationOn: false, inflation: 2, realTerms: false,   // Inflation nur mit Schalter (Standard aus)
+    inflationOn: true, inflation: 2, realTerms: false,
+    needBase: "today",                // Bedarf in Kaufkraft von heute oder ('start') des Startjahrs; ohne Inflation gleich
     country: "DE", taxRate: 26, freigrenze: 1000,
     buyPrice: 0, buyYear: 0,          // optional: Einstandskurs + Kaufjahr des Gesamtbestands (0 = unbekannt)
     atAlt: false,                     // AT: Bestand vor 1.3.2021 gekauft (Altbestand, steuerfrei)
@@ -22,6 +23,11 @@
     events: [],                       // [{type:'teilzeit'|'ausgabe'|'bedarf', year, to, amount}]
     custom: null, crashes: null
   };
+
+  /* Bis 1.33.0 galt der Bedarf in Kaufkraft des Startjahrs, die Inflation war ausgeschaltet. Gespeicherte Pläne rechnen so weiter (upgrade),
+     laufende Eingaben wechseln auf heutige Kaufkraft mit Inflation (renew). Eingaben von damals erkennt man am fehlenden needBase. */
+  function upgrade(inp) { return !inp || "needBase" in inp ? inp : Object.assign({ inflationOn: false }, inp, { needBase: "start" }); }
+  function renew(inp) { return !inp || "needBase" in inp ? inp : Object.assign({}, inp, { needBase: "today", inflationOn: true }); }
 
   // Ist ein Posten im Verkaufsjahr y steuerfrei (Haltefrist / Altbestand / Land)?
   function exempt(country, lot, y) {
@@ -119,14 +125,15 @@
     for (k = 0; k < lots.length; k++) btc0 += lots[k].btc;
     var t = I.country === "CH" ? 0 : (I.taxRate || 0) / 100, thr = I.country === "DE" ? (I.freigrenze || 0) : 0;
     var inf = 1 + (I.inflationOn ? (I.inflation || 0) : 0) / 100, ev = I.events || [], EL = ev.length;
+    var ago = I.needBase === "start" ? 0 : Math.max(0, y0 - cy);   // Jahre Inflation bis zum Start
     var rows = [], tot = { net: 0, netReal: 0, tax: 0, wealthTax: 0, gross: 0 }, cum = 0;
     var reachYear = null, failed = false, firstShort = null, years = Math.max(1, I.years | 0);
     for (var i = 0; i < years; i++) {
-      var y = y0 + i, P = m.priceUSD(y, opt) * fx, defl = Math.pow(inf, i);
+      var y = y0 + i, P = m.priceUSD(y, opt) * fx, defl = Math.pow(inf, ago + i);
       var base = I.need, extra = 0, inflow = 0, partTime = null;
       for (k = 0; k < EL; k++) {
         var e = ev[k];
-        if (e.type === "bedarf" && y >= e.year) base = +e.amount;                       // geänderter Bedarf ab Jahr (Startkaufkraft)
+        if (e.type === "bedarf" && y >= e.year) base = +e.amount;                       // geänderter Bedarf ab Jahr (Kaufkraft wie need)
         else if (e.type === "teilzeit" && y >= e.year && y <= (e.to || e.year)) partTime = +e.amount;
         else if (e.type === "ausgabe" && y === +e.year) extra += +e.amount;             // einmalig, nominal
         else if (e.type === "einnahme" && y === +e.year) inflow += +e.amount;           // einmalig, nominal (z. B. Erbschaft)
@@ -158,12 +165,12 @@
     }
     var last = rows[rows.length - 1];
     return {
-      input: I, rows: rows, startYear: y0, endYear: last.year, btcStart: btc0,
+      input: I, rows: rows, startYear: y0, endYear: last.year, btcStart: btc0, startDefl: Math.pow(inf, ago),
       totals: { net: tot.net, netReal: tot.netReal, tax: tot.tax, wealthTax: tot.wealthTax, gross: tot.gross, btcLeft: last.btc, valueLeft: last.valueLeft },
       reachYear: reachYear, firstShort: firstShort, missingYears: failed ? last.year - (reachYear == null ? y0 - 1 : reachYear) : 0,
       ok: !failed
     };
   }
 
-  BN.calc.entnahme = { COUNTRIES: COUNTRIES, DEFAULTS: DEFAULTS, run: run, sellFor: sellFor, taxOf: taxOf, exempt: exempt };
+  BN.calc.entnahme = { COUNTRIES: COUNTRIES, DEFAULTS: DEFAULTS, upgrade: upgrade, renew: renew, run: run, sellFor: sellFor, taxOf: taxOf, exempt: exempt };
 })(typeof window !== "undefined" ? window : globalThis);
