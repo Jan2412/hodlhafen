@@ -63,6 +63,8 @@
         it[key] = v;
         if (key === "isin") { it.isin = String(v || "").replace(/\s+/g, "").toUpperCase(); it.lastPrice = null; it.lastDate = null; it.quoteError = null; it.hist = null; fetched[it.id] = histAsked[it.id] = false; }
         if (it.type === "etf" && (key === "units" || key === "value")) it.date = todayIso();   // neuer Bestand gilt ab heute
+        if (it.type === "konto" && key === "value") it.date = todayIso();
+        if (it.type === "konto" && key === "rate") { pinStand(it); it.credit = it.credit || "month"; }   // Zinsen brauchen einen festen Anfangstag
         save();
       })]);
     }
@@ -219,7 +221,16 @@
     function fields(it, v) {
       var g = [], note = null;
       g.push(h("div", {}, [h("label", { for: "f-" + it.id + "-name" }, ["Bezeichnung"]), BN.ui.input({ id: it.id + "-name", type: "text", label: "Bezeichnung" }, (function () { var o = {}; o[it.id + "-name"] = it.name; return o; })(), function (k, x) { it.name = x; save(); })]));
-      if (it.type === "konto" || it.type === "sonstiges") { g.push(fld(it, "value", money("Betrag"))); g.push(monthFld(it, "date", "Stand")); }
+      if (it.type === "sonstiges") { g.push(fld(it, "value", money("Betrag"))); g.push(monthFld(it, "date", "Stand")); }
+      if (it.type === "konto") {
+        g.push(fld(it, "value", money("Betrag"))); g.push(dayFld(it, "date", "Stand vom"));
+        g.push(fld(it, "rate", { type: "pct", label: "Zinssatz im Jahr (optional)", dec: 2, min: 0, max: 30 }));
+        if (+it.rate > 0) {
+          g.push(fld(it, "credit", { type: "select", label: "Zinsgutschrift", options: [{ v: "month", l: "monatlich" }, { v: "quarter", l: "vierteljährlich" }, { v: "year", l: "jährlich" }] }));
+          g.push(fld(it, "tax", { type: "select", label: "Steuer auf die Zinsen", options: [{ v: "", l: "keine (Freistellungsauftrag)" }].concat([0, 8, 9].map(function (c) { var p = BN.etfTax.rate({ church: c }) * 100; return { v: p.toFixed(3), l: F().num(p, 2) + "\u00a0%" + (c ? " mit " + c + "\u00a0% Kirchensteuer" : "") }; })) }));
+          note = "Gutgeschriebene Zinsen kommen ab dem Stand von selbst dazu. Ändert die Bank den Zins oder zahlst du etwas ein oder aus, trag den neuen Kontostand ein." + (it.credit === "month" ? "" : " Zinsen, die vor dem Stand aufgelaufen und noch nicht gutgeschrieben sind, fehlen in der nächsten Gutschrift.") + (it.tax ? "" : " Zinsen brauchen den Sparerpauschbetrag mit auf. Hast du auch ETFs, trag sie in der ETF-Steuer bei den anderen Kapitalerträgen ein.");
+        }
+      }
       if (it.type === "etf") {
         g.push(fld(it, "isin", { type: "text", label: "ISIN (optional)" }));
         g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
@@ -255,7 +266,9 @@
       return { g: g, note: note };
     }
     function subline(it, v) {
-      if (it.type === "konto" || it.type === "sonstiges") return it.date ? "Stand " + mTxt(it.date) : "";
+      if (it.type === "konto" || it.type === "sonstiges") return [it.type === "konto" && +it.rate > 0 ? F().num(+it.rate, 2) + "\u00a0% Zinsen" : "", it.date ? "Stand " + dTxt(it.date) : ""].filter(Boolean).join(" · ");
+      var off = it.type === "etf" ? V().soldOn(it, new Date(), toEur) : null;
+      if (off) return "Verkauft am " + dTxt(off);
       if (V().hasTx(it)) {
         var g = V().etfGain(it, new Date(), toEur);
         return uTxt(g.units) + " Stück" + (it.lastPrice ? " × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? " · ⚠ " + it.quoteError : " zum letzten gebuchten Preis") + (g.cost > 0 && !(g.base > 0) ? " · " + (g.gain >= 0 ? "+" : "−") + F().num(Math.abs(g.gain / g.cost * 100), 1) + "\u00a0%" : "") + (it.plan ? " · Sparplan" : "");
@@ -341,10 +354,16 @@
         h("p", { class: "mut sm" }, ["Deine Restschuld ist mit dem Stand " + mTxt(from) + " eingetragen. Sondertilgungen bis einschließlich diesem Monat gelten als darin enthalten und ändern den heutigen Stand nicht. Hast du im selben Monat erst nach dem Eintragen getilgt, trag stattdessen die neue Restschuld ein."]), err,
         h("div", { class: "vm-foot" }, [delBtn, h("button", { class: "btn pri", onclick: go }, ["Speichern"])])]));
     }
+    // Konto: Zinsen im Jahr, bisher und bei der nächsten Gutschrift
+    function interest(it) {
+      var z = V().savings(it, new Date()), net = it.tax ? "nach Steuern" : "ohne Steuerabzug"; if (!z.next) return null;
+      return BN.ui.kpis([{ label: "Zinsen im Jahr", value: eur(z.year, 2), sub: net }, { label: "Nächste Gutschrift", value: eur(z.next.amount, 2), sub: "am " + dTxt(z.next.date) },
+        { label: "Gutgeschrieben", value: eur(z.credited, 2), sub: "seit " + dTxt(V().standDay(it, new Date())) }]);
+    }
     var confirmDel = null, openNew = null;
     function row(it, sub) {
       var T = V().TYPES[it.type], v = V().value(it, new Date(), toEur), f = fields(it, v);
-      var del = confirmDel === it.id, more = it.type === "kredit" ? h("div", { class: "vm-loan" }) : null;
+      var del = confirmDel === it.id, more = it.type === "kredit" ? h("div", { class: "vm-loan" }) : it.type === "konto" ? interest(it) : null;
       var d = h("details", { class: "lst-row" + (sub ? " lst-sub" : ""), "data-k": "vm:" + it.id }, [
         h("summary", {}, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[it.type] || "debt") }),
           h("span", { class: "lst-nm" }, [h("b", {}, [it.name || T.label]), h("small", {}, [subline(it, v)])]),
@@ -360,7 +379,7 @@
               confirmDel = null; D.items = D.items.filter(function (x) { return x !== it; });
               D.items.forEach(function (x) { if (x.linkTo === it.id) x.linkTo = ""; }); save();
             } }, [del ? "Wirklich entfernen" : "Entfernen"])])])]);
-      if (more) {   // Diagramm erst zeichnen, wenn es sichtbar ist. Schon offene Posten sofort füllen, sonst ginge beim Neuzeichnen der Fokus verloren
+      if (more && it.type === "kredit") {   // Diagramm erst zeichnen, wenn es sichtbar ist. Schon offene Posten sofort füllen, sonst ginge beim Neuzeichnen der Fokus verloren
         var fill = function () { if (d.open && !more.firstChild) loanPanel(it, more); };
         fill(); d.addEventListener("toggle", fill);
       }
@@ -384,7 +403,11 @@
           s.target != null ? h("div", { class: "lst-act" }, [h("button", { class: "lnk", onclick: function () { D.target = null; save(); } }, ["Ziel entfernen"])]) : null])]));
       var of = function (t) { return items.filter(function (x) { return x.type === t; }); }, val = function (x) { return V().value(x, new Date(), toEur); };
       var tot = function (arr) { return arr.reduce(function (a, x) { return a + val(x); }, 0); };
-      [["konto", "Konten und Bargeld"], ["etf", "Depots"]].forEach(function (g) { var a = of(g[0]); if (a.length) { add(g[1], tot(a)); a.forEach(function (x) { list.appendChild(row(x)); }); } });
+      [["konto", "Konten und Bargeld"], ["etf", "Depots"]].forEach(function (g) { var a = of(g[0]); if (!a.length) return;
+        var p = V().splitSold(a, new Date(), toEur);
+        add(g[1], tot(a)); p.held.forEach(function (x) { list.appendChild(row(x)); });
+        if (p.sold.length) list.appendChild(BN.ui.listArchive("vm:sold", "Verkaufte ETFs", p.sold.length + " im Archiv", p.sold.map(function (x) { return row(x); })));
+      });
       var props = of("immobilie"), linked = {};
       if (props.length) {
         add("Immobilien", tot(props));

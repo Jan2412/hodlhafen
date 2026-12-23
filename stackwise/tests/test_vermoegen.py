@@ -17,6 +17,7 @@ def day(): return "%s-%02d" % (month(), R.randint(1, 28))
 def maybe(v, p=0.7): return v if R.random() < p else None
 def item(i):
     t = R.choice(VM.TYPES); it = {"id": "i%d" % i, "type": t, "value": maybe(round(R.uniform(0, 5e5), 2)), "date": R.choice([month(), day(), None, ""])}
+    if t == "konto" and R.random() < 0.7: it.update(rate=R.choice([None, 0, 1.75, 3.1]), credit=R.choice(["month", "quarter", "year", None]), tax=R.choice(["", None, "26.375"]))
     if t == "kredit": it.update(balance=R.uniform(0, 4e5), rate=R.choice([0, 1.2, 4, None]), payment=R.choice([0, 300, 1500, 9000]))
     if t == "kredit" and R.random() < 0.6: it.update(fixEnd=maybe(month()), nextRate=R.choice([None, 0, 3.5, 6]), extras=[{"id": str(k), "date": day(), "amount": R.choice([500, 7000.5]), "yearly": R.random() < 0.5, "until": maybe(month(), 0.3)} for k in range(R.randint(0, 3))])
     if t == "immobilie": it.update(buyPrice=maybe(3e5), buyDate=maybe(month()), growth=R.choice([None, 0, 2, -1.5]))

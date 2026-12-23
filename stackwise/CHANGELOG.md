@@ -6,6 +6,18 @@
 - Lebensereignisse: neu sind „Andere ETF-Sparrate“ und „Einmalkauf ETF“. Eine Sparpause gilt für beide.
 - Ohne ETF-Rate bleiben deine Zahlen gleich.
 
+## 1.30.0
+
+- Gesamtvermögen, Konten: Trag einen Zinssatz ein, zum Beispiel beim Tagesgeld für deinen Notgroschen. Stackwise schreibt die Zinsen dann monatlich, vierteljährlich oder jährlich gut, auf Wunsch nach Steuern. Du siehst die Zinsen im Jahr, die nächste Gutschrift und was seit deinem Stand dazugekommen ist.
+- Nettovermögen, Verlauf, Sensoren und Haushaltsplan rechnen mit dem Kontostand samt gutgeschriebener Zinsen.
+- Änderst du den Betrag eines Kontos, setzt Stackwise den Stand auf heute. Konten ohne Zinssatz behalten ihre Werte.
+
+## 1.29.1
+
+- Gesamtvermögen und ETF-Steuer: Komplett verkaufte ETFs stehen jetzt gesammelt und eingeklappt unter „Verkaufte ETFs“, der zuletzt verkaufte zuerst. Buchungen und Angaben lassen sich dort weiter öffnen und ändern.
+- Notfallordner: Komplett verkaufte ETFs erscheinen weder auf der Seite noch im PDF. Was du dazu schon eingetragen hast, bleibt gespeichert.
+- Verlauf, Rendite und Steuer rechnen unverändert mit den verkauften ETFs. Kaufst du einen davon wieder, steht er von selbst wieder bei deinen Depots.
+
 ## 1.29.0
 
 - Gesamtvermögen, Kredite: Trägst du das Ende der Zinsbindung ein, siehst du die Restschuld an diesem Tag und die neue Monatsrate, auch bei 1 Punkt mehr oder weniger Zins. Mit einem erwarteten Zins für die Zeit danach rechnet Stackwise von selbst weiter.

@@ -367,6 +367,15 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   near(VM.property({ value: 300000, date: "2024-12", growth: 2 }, T), 300000 * 1.02 ** 2, 0.002, "Vermögen: Immobilie mit 2 % im Jahr");
   ok(VM.property({ value: 300000, date: "2020-01", growth: 0 }, T) === 300000, "Vermögen: Immobilie ohne Wertänderung bleibt");
   near(VM.property({ buyPrice: 300000, buyDate: "2016-12", value: 0, date: "2026-12", growth: 3 }, T), 300000 * 1.03 ** 10, 0.003, "Vermögen: ohne Marktwert ab Kaufpreis und Kaufdatum");
+  // Konto mit Zinsen
+  const sv = (o, d) => VM.savings(Object.assign({ type: "konto", value: 10000, date: "2025-12-31", rate: 2 }, o), new Date(d + "T12:00:00Z"));
+  let z = sv({ credit: "year" }, "2026-12-30"); ok(z.now === 10000 && z.next.date === "2026-12-31" && Math.abs(z.next.amount - 200) < 1e-9, "Zinsen: vor der Gutschrift unverändert", z);
+  z = sv({ credit: "year" }, "2027-12-31"); near(z.now, 10404, 1e-9, "Zinsen: jährlich mit Zinseszins"); near(z.credited, 404, 1e-9, "Zinsen: gutgeschrieben");
+  z = sv({ credit: "quarter" }, "2026-04-01"); near(z.now, 10000 + 200 * 90 / 365, 1e-9, "Zinsen: vierteljährlich taggenau"); ok(z.next.date === "2026-06-30", "Zinsen: nächstes Quartal", z);
+  z = sv({ date: "2028-02-10", tax: "26.375" }, "2028-02-29"); near(z.now, 10000 + 200 * 0.73625 * 19 / 366, 1e-9, "Zinsen: monatlich, Schaltjahr, nach Steuern");
+  z = sv({ rate: null }, "2027-06-01"); ok(z.now === 10000 && z.next === null, "Zinsen: ohne Zinssatz bleibt der Betrag", z);
+  ok(sv({ date: "2026-05" }, "2026-06-29").now === 10000 && sv({ date: "" }, "2026-06-29").now === 10000 && sv({ date: "2030-01-01" }, "2026-06-29").now === 10000, "Zinsen: Monatsangabe gilt ab Monatsende, ohne oder mit künftigem Stand ab heute");
+  near(VM.forCalc({ items: [{ type: "konto", value: 10000, date: "2025-12-31", rate: 2, credit: "year" }] }, new Date("2027-01-05T00:00:00Z")).konto, 10200, 1e-9, "Zinsen: Rechner bekommen den Stand mit Zinsen");
   const S = VM.summary({ target: 25, items: [{ type: "konto", value: 10000 }, { type: "etf", value: 5000, units: 10, lastPrice: 100, lastCur: "EUR" }, { type: "kredit", balance: 4000, date: "2026-12", rate: 0, payment: 100 }] }, 9000, T, () => 1);
   ok(S.assets === 11000 && S.debt === 4000 && S.net === 16000 && Math.abs(S.share - 0.45) < 1e-9 && Math.abs(S.offTarget - 4000) < 1e-9, "Vermögen: Summe, Anteil, Abweichung vom Ziel", S);
   const D = { history: {} }; ok(VM.remember(D, S, T) && !VM.remember(D, S, T) && D.history["2026-12"].net === 16000, "Vermögen: Monatsstand nur bei Änderung");
@@ -402,6 +411,12 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(VM.value(more, T, () => 1) === 10400, "ETF: nachgetragener alter Kauf ändert den Bestand heute nicht");
   const only = { id: "e", type: "etf", lastPrice: 100, txs: [{ date: "2026-01-02", type: "buy", units: 10, fiat: 500 }, { date: "2026-02-02", type: "buy", units: 10, fiat: 800 }, { date: "2026-03-02", type: "sell", units: 15, fiat: 1500 }] };
   const eg = VM.etfGain(only, T); ok(eg.units === 5 && eg.cost === 400 && eg.gain === 100 && eg.realized === 600 && eg.base === 0, "ETF: Einstand und Gewinn, älteste zuerst verkauft", eg);
+  const out = (id, d, n) => ({ id, type: "etf", units: 0, lastPrice: 100, txs: [{ date: "2026-01-02", type: "buy", units: 10, fiat: 500 }, { date: d, type: "sell", units: n, fiat: 900 }] });
+  const s1 = out("a", "2026-03-02", 10), s2 = out("b", "2026-05-04", 9.9996), s3 = out("c", "2026-04-01", 9);
+  ok(VM.soldOn(s1, T) === "2026-03-02" && VM.soldOn(s2, T) === "2026-05-04" && VM.soldOn(s3, T) === null && VM.soldOn({ type: "etf", units: 0, value: 0 }, T) === null, "ETF: komplett verkauft erkannt, Teilverkauf und leerer Posten nicht");
+  const back = Object.assign({}, s1, { txs: s1.txs.concat({ date: "2026-06-01", type: "buy", units: 1, fiat: 90 }) });
+  ok(VM.soldOn(back, T) === null && VM.soldOn(out("d", "2027-01-04", 10), T) === null, "ETF: nach neuem Kauf oder vor dem Verkaufstag nicht im Archiv");
+  const sp = VM.splitSold([s1, s3, s2, F1], T, () => 1); ok(sp.held.map(x => x.id).join() === "c,e" && sp.sold.map(x => x.id).join() === "b,a", "ETF: Archiv, zuletzt verkaufte zuerst", sp);
   ok(VM.etfGain(F1, T, () => 1).cost === 1600 && Math.abs(VM.etfGain(F1, T, () => 1).gain - 1800) < 1e-6, "ETF: Gewinn nur für gebuchte Stücke", VM.etfGain(F1, T, () => 1));
   ok(VM.value(Object.assign({}, only, { lastPrice: null }), T) === 5 * 100, "ETF: ohne Kurs zählt der letzte gebuchte Preis");
   ok(VM.etfAt(Object.assign({}, only, { lastCur: "USD" }), "2026-12-21", T, () => 0.5).value === 250, "ETF: Kurs in Dollar");
