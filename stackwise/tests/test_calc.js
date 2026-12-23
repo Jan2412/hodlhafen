@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "data/bip39.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/prognose.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -268,6 +268,7 @@ ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne
   const r = q([P("2025-01", null), P("2025-01", "2026-12"), P("2025-01", "2026-11"), P("2027-01", null), { type: "etf", units: 10, lastPrice: 100, lastCur: "USD" }, { type: "etf", units: 10, lastPrice: 100, lastCur: "JPY", value: 700 },
     { type: "immobilie", rent: 600 }, { type: "immobilie", rent: 150 }, { type: "immobilie" }, { type: "konto", value: 5000 }, { type: "kredit", balance: 9 }]);
   ok(r.etf === 5200 && r.etfSave === 200 && r.rent === 750 && r.konto === 5000, "Rechnerwerte: Depots, laufende Sparpläne, Miete, Konten", r);
+  ok(q([{ type: "immobilie", value: 300000 }]).rent === 0, "Rechnerwerte: selbst bewohntes Haus heißt keine Miete");
 }
 
 // Steuerplaner: Verlustvortrag, Rücktrag und Erträge (DE)
@@ -355,6 +356,37 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const H = { items: [{ id: "h", type: "immobilie", buyPrice: 300000, buyDate: "2020-01", growth: 0 }, Object.assign({}, k0, { linkTo: "h", extras: [x({ date: "2026-06-15" })] })], history: {} };
   VM.remember(H, VM.summary(H, 0, T, () => 1), T); const s = VM.series(H, { price: () => 1 }, T), net = q => s.find(y => y.month === q).net;
   ok(net("2026-06") - net("2026-05") === 6000 && net("2026-07") - net("2026-06") === 1000, "Verlauf: frühere Sondertilgung zurückgerechnet", [net("2026-05"), net("2026-06")]);
+}
+
+// ---------------------------------------------------------------- Kredite in Haushaltsplan und FIRE-Rechner
+{
+  const K = BN.kredit, FI = BN.calc.fire, HH = BN.calc.haushalt, T = new Date(Date.UTC(2026, 11, 23)), sum = (r, f) => r.rows.reduce((a, x) => a + f(x), 0);
+  const L = o => K.forCalc({ items: [Object.assign({ id: "k", type: "kredit", name: "Haus", balance: 100000, date: "2026-12", rate: 0, payment: 1000 }, o)] }, T);
+  const X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: 2030, age: 40, endAge: 60, needMonthly: 1000, inflation: 3, needBase: "today", saveRate: 0, btc: 0, tax: "CH", etf: 1e6, etfReturn: 0 }, o || {}));
+  const y = (r, n) => r.rows.find(x => x.year === n), base = X(), run = X({ loans: L() }), pay = X({ loans: L(), loanMode: "payoff" });
+  // 100 Raten ab Januar 2027, letzte im April 2035; Anfang 2030 sind 64.000 € offen
+  ok(y(run, 2029).loan === 0 && y(run, 2030).loan === 12000 && y(run, 2034).loan === 12000 && y(run, 2035).loan === 4000 && y(run, 2036).loan === 0, "Kredit im FIRE-Rechner: Rate bis zur letzten Zahlung, ohne Inflation", run.rows.map(x => x.loan));
+  ok(run.loan.bal === 64000 && run.loan.pay === 64000 && run.loan.last === "2035-04" && run.loan.left === 0, "Kredit im FIRE-Rechner: Restschuld zum Ausstieg", run.loan);
+  near(base.endValue - run.endValue, 64000, 1e-9, "Kredit im FIRE-Rechner: Raten fehlen am Ende"); near(base.endValue - pay.endValue, 64000, 1e-9, "Kredit im FIRE-Rechner: Ablösung im ersten Jahr");
+  ok(y(pay, 2030).loan === 64000 && y(pay, 2031).loan === 0, "Kredit im FIRE-Rechner: Ablösung nur einmal");
+  ok(X({ loans: L(), loanMode: "off" }).endValue === base.endValue && X({ loans: L({ payment: 5000 }) }).endValue === base.endValue, "Kredit im FIRE-Rechner: nicht mitgerechnet oder vorher abbezahlt ändert nichts");
+  const z = X({ loans: L({ rate: 3 }) }).loan, bal = 100000 * Math.pow(1.0025, 36) - 1000 * (Math.pow(1.0025, 36) - 1) / 0.0025;
+  near(z.bal, bal, 1e-9, "Kredit im FIRE-Rechner: Restschuld nach Annuitätenformel"); near(z.interest, z.pay - bal, 1e-9, "Kredit im FIRE-Rechner: gesparte Zinsen");
+  ok(X({ loans: L({ extras: [{ date: "2031-06-01", amount: 5000 }, { date: "2028-06-01", amount: 5000 }] }) }).rows.filter(x => x.loan).map(x => x.loan).join() === "12000,17000,12000,12000,6000", "Kredit im FIRE-Rechner: Sondertilgungen", 0);
+  const fx = L({ rate: 2, fixEnd: "2031-12", nextRate: 5 }), fr = X({ loans: fx }); ok(y(fr, 2032).loan > y(fr, 2031).loan + 1, "Kredit im FIRE-Rechner: neue Rate nach der Zinsbindung", [y(fr, 2031).loan, y(fr, 2032).loan]);
+  const nv = X({ loans: L({ rate: 6, payment: 500 }) }).loan; near(nv.left, 100000, 1e-9, "Kredit im FIRE-Rechner: nur Zinsen, Restschuld bleibt offen"); ok(nv.last === null, "Kredit im FIRE-Rechner: kein Ende");
+  near(X({ loans: L(), cur: "USD" }).loan.bal, 64000 * m.fx("USD") / m.fx("EUR"), 1e-9, "Kredit im FIRE-Rechner: in der angezeigten Währung");
+  const rate = o => FI.run(Object.assign({ retireAge: 45 }, o)).needRate; ok(rate({ loans: L() }) > rate({}) && rate({ loans: L(), loanMode: "off" }) === rate({}), "Kredit im FIRE-Rechner: höhere nötige Sparrate", [rate({}), rate({ loans: L() })]);
+
+  const H = o => HH.run(Object.assign({ age: 55, retireAge: 58, etf: 3e6, etfSave: 0, btcSave: 0, etfReturn: 0, inflation: 0, rent: 0, pension1: 0 }, o || {}));
+  const h0 = H(), h1 = H({ loans: L() }), h2 = H({ loans: L(), loanMode: "payoff" });   // Ruhestand ab 2029, Restschuld 76.000 €
+  ok(h1.retireYear === 2029 && h1.loan.bal === 76000 && sum(h1, x => x.loan) === 76000 && y(h1, 2029).need === 72000, "Kredit im Haushaltsplan: Rate kommt zum Bedarf dazu", y(h1, 2029));
+  near(h0.totals.wealthEnd - h1.totals.wealthEnd, 76000, 1e-9, "Kredit im Haushaltsplan: Raten"); near(h0.totals.wealthEnd - h2.totals.wealthEnd, 76000, 1e-9, "Kredit im Haushaltsplan: Ablösung");
+  // Kredit und Depot mit gleicher Rendite: Ablösen und Weiterzahlen unterscheiden sich nur durch die Zahlung am Jahresende
+  const g = o => H(Object.assign({ loans: L({ rate: 12 * (Math.pow(1.05, 1 / 12) - 1) * 100 }), etfReturn: 5 }, o)).totals.wealthEnd; near(g({}), g({ loanMode: "payoff" }), 0.003, "Kredit im Haushaltsplan: gleiche Rendite, gleiches Ergebnis");
+  ok(H({ loans: L(), pension1: 7000, pensionAge1: 50 }).incomeShare === 1 && H({ loans: L(), pension1: 5000, pensionAge1: 50 }).incomeShare < 1, "Kredit im Haushaltsplan: Einkünfte tragen auch die Rate");
+  ok(H({ etf: 0, btc: 0, need: 0, loans: L(), loanMode: "payoff" }).totals.gap === 76000, "Kredit im Haushaltsplan: fehlendes Geld für die Ablösung ist eine Lücke");
+  ok(K.forCalc({ items: [{ type: "kredit", balance: 0, payment: 1 }, { type: "konto", value: 1 }] }, T).length === 0, "Kredite für die Rechner: nur laufende");
 }
 
 // ---------------------------------------------------------------- Gesamtvermögen
@@ -541,6 +573,40 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(T([D("p", 1500)], J({ p: "b" }, { lossCarry: 5000 })).taxBase === 1500 && T([D("p", 1500)], J({ p: "b" }, { lossCarryB: 500 })).taxBase === 1000, "Gemeinsam: Verlustvortrag nur für eigene Gewinne");
   const I = R => L.taxYear({ disposals: [], incomes: [{ date: "2025-02-01", wallet: "w", value: 500 }] }, 2025, R).tax;
   ok(I(J({ w: "ab" })) === 0 && I(J({})) === 125, "Gemeinsam: Freigrenze für Erträge je Person");
+}
+
+// ---------------------------------------------------------------- Ausblick im Gesamtvermögen
+{
+  const VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), end = x => new Date(Date.UTC(+x.slice(0, 4), +x.slice(5, 7), 0));
+  const run = (items, o) => P.run({ items }, Object.assign({ btc: 0, months: 240, etfReturn: 0, btcSave: 0, fx: one }, o), T), last = a => a[a.length - 1];
+  const konten = ["month", "quarter", "year"].map(credit => ({ type: "konto", value: 10000, rate: 3, credit, tax: "26.375", date: "2026-11-10" }));
+  const kredite = [{ type: "kredit", balance: 200000, date: "2026-10", rate: 2, payment: 1000, fixEnd: "2032-12", nextRate: 4, extras: [{ id: "a", date: "2026-12-28", amount: 3000 }, { id: "b", date: "2028-05-01", amount: 5000, yearly: true }] },
+    { type: "kredit", balance: 5000, date: "2026-12", rate: 0, payment: 500 }, { type: "kredit", balance: 9000, date: "2027-06", rate: 1, payment: 100 }];
+  const haus = { type: "immobilie", value: 300000, date: "2026-06", growth: 2 };
+  konten.concat(kredite, [haus]).forEach((it, i) => {
+    const r = run([it]);
+    ok(eq(r[0].by[it.type], VM.value(it, T, one)) && r.slice(1).every(x => eq(x.by[it.type], VM.value(it, end(x.month), one), 1e-4)), "Ausblick: Posten " + i + " wie in der Vermögensrechnung am jeweiligen Tag");
+  });
+  ok(last(run([kredite[1]])).base === 0 && run([kredite[0]])[0].base < 0, "Ausblick: Schulden zählen negativ und enden bei 0");
+  ok(last(run([{ type: "konto", value: 100, rate: 12 }], { months: 12 })).base > 112, "Ausblick: Konto ohne Stand verzinst ab heute");
+  ok(eq(last(run([{ type: "kredit", balance: 1000, rate: 0, payment: 100 }], { months: 4 })).base, -600), "Ausblick: Kredit ohne Stand tilgt ab heute");
+  const etf = (o, x) => last(run([{ type: "etf", value: 1000, plan: Object.assign({ id: "p", amount: 100, day: 1, start: "2026-01", last: "2026-12" }, o) }], Object.assign({ months: 12 }, x))).by.etf;
+  ok(eq(etf({}), 2200) && eq(etf({ end: "2027-03" }), 1300) && eq(etf({ start: "2027-11" }), 1200), "Ausblick: ETF-Sparplan mit Beginn und Ende", etf({}));
+  ok(eq(etf({ day: 28, last: "2026-11" }), 2300) && eq(etf({ day: 5, last: "2026-11" }), 2200), "Ausblick: Rate dieses Monats nur, wenn sie noch bevorsteht");
+  near(etf({ amount: 0 }, { etfReturn: 5 }), 1000 * Math.pow(1.05, 372.5 / 365.25), 1e-9, "Ausblick: ETF-Rendite pro Jahr");
+  const b = run([], { btc: 1, btcSave: 100, months: 120 }), spot = m.spot("EUR"), z = last(b), fair = m.fairUSD(m.daysSince(end(z.month).getTime())) * m.fx("EUR");
+  ok(b.length === 121 && z.month === "2036-12" && P.CASES.every(c => eq(b[0].net[c], spot)), "Ausblick: beginnt beim heutigen Wert");
+  ok(eq(z.net.flat, spot + 12000, 1e-3), "Ausblick: gleicher Kurs, nur Sparrate kommt dazu");
+  ok(eq(z.price.low / fair, m.PL.floor) && eq(z.price.mid / fair, 1), "Ausblick: nach 4 Jahren auf Band und Median");
+  ok(b.every((x, i) => !i || P.CASES.every(c => Math.abs(Math.log(x.price[c] / b[i - 1].price[c])) < 0.1)), "Ausblick: Kurs ohne Sprung");
+  near(P.yearly(b, "flat", T) + 1, 1, 1e-9, "Ausblick: gleicher Kurs heißt 0 % im Jahr");
+  const g = P.reach(run([{ type: "etf", value: 0, plan: { amount: 1000, day: 1, start: "2027-01" } }]), 24000);
+  ok(g.flat === "2028-12" && g.mid === "2028-12" && P.reach(b, 1e12).mid === null && P.reach(b, 1).flat === "2026-12", "Ausblick: Monat, in dem das Ziel erreicht ist", g);
+  const nom = run([{ type: "sonstiges", value: 10000 }], { btc: 1, months: 240 }), re = P.real(nom, 2, T), f = Math.pow(1.02, -(end("2046-12") - T) / (365.25 * 864e5));
+  ok(eq(last(re).by.sonstiges, 10000 * f) && P.CASES.every(c => eq(last(re).net[c], last(nom).net[c] * f, 1e-3) && last(re).price[c] === last(nom).price[c]) && re[0] === nom[0], "Ausblick: heutige Kaufkraft kürzt Beträge, nicht den Kurs und nicht heute", last(re).by);
+  ok(P.real(nom, 0, T).every((x, i) => eq(x.net.mid, nom[i].net.mid)), "Ausblick: 0 % Inflation ändert nichts");
+  ok(P.reach(P.real(run([{ type: "etf", value: 0, plan: { amount: 1000, day: 1, start: "2027-01" } }]), 2, T), 24000).flat > "2028-12", "Ausblick: Ziel in heutiger Kaufkraft wird später erreicht");
+  ok(eq(P.avgBuy([{ type: "buy", date: "2026-01-05", fiat: 600 }, { type: "buy", date: "2025-12-23", fiat: 999 }, { type: "sell", date: "2026-02-01", fiat: 50 }, { type: "buy", date: "2026-12-23", fiat: 600, cur: "EUR" }], T), 100), "Ausblick: Schnitt der Käufe aus zwölf Monaten");
 }
 
 // ---------------------------------------------------------------- Freigrenze und Marktdaten

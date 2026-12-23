@@ -278,14 +278,14 @@
     return { btc: +d.btcManual || 0, src: "manual" };
   }
   /* Angaben für die Rechner, in EUR. null = dazu ist nichts eingetragen, dann behält der Rechner seinen Startwert.
-     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien, konto = Konten und Bargeld samt gutgeschriebener Zinsen */
+     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien (0, wenn keine vermietet ist, etwa beim selbst bewohnten Haus), konto = Konten und Bargeld samt gutgeschriebener Zinsen */
   function forCalc(d, today, fxToEur) {
     today = today || new Date();
     var now = ym(today), out = { etf: null, etfSave: null, rent: null, konto: null };
     var add = function (k, v) { if (v > 0) out[k] = (out[k] || 0) + v; };
     (d.items || []).forEach(function (it) {
       if (it.type === "konto") add("konto", value(it, today, fxToEur));
-      if (it.type === "immobilie") add("rent", +it.rent);
+      if (it.type === "immobilie") { out.rent = out.rent || 0; add("rent", +it.rent); }
       if (it.type !== "etf") return;
       var v = value(it, today, fxToEur), p = it.plan;
       add("etf", isFinite(v) ? v : +it.value);   // Währung nicht umrechenbar: die Summe von Hand

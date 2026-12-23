@@ -219,6 +219,18 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(start("fire").etf === 0, "Vermögen: älterer gespeicherter Plan rechnet weiter ohne ETF", start("fire"));
   B.store.set("plan:fire", null); ok(start("fire").etf === 0, "Vermögen: auch nach dem Lösen vom Plan", start("fire"));
 
+  w = { etf: null, etfSave: null, rent: 0, konto: null }; B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
+  ok(start("haushalt").rent === 0, "Vermögen: selbst bewohntes Haus, die Beispielmiete zählt nicht", start("haushalt"));
+
+  // Kredite aus dem Gesamtvermögen
+  let ks = [{ id: "k", balance: 1000 }]; w = { etf: null, etfSave: null, rent: null, konto: null };
+  B.kredit = { forCalc: () => clone(ks) }; HD.loans = []; B.calc.fire.DEFAULTS.loans = []; B.store.set("in:haushalt", {}); B.holding.reset("haushalt");
+  H = start("haushalt"); B.store.set("in:haushalt", H); ks[0].balance = 900;
+  ok(H.loans[0].balance === 1000 && start("haushalt").loans[0].balance === 900, "Kredite: übernommen und mit dem Gesamtvermögen aktuell", start("haushalt").loans);
+  ks = []; ok(start("haushalt").loans.length === 0, "Kredite: abbezahlter Kredit fällt weg", start("haushalt").loans);
+  ks = [{ id: "k", balance: 900 }]; const op = { btc: 0.6 }; B.holding.mark("fire", op); B.store.set("in:fire", op); B.store.set("plan:fire", "p3");
+  ok(!start("fire").loans.length, "Kredite: älterer gespeicherter Plan rechnet weiter ohne", start("fire").loans);
+
   console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
   process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

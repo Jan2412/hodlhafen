@@ -14,6 +14,7 @@
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", cur: "EUR", inflation: 2,
     taxIncome: 0, taxEtf: 0, taxBtc: 0,
+    loans: [], loanMode: "run",   // Kredite aus dem Gesamtvermögen in EUR, siehe core/kredit.js
     events: [],         // [{type:'ausgabe'|'einnahme'|'bedarf'|'pause', year, to, amount}]
     custom: null, crashes: null
   };
@@ -41,7 +42,26 @@
     var partnerRetireYear = partner ? Math.max(y0, cy + (I.partnerRetire - I.partnerAge)) : ownRetireYear;
     var retireYear = Math.max(ownRetireYear, partnerRetireYear);   // Haushalt: erst wenn beide aufgehört haben
     var btc = I.btc + (partner ? I.partnerBtc || 0 : 0), btcBas = I.btcBasis || 0, etf = I.etf, etfBas = I.etf, oth = I.other, othBas = I.other;
-    var rows = [], tot = { need: 0, income: 0, gap: 0, etf: 0, btc: 0 }, firstGap = null, wealthRetire = null, wealthRetireReal = null;
+    var rows = [], tot = { need: 0, income: 0, gap: 0, etf: 0, btc: 0, loan: 0 }, firstGap = null, wealthRetire = null, wealthRetireReal = null;
+    // Betrag aus ETF, dann weiteren Anlagen, dann Bitcoin holen
+    function pull(row, spend, P) {
+      var d = draw(etf, etfBas, tE, spend);
+      if (d[0] > 0) { etfBas *= etf > 0 ? 1 - d[0] / etf : 0; etf -= d[0]; }
+      var got = d[1], rest = spend - got;
+      if (rest > 1e-9) {
+        d = draw(oth, othBas, tE, rest);
+        if (d[0] > 0) { othBas *= oth > 0 ? 1 - d[0] / oth : 0; oth -= d[0]; }
+        got += d[1]; rest -= d[1];
+      }
+      row.fromEtf += got;
+      if (rest > 1e-9) {
+        var V = btc * P; d = draw(V, btcBas, tB, rest);
+        if (d[0] > 0) { var q = d[0] / P; btcBas *= btc > 0 ? 1 - q / btc : 0; btc -= q; row.btcSold += q; }
+        row.fromBtc += d[1]; rest -= d[1];
+      }
+      row.gap += rest > 0.01 ? rest : 0;
+    }
+    var hasLoan = !!BN.kredit && BN.kredit.active(I);
     // Das laufende Jahr zählt als erstes Sparjahr (Jahre bis Ruhestand = Ruhestandsalter − Alter).
     // Es erzeugt keine Zeile; Bitcoin wird zum heutigen Kurs gekauft.
     for (var y = cy; y <= endYear; y++) {
@@ -58,7 +78,7 @@
         else if (e.type === "bedarf" && y >= e.year) needBase = +e.amount;
       }
       if (inflow > 0) { etf += inflow; etfBas += inflow; }
-      var row = { year: y, age: a1, age2: partner ? a2 : null, price: P, retired: retired, need: 0, p1: 0, p2: 0, inc2: 0, rent: 0, fromEtf: 0, fromBtc: 0, gap: 0, saveBtc: 0, saveEtf: 0, surplus: 0, btcSold: 0 };
+      var row = { year: y, age: a1, age2: partner ? a2 : null, price: P, retired: retired, need: 0, p1: 0, p2: 0, inc2: 0, rent: 0, fromEtf: 0, fromBtc: 0, gap: 0, saveBtc: 0, saveEtf: 0, surplus: 0, btcSold: 0, loan: 0 };
       row.wealthBefore = btc * P + etf + oth;   // Stand am 1.1.
       var spend = oneOff;   // einmalige Ausgaben auch in der Ansparphase aus den Töpfen
       if (!retired) {
@@ -70,9 +90,13 @@
         etfBas += se; oth *= 1 + rO;
         row.saveBtc = sb; row.saveEtf = se;
       } else {
+        // Kreditrate kommt zum Bedarf dazu. Eine Ablösung wird am 1.1. bezahlt, das Geld wächst also nicht mehr mit
+        row.loan = hasLoan ? BN.kredit.due(I, y, retireYear, endYear) : 0; tot.loan += row.loan;
+        var lump = I.loanMode === "payoff" ? row.loan : 0;
+        if (lump > 0) pull(row, lump, P);
         // Depot wächst übers Jahr, entnommen wird am Jahresende; Bitcoin wird zum Kurs vom 1.1. verkauft
         etf *= 1 + rE; oth *= 1 + rO;
-        var need = 12 * needBase * defl, idxP = I.pensionIndex ? defl : 1, idxR = I.rentIndex ? defl : 1;
+        var need = 12 * needBase * defl + (row.loan - lump), idxP = I.pensionIndex ? defl : 1, idxR = I.rentIndex ? defl : 1;
         row.p1 = a1 >= I.pensionAge1 ? 12 * I.pension1 * idxP * (1 - tI) : 0;
         row.p2 = partner && a2 >= I.pensionAge2 ? 12 * I.pension2 * idxP * (1 - tI) : 0;
         row.inc2 = 0;   // bis 1.2.1: Partner-Einkommen im Ruhestand; jetzt beginnt der Ruhestand erst, wenn beide aufgehört haben
@@ -82,29 +106,12 @@
         tot.need += need; tot.income += Math.min(need, incomes);
         if (incomes > need) { row.surplus = incomes - need; etf += row.surplus; etfBas += row.surplus; }
         spend += Math.max(0, need - incomes);
-        row.need += oneOff;
+        row.need += oneOff + lump;
       }
       if (!retired && oneOff) row.need = oneOff;
-      if (spend > 0) {
-        // ETF, dann weitere Anlagen
-        var d = draw(etf, etfBas, tE, spend);
-        if (d[0] > 0) { etfBas *= etf > 0 ? 1 - d[0] / etf : 0; etf -= d[0]; }
-        var got = d[1], rest = spend - got;
-        if (rest > 1e-9) {
-          d = draw(oth, othBas, tE, rest);
-          if (d[0] > 0) { othBas *= oth > 0 ? 1 - d[0] / oth : 0; oth -= d[0]; }
-          got += d[1]; rest -= d[1];
-        }
-        row.fromEtf = got;
-        if (rest > 1e-9) {
-          var V = btc * P; d = draw(V, btcBas, tB, rest);
-          if (d[0] > 0) { var q = d[0] / P; btcBas *= btc > 0 ? 1 - q / btc : 0; btc -= q; row.btcSold = q; }
-          row.fromBtc = d[1]; rest -= d[1];
-        }
-        row.gap = rest > 0.01 ? rest : 0;
-        tot.etf += row.fromEtf; tot.btc += row.fromBtc; tot.gap += row.gap;
-        if (row.gap > 0 && firstGap == null) firstGap = y;
-      }
+      if (spend > 0) pull(row, spend, P);
+      tot.etf += row.fromEtf; tot.btc += row.fromBtc; tot.gap += row.gap;
+      if (row.gap > 0 && firstGap == null) firstGap = y;
       if (btc < 1e-12) btc = 0; if (etf < 1e-9) etf = 0; if (oth < 1e-9) oth = 0;
       row.btc = btc; row.btcValue = btc * P; row.etfValue = etf + oth; row.wealth = row.btcValue + row.etfValue;
       row.wealthReal = row.wealth / defl; row.defl = defl;
@@ -116,7 +123,8 @@
       input: I, rows: rows, startYear: y0, endYear: last.year, retireYear: retireYear,
       wealthRetire: wealthRetire == null ? rows[0].wealth : wealthRetire, wealthRetireReal: wealthRetireReal == null ? rows[0].wealth : wealthRetireReal,
       incomeShare: tot.need > 0 ? tot.income / tot.need : 1,
-      totals: { need: tot.need, income: tot.income, etf: tot.etf, btc: tot.btc, gap: tot.gap, wealthEnd: last.wealth, wealthEndReal: last.wealthReal },
+      totals: { need: tot.need, income: tot.income, etf: tot.etf, btc: tot.btc, gap: tot.gap, loan: tot.loan, wealthEnd: last.wealth, wealthEndReal: last.wealthReal },
+      loan: BN.kredit ? BN.kredit.retire(I, retireYear, last.year) : null, endDefl: last.defl,
       firstGap: firstGap, reachYear: firstGap == null ? last.year : firstGap - 1,
       ok: firstGap == null
     };

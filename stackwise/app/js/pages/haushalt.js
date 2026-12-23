@@ -4,15 +4,25 @@
   var mon = function () { return F.sym() + "/Monat"; };
   var we = function (I) { return I.partner ? "Euer" : "Dein"; };
 
+  // Ohne Mieteinnahmen, etwa im selbst bewohnten Haus, ist nur von Renten die Rede
+  var incTxt = function (I, and) { return +I.rent > 0 ? "Renten" + (and || " und ") + "Miete" : "Renten"; };
+
   BN.calcPage({
     id: "haushalt", title: "Haushaltsplan", group: "Strategien", pro: true,
     lead: "Bitcoin, ETF, Renten und Miete in einem Plan: Wer bezahlt im Ruhestand was – und reicht es bis zum Schluss?",
     help: "<p>Bis zum Ruhestand sparst du in Bitcoin und ETFs – das laufende Jahr zählt schon mit. Bitcoin kaufst du dabei zum Kurs vom 1. Januar des jeweiligen Jahres (im laufenden Jahr zum heutigen Kurs), der ETF-Sparbetrag eines Jahres wird zum Jahresbeginn angelegt. Mit Partner beginnt der gemeinsame Ruhestand erst, wenn ihr beide aufgehört habt zu arbeiten: Bis dahin läuft die ETF-Sparrate weiter, in Bitcoin spart jede Person bis zu ihrem eigenen Ruhestand. Ab dem Ruhestand deckt der Plan euren Bedarf jedes Jahr in fester Reihenfolge: zuerst Renten und Miete, dann Verkäufe aus ETF und weiteren Anlagen, erst danach Bitcoin (zum Kurs vom 1. Januar). Was dann noch fehlt, ist die <b>Lücke</b>. Das Depot wächst im Ruhestand jeweils übers Jahr, bevor entnommen wird.</p>" +
-      "<p>Bedarf, Renten und Miete gibst du in heutiger Kaufkraft an; sie steigen mit der Inflation. Mieteinnahmen vor dem Ruhestand fließen in deinen laufenden Haushalt, nicht ins Vermögen. Überschüsse im Ruhestand (Einkünfte größer als Bedarf) fließen ins Depot. Steuern sind stark vereinfacht und standardmäßig 0: ein pauschaler Abzug auf Renten und Miete, ein Satz auf den Gewinnanteil bei ETF-Verkäufen (z. B. 18,5 % ≈ Abgeltungsteuer nach Teilfreistellung) und einer für Bitcoin (0 % = in Deutschland nach einem Jahr Haltedauer steuerfrei). Der Plan läuft, bis beide das Planungsalter erreicht haben; Renten laufen bis zum Ende weiter (keine Hinterbliebenen-Regeln).</p>",
+      "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ruhestand zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation. Auf Wunsch löst der Plan die Restschuld am 1. Januar des ersten Ruhestandsjahres ab. Vor dem Ruhestand zahlst du die Rate aus deinem laufenden Haushalt.</p><p>Bedarf, Renten und Miete gibst du in heutiger Kaufkraft an; sie steigen mit der Inflation. Mieteinnahmen vor dem Ruhestand fließen in deinen laufenden Haushalt, nicht ins Vermögen. Überschüsse im Ruhestand (Einkünfte größer als Bedarf) fließen ins Depot. Steuern sind stark vereinfacht und standardmäßig 0: ein pauschaler Abzug auf Renten und Miete, ein Satz auf den Gewinnanteil bei ETF-Verkäufen (z. B. 18,5 % ≈ Abgeltungsteuer nach Teilfreistellung) und einer für Bitcoin (0 % = in Deutschland nach einem Jahr Haltedauer steuerfrei). Der Plan läuft, bis beide das Planungsalter erreicht haben; Renten laufen bis zum Ende weiter (keine Hinterbliebenen-Regeln).</p>",
     calc: C,
+    loans: { word: "Ruhestand", rows: function (r) {
+      return [
+        { label: "Geld reicht bis", n: r.ok ? r.endYear : r.reachYear, better: 1, exact: true, fmt: function (v) { return v < r.retireYear ? "reicht nicht" : String(v); } },
+        { label: "Lücke gesamt", n: r.totals.gap, better: -1, fmt: F.money },
+        { label: "Am Ende übrig (heutige Kaufkraft)", n: r.totals.wealthEndReal - (r.input.loanMode === "run" && r.loan ? r.loan.left : 0) / r.endDefl, better: 1, fmt: F.money }
+      ];
+    } },
     sentence: function (I) {
       var s = ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und ", { f: "etf" }, " in ETFs. Ich spare ", { f: "btcSave" }, " in Bitcoin und ", { f: "etfSave" }, " in ETFs. Mit ", { f: "retireAge" },
-        " gehe ich in den Ruhestand und brauche dann ", { f: "need" }, " (heutige Kaufkraft). Ab ", { f: "pensionAge1" }, " bekomme ich ", { f: "pension1" }, " Rente, dazu ", { f: "rent" }, " Mieteinnahmen."];
+        " gehe ich in den Ruhestand und brauche dann ", { f: "need" }, " (heutige Kaufkraft). Ab ", { f: "pensionAge1" }, " bekomme ich ", { f: "pension1" }, " Rente"].concat(+I.rent > 0 ? [", dazu ", { f: "rent" }, " Mieteinnahmen."] : ["."]);
       if (I.partner) s = s.concat([" Mein Partner ist ", { f: "partnerAge" }, " alt, hat ", { f: "partnerBtc" }, ", spart ", { f: "partnerBtcSave" }, " in Bitcoin, hört mit ", { f: "partnerRetire" }, " auf zu arbeiten und bekommt ab ", { f: "pensionAge2" }, " ", { f: "pension2" }, " Rente."]);
       return s.concat([" Rechne bis Alter ", { f: "planAge" }, "."]);
     },
@@ -53,6 +63,7 @@
           { id: "partnerBtcSave", label: "Sparrate Bitcoin Partner pro Monat", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; }, help: "Läuft, bis dein Partner aufhört zu arbeiten." },
           { id: "partnerRetire", suffix: "", label: "Partner hört auf zu arbeiten mit", type: "num", min: 30, max: 90, show: function (I) { return I.partner; }, help: "Der gemeinsame Ruhestand beginnt, wenn ihr beide aufgehört habt. Bis dahin spart ihr weiter." }
         ] },
+        BN.loanFields("Ruhestand"),
         Object.assign(BN.modelFields(), { inSimple: true }),
         { label: "Inflation und Steuern", open: false, sub: function (I) { return F.num(I.inflation, 1) + " % Inflation"; }, items: [
           { id: "inflation", label: "Inflation p. a.", type: "pct", dec: 1, min: 0, max: 20 },
@@ -65,19 +76,19 @@
     hero: function (r, I) {
       var W = we(I), t, last = r.rows[r.rows.length - 1];
       if (r.ok) {
-        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". Renten und Miete tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ").";
+        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". " + incTxt(I) + " tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ").";
         return { value: "Alter " + I.planAge, label: W + " Geld reicht bis zum Planungsalter", tone: "good", text: t };
       }
       var gapRow = r.rows.find(function (x) { return x.year === r.firstGap; });
       var before = r.firstGap <= r.retireYear;
-      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen Renten, Miete und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt.";
+      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen " + incTxt(I, ", ") + " und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt.";
       var share = (r.firstGap - r.retireYear) / Math.max(1, r.endYear - r.retireYear + 1);
       return { value: before ? "–" : String(r.reachYear), label: before ? "Schon im ersten Ruhestandsjahr fehlt Geld" : W + " Geld reicht bis " + r.reachYear + " (Alter " + (gapRow.age - 1) + ")", tone: share >= 0.8 ? "warn" : "bad", text: t };
     },
     kpis: function (r, I) {
       return [
         { label: "Vermögen zum Ruhestand (" + r.retireYear + ")", value: F.money(r.wealthRetire), sub: "heutige Kaufkraft " + F.money(r.wealthRetireReal) },
-        { label: "Renten + Miete decken", value: F.pct(r.incomeShare, 0), sub: "des Bedarfs im Ruhestand" },
+        { label: incTxt(I, " + ") + " decken", value: F.pct(r.incomeShare, 0), sub: "des Bedarfs im Ruhestand" + (r.loan && r.loan.pay > 0 && I.loanMode === "run" ? " samt Kreditraten" : "") },
         { label: "Vermögen am Ende (" + r.endYear + ")", value: F.money(r.totals.wealthEnd), sub: "heutige Kaufkraft " + F.money(r.totals.wealthEndReal) },
         { label: "Lücke gesamt", value: F.money(r.totals.gap), sub: r.ok ? "keine Lücke" : "ab " + r.firstGap, tone: r.ok ? "good" : "bad" }
       ];
@@ -86,7 +97,7 @@
       return [
         { label: "Reicht bis", value: r.ok ? "Planungsalter (" + r.endYear + ")" : String(r.reachYear), n: r.ok ? r.endYear : r.reachYear, better: 1 },
         { label: "Vermögen zum Ruhestand", value: F.money(r.wealthRetire), n: r.wealthRetire, better: 1 },
-        { label: "Renten + Miete decken", value: F.pct(r.incomeShare, 0), n: r.incomeShare, better: 1 },
+        { label: incTxt(I, " + ") + " decken", value: F.pct(r.incomeShare, 0), n: r.incomeShare, better: 1 },
         { label: "Vermögen am Ende", value: F.money(r.totals.wealthEnd), n: r.totals.wealthEnd, better: 1 },
         { label: "Lücke gesamt", value: F.money(r.totals.gap), n: r.totals.gap, better: -1 }
       ];
@@ -130,7 +141,7 @@
       var money = function (c) { return c.dataset.label + ": " + F.money(c.parsed.y); };
       var all = r.rows.map(function (x) { return x.year; });
       return [
-        { label: "Wer zahlt was", note: "Ruhestandsjahre ab " + r.retireYear + ", in heutiger Kaufkraft. Reihenfolge: Renten und Miete, dann ETF/Anlagen, dann Bitcoin. Rot: was fehlt." + (rr.some(function (x) { return x.surplus > 0; }) ? " Übersteigen die Einkünfte den Bedarf, fließt der Rest ins Depot." : ""), config: {
+        { label: "Wer zahlt was", note: "Ruhestandsjahre ab " + r.retireYear + ", in heutiger Kaufkraft. Reihenfolge: " + incTxt(I) + ", dann ETF/Anlagen, dann Bitcoin. Rot: was fehlt." + (r.totals.loan > 0 ? (I.loanMode === "payoff" ? " Im ersten Jahr kommt die Ablösung deiner Kredite dazu." : " Laufende Kreditraten sind im Bedarf enthalten.") : "") + (rr.some(function (x) { return x.surplus > 0; }) ? " Übersteigen die Einkünfte den Bedarf, fließt der Rest ins Depot." : ""), config: {
           type: "bar", data: { labels: yrs, datasets: ds },
           options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: function (v) { return F.short(v); } } } }, plugins: { tooltip: { callbacks: { label: money } } } }
         } },
@@ -150,6 +161,7 @@
         { id: "age", label: "Alter", fmt: function (x) { return x.age + (x.age2 != null ? " / " + x.age2 : ""); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); }, def: false },
         { id: "need", label: "Bedarf", fmt: function (x) { return F.money(x.need); } },
+        { id: "loan", label: "davon Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
         { id: "p1", label: "Rente (du)", fmt: function (x) { return F.money(x.p1); } },
         { id: "p2", label: "Rente Partner", fmt: function (x) { return F.money(x.p2); }, def: !!I.partner },
         { id: "inc2", label: "Einkommen Partner", fmt: function (x) { return F.money(x.inc2); }, def: false },
