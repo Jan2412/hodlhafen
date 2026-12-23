@@ -1,3 +1,11 @@
+## 1.31.0
+
+- DCA-Plan: Neben Bitcoin kannst du jetzt parallel einen ETF-Sparplan rechnen, mit eigener Rate, eigenem Startdepot und eigener Rendite (Standard 5 % im Jahr). Du siehst beide einzeln und zusammen, im Diagramm, in der Tabelle, im Stress-Test und im Bericht.
+- Hast du im Gesamtvermögen ETFs mit Sparplan eingetragen, übernimmst du Rate und Depot mit einem Klick.
+- „Was bringt am meisten?“ zeigt, was eine andere Aufteilung derselben Summe ändert, etwa alles in Bitcoin oder halb und halb.
+- Lebensereignisse: neu sind „Andere ETF-Sparrate“ und „Einmalkauf ETF“. Eine Sparpause gilt für beide.
+- Ohne ETF-Rate bleiben deine Zahlen gleich.
+
 ## 1.30.0
 
 - Gesamtvermögen, Konten: Trag einen Zinssatz ein, zum Beispiel beim Tagesgeld für deinen Notgroschen. Stackwise schreibt die Zinsen dann monatlich, vierteljährlich oder jährlich gut, auf Wunsch nach Steuern. Du siehst die Zinsen im Jahr, die nächste Gutschrift und was seit deinem Stand dazugekommen ist.

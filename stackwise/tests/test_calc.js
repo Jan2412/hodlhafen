@@ -98,6 +98,23 @@ near(dca.valueEnd, 356355, 0.02, "DCA: Endwert");
   near(nur.sp.value, nur.startValue, 1e-9, "DCA: S&P 500 ohne Rendite bleibt beim Startwert");
 }
 
+{ // ETF-Sparplan neben Bitcoin
+  const run = I => BN.calc.dca.run(Object.assign({ rate: 500, years: 10 }, I)), nur = run({}), beide = run({ etfSave: 300, etfReturn: 6 });
+  ok(!nur.etf.on && nur.total.value === nur.valueEnd && nur.total.capital === nur.capital && nur.total.multiple === nur.multiple, "DCA ohne ETF: zusammen = Bitcoin");
+  ok(beide.btc === nur.btc && beide.valueEnd === nur.valueEnd, "DCA: der ETF-Sparplan ändert Bitcoin nicht");
+  const q = Math.pow(1.06, 1 / 12);
+  near(beide.etf.value, 300 * q * (Math.pow(q, 120) - 1) / (q - 1), 1e-9, "DCA: ETF-Endwert wie Rentenformel (vorschüssig)");
+  near(beide.total.value, beide.valueEnd + beide.etf.value, 1e-12, "DCA: zusammen = Bitcoin + ETF");
+  ok(beide.total.invested === 96000 && beide.rows[beide.rows.length - 1].total === beide.total.value, "DCA: Einzahlungen beider Sparpläne", beide.total);
+  near(run({ etf: 10000, etfReturn: 6 }).etf.value, 10000 * Math.pow(1.06, 10), 1e-9, "DCA: ETF-Startdepot wächst mit");
+  const sp = run({ etfSave: 300, etf: 10000, etfReturn: 10, rate: 0, spReturn: 10 });
+  near(sp.etf.value, sp.sp.value, 1e-9, "DCA: ETF mit S&P-Rendite = S&P-Vergleich");
+  const cyD = m.currentYear(), ev = run({ etfSave: 300, etfReturn: 0, events: [{ type: "pause", year: cyD + 2, to: cyD + 2 }, { type: "etfRate", year: cyD + 5, amount: 100 }, { type: "etfBuy", year: cyD + 3, amount: 5000 }] });
+  near(ev.etf.value, 300 * 36 + 100 * 72 + 5000, 1e-9, "DCA: Pause, andere ETF-Rate und Einmalkauf ETF");
+  near(ev.invested, 500 * 108, 1e-9, "DCA: ETF-Ereignisse lassen die Bitcoin-Rate unberührt");
+  near(run({ etfSave: 100, etfReturn: 0, increase: 10, years: 2 }).etf.value, 1200 * 2.1, 1e-9, "DCA: Steigerung gilt auch für den ETF");
+}
+
 const fire = BN.calc.fire.run({});
 ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
 
