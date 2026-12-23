@@ -10,6 +10,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const clone = v => JSON.parse(JSON.stringify(v));
 
 function addon(store) { return { store: store || {}, down: false, refuse: false, puts: 0 }; }
+function ring(srv, b) {   // wie notfall_keys() im Dienst
+  const r = srv.ring || { current: null, keys: {} }; r.keys = Object.assign({}, b.keys, r.keys);
+  if (b.create && !r.current && !Object.keys(r.keys).length) r.keys.neu1 = Buffer.alloc(32, 7).toString("base64");
+  r.current = r.current || Object.keys(r.keys)[0] || null; if (r.current) srv.ring = r; return r;
+}
 // Ein Gerät: eigener localStorage („disk“ überlebt das Neuladen), gemeinsames Add-on
 async function open(srv, disk) {
   const toasts = [];
@@ -26,7 +31,8 @@ async function open(srv, disk) {
     const key = (url.match(/api\/store\/(.+)$/) || [])[1];
     if (/api\/info/.test(url)) return answer({ addon: true, fullBackup: true });
     if (/api\/export/.test(url)) return answer({ store: srv.store, events: srv.events || [], headlines: [] });
-    if (/api\/import/.test(url)) { const b = JSON.parse(o.body); srv.store = b.store; srv.events = b.events; return answer({ ok: true }); }
+    if (/api\/import/.test(url)) { const b = JSON.parse(o.body); srv.store = b.store; srv.events = b.events; if (b.notfallKeys) ring(srv, { keys: b.notfallKeys }); return answer({ ok: true }); }
+    if (/api\/notfall-key/.test(url)) return answer(ring(srv, JSON.parse(o.body)));
     if (/api\/market/.test(url)) return answer(null);
     if (key) {
       if (srv.refuse) return answer({ error: "voll" }, 400);
@@ -41,7 +47,7 @@ async function open(srv, disk) {
   vm.createContext(ctx); vm.runInContext(CODE, ctx, { filename: "util.js" });
   ctx.BN.ui = { toast: t => toasts.push(t) };
   await new Promise(r => ctx.BN.server.init(r));
-  return { BN: ctx.BN, toasts, close: () => { closed = true; } };
+  return { BN: ctx.BN, ctx, toasts, close: () => { closed = true; } };
 }
 const ids = l => (l || []).map(x => x.id).join();
 
@@ -156,6 +162,28 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(start("bbd").btc === 0.6, "Bestand wächst auch nach einer anderen Änderung mit", start("bbd"));
   B.store.set("in:bbd", { btc: 2, inflation: 0 }); B.store.set("plan:bbd", "p1");
   ok(start("bbd").btc === 2 && start("bbd").inflation === 0, "geöffneter Plan bleibt unverändert", start("bbd"));
+
+  // Notfallordner: verschlüsselte Ablage, Schlüssel getrennt
+  {
+    const load = p => { Object.assign(p.ctx, { Uint8Array, TextEncoder, TextDecoder, btoa, atob, crypto: require("crypto").webcrypto }); for (const f of ["vendor/noble.js", "js/core/tresor.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", f), "utf8"), p.ctx); return p; };
+    const data = { person: { name: "Erika Müller" } }, srv = addon({}), dk = {}, p = load(await open(srv, dk)), T = p.BN.tresor;
+    await T.load(true); const box = clone(T.seal(data)); p.BN.store.set("notfall", box); await wait(350);
+    ok(!JSON.stringify([srv.store, dk]).includes("Erika") && !JSON.stringify([srv.store, dk]).includes(Object.values(srv.ring.keys)[0]), "Datenstand und Browser ohne Klartext und Schlüssel", dk);
+    const p2 = load(await open(srv, {})); ok(p2.BN.tresor.read(box) === null, "ohne Schlüssel nicht lesbar"); await p2.BN.tresor.load(false);
+    ok(JSON.stringify(p2.BN.tresor.read(p2.BN.store.get("notfall"))) === JSON.stringify(data), "zweites Gerät liest den Ordner");
+    const bad = clone(box); bad.ct = (bad.ct[0] === "A" ? "B" : "A") + bad.ct.slice(1);
+    ok(T.read(bad) === null && T.seal(data).nonce !== box.nonce, "Veränderung erkannt, jede Speicherung mit neuem Einmalwert");
+    const file = await p.BN.plans.exportFull(), fresh = addon({ cur: "EUR" }), p3 = load(await open(fresh, {}));
+    await p3.BN.plans.replaceAll(file); const p4 = load(await open(fresh, {})); await p4.BN.tresor.load(false);
+    ok(JSON.stringify(p4.BN.tresor.read(p4.BN.store.get("notfall"))) === JSON.stringify(data), "Sicherungsdatei auf neuem Gerät lesbar");
+    const own = addon({}), p5 = load(await open(own, {})); p5.BN.plans.importAll(file, "merge"); await wait(400);
+    ok(JSON.stringify(p5.BN.tresor.read(p5.BN.store.get("notfall"))) === JSON.stringify(data), "Ergänzen übernimmt Ordner und Schlüssel");
+    p5.BN.store.set("notfall", p5.BN.tresor.seal({ eigen: 1 })); p5.BN.plans.importAll(file, "merge"); await wait(50);
+    ok(p5.BN.tresor.read(p5.BN.store.get("notfall")).eigen === 1, "Ergänzen lässt den eigenen Ordner stehen");
+    const off = addon({}), ld = {}; off.down = true; const p6 = load(await open(off, ld)); await p6.BN.tresor.load(true); p6.BN.store.set("notfall", p6.BN.tresor.seal(data));
+    off.down = false; const p7 = load(await open(off, ld)); await p7.BN.tresor.load(false);
+    ok(p7.BN.tresor.read(p7.BN.store.get("notfall")) && !("stackwise-notfall-schluessel" in ld) && off.ring, "im Browser begonnen: Schlüssel zieht ins Add-on um", ld);
+  }
 
   // Vollständige Sicherung: jeder Schlüssel kommt an, auch solche, die die einzelnen Listen nicht kennen
   {

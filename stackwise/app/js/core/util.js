@@ -42,7 +42,7 @@
     clearLocal: function () { mem = {}; BN.server.forget(); try { localKeys().forEach(function (lk) { localStorage.removeItem(lk); }); } catch (e) { } }
   };
   // Eigene Daten (im Unterschied zu Ansichtseinstellungen); ändern sie sich auf einem anderen Gerät, wird die Seite neu gezeichnet
-  var DATA = { purchases: 1, wallets: 1, plans: 1, taxRules: 1, vermoegen: 1, "plancheck:entries": 1, "shared:assumptions": 1, "pl:floor": 1, cur: 1 };
+  var DATA = { purchases: 1, wallets: 1, plans: 1, taxRules: 1, vermoegen: 1, notfall: 1, "plancheck:entries": 1, "shared:assumptions": 1, "pl:floor": 1, cur: 1 };
   BN.store.isData = function (k) { return !!DATA[k] || k.indexOf("in:") === 0; };
   function localKeys() { var out = []; for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf(PRE) === 0) out.push(lk); } return out; }
 
@@ -206,7 +206,7 @@
       BN.store.set("plans", all); return ex;
     },
     remove: function (id) { BN.store.set("plans", BN.plans.all().filter(function (p) { return p.id !== id; })); },
-    exportAll: function () { return JSON.stringify({ app: "stackwise", version: 1, exported: new Date().toISOString(), plans: BN.plans.all(), purchases: BN.store.get("purchases", []), wallets: BN.store.get("wallets", []), taxRules: BN.store.get("taxRules", null), plancheckEntries: BN.store.get("plancheck:entries", []), vermoegen: BN.store.get("vermoegen", null) }, null, 2); },
+    exportAll: function () { return JSON.stringify({ app: "stackwise", version: 1, exported: new Date().toISOString(), plans: BN.plans.all(), purchases: BN.store.get("purchases", []), wallets: BN.store.get("wallets", []), taxRules: BN.store.get("taxRules", null), plancheckEntries: BN.store.get("plancheck:entries", []), vermoegen: BN.store.get("vermoegen", null), notfall: BN.store.get("notfall", null) }, null, 2); },
     /* Vollständige Sicherung: zusätzlich der ganze Datenstand („store“: auch Eingaben der Rechner, gemeinsame Annahmen, Währung, Ansichten)
        und im Add-on das News-Archiv. Die einzelnen Listen bleiben dabei, damit „Ergänzen“ und ältere Versionen die Datei lesen können. */
     exportFull: function () {
@@ -217,16 +217,19 @@
         S.flush(); return new Promise(function (r) { setTimeout(r, 250); }).then(saved);
       }
       var full = S.on && S.info && S.info.fullBackup ? saved().then(function () { return S.req("GET", "api/export"); }) : Promise.resolve({ store: localAll() });
-      return full.then(function (f) { return JSON.stringify(Object.assign(JSON.parse(BN.plans.exportAll()), { version: 2 }, f)); });
+      return full.then(function (f) {   // mit dem Schlüssel des Notfallordners, sonst wäre er auf einem neuen Gerät verloren
+        return (BN.tresor && f.store && f.store.notfall ? BN.tresor.keysFor(f.store.notfall) : Promise.resolve(null)).then(function (k) { return JSON.stringify(Object.assign(JSON.parse(BN.plans.exportAll()), { version: 2 }, f, k ? { notfallKeys: k } : {})); });
+      });
     },
     // „Ersetzen“: vollständige Sicherungen stellen alles wieder her (Rückgabe true: Seite neu laden), ältere Dateien wie bisher
     replaceAll: function (text) {
       var S = BN.server, j;
       try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error("Keine gültige Sicherungsdatei")); }
       if (!j || !j.store || typeof j.store !== "object" || Array.isArray(j.store)) return new Promise(function (r) { BN.plans.importAll(text, "replace"); r(false); });
-      if (S.on) return S.req("POST", "api/import", { store: j.store, events: j.events, headlines: j.headlines }).then(function () { BN.store.clearLocal(); return true; });
-      BN.store.clearLocal(); Object.keys(j.store).forEach(function (k) { setLocal(k, j.store[k]); });
-      return Promise.resolve(true);
+      if (S.on) return S.req("POST", "api/import", { store: j.store, events: j.events, headlines: j.headlines, notfallKeys: j.notfallKeys }).then(function () { BN.store.clearLocal(); return true; });
+      return (BN.tresor && j.notfallKeys ? BN.tresor.load(false, j.notfallKeys) : Promise.resolve()).then(function () {
+        BN.store.clearLocal(); Object.keys(j.store).forEach(function (k) { setLocal(k, j.store[k]); }); return true;
+      });
     },
     importAll: function (text, mode) {   // mode: 'merge' (Standard: Buchungen ergänzen) | 'replace'
       var j = JSON.parse(text);
@@ -265,6 +268,8 @@
             target: cv.target != null ? cv.target : j.vermoegen.target, btcManual: +cv.btcManual || j.vermoegen.btcManual || 0 }));
         }
       }
+      // Notfallordner: verschlüsselt, lässt sich nicht zusammenführen. Erst den Schlüssel übernehmen, dann den Inhalt
+      if (j.notfall && BN.tresor && BN.tresor.isBox(j.notfall) && (mode === "replace" || !BN.store.get("notfall", null))) BN.tresor.load(false, j.notfallKeys).then(function () { BN.store.set("notfall", j.notfall); }, function () { BN.ui.toast("Der Notfallordner konnte nicht übernommen werden."); });
       return all.length;
     }
   };

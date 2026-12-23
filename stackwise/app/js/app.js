@@ -6,7 +6,7 @@
   BN.pages = pages;
 
   var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
-  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
+  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "notfall", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
   var HIDE = { tools: 1 };   // „Alle Tools“ steht unten als Link, nicht in der Gruppe
   var ICONS = {   // schlichte Linien-Symbole je Gruppe
     "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
@@ -253,7 +253,7 @@
       var file = h("input", { type: "file", accept: ".json,application/json", onchange: function () { var fr = new FileReader(); fr.onload = function () { ta.value = fr.result; }; if (file.files[0]) fr.readAsText(file.files[0]); } });
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Sichern und wiederherstellen"]),
         h("p", { id: "umfang" }, ["Aktuell gespeichert: " + scope() + "."]),
-        h("p", { class: "mut sm" }, ["Die Datei enthält alles, was du eingetragen hast, auch die Eingaben der Rechner" + (S.on ? " und das News-Archiv. Nur die Add-on-Einstellungen in Home Assistant (KI-Anbieter und Schlüssel) gehören nicht dazu" : "") + "."]),
+        h("p", { class: "mut sm" }, ["Die Datei enthält alles, was du eingetragen hast, auch die Eingaben der Rechner" + (S.on ? " und das News-Archiv. Nur die Add-on-Einstellungen in Home Assistant (KI-Anbieter und Schlüssel) gehören nicht dazu" : "") + "." + (BN.store.get("notfall", null) ? " Der Notfallordner ist samt Schlüssel dabei, bewahr die Datei deshalb sicher auf." : "")]),
         h("div", { class: "row" }, [
           h("button", { class: "btn pri", onclick: function () { BN.plans.exportFull().then(function (t) { BN.ui.download("stackwise-sicherung-" + new Date().toISOString().slice(0, 10) + ".json", t); }).catch(function (e) { BN.ui.toast("Sichern fehlgeschlagen: " + e.message); }); } }, ["Als Datei sichern"]),
           h("button", { class: "btn", onclick: function () { BN.plans.exportFull().then(BN.ui.copyText).catch(function (e) { BN.ui.toast("Sichern fehlgeschlagen: " + e.message); }); } }, ["Sicherung kopieren"])]),

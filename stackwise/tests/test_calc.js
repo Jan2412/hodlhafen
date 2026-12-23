@@ -6,9 +6,9 @@
 const vm = require("vm"), fs = require("fs"), path = require("path");
 
 const APP = path.join(__dirname, "..", "app");
-const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
+const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "data/bip39.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -486,6 +486,36 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const now = BN.market.weekly().slice(-1)[0];
   ok(now.mvrv === null, "Markt: fehlender MVRV bleibt leer statt 0", now);
   MM.weekly = keep;
+}
+
+// ---------------------------------------------------------------- Notfallordner
+{
+  const N = BN.notfall, S = N.secret, seed = "abandon ability able about above absent absorb abstract absurd abuse access accident";
+  ok(S(seed) && S("1. Abandon\n2. Ability\n3. Able\n4. About\n5. Above") && S("Wörter: " + seed.replace(/ /g, ", ")), "Seed-Wörter erkannt, auch nummeriert");
+  ok(S("L" + "a".repeat(51)) && S("xprv9" + "s".repeat(100)) && S("ab12".repeat(16)), "private Schlüssel erkannt");
+  ok(S("PIN: 4711") && S("die Pin ist 123456") && S("Passwort: hunter2!"), "PIN und Passwort erkannt");
+  ok(["Die PIN liegt im Tresor", "Passwort: liegt im Tresor", "DE89 3704 0044 0532 0130 00", "der zettel liegt oben rechts hinter der blauen mappe neben dem alten ordner", "0171 1234567, Arm und Hand, Wolf Gold", "PIN-Brief von 2024", ""].every(x => S(x) === null), "normale Angaben erlaubt");
+
+  const empty = N.clean(null), items = [{ id: "k", type: "konto", name: "Girokonto", value: 1234 }, { id: "h", type: "immobilie", name: "Haus" }];
+  const ws = d => N.wallets(d, [{ id: "c", name: "Cold Wallet", kind: "hardware" }, { id: "leer", name: "Alt", kind: "app" }], { c: 0.5, leer: 0 }, 0);
+  const cx = d => ({ items, wallets: ws(d), types: BN.vermoegen.TYPES, kinds: BN.ledger.KINDS, today: "2026-12-23", value: () => "WERT", btc: () => "MENGE" });
+  ok(ws(empty).length === 1 && N.wallets(empty, [], {}, 2)[0].btc === 2 && !N.wallets(empty, [], {}, 0).length, "Wallets: nur mit Bestand");
+  ok(N.gaps(empty, cx(empty)).length === 9, "leerer Ordner: alles offen", N.gaps(empty, cx(empty)));
+  const full = N.clean({ person: { name: "Erika Muster" }, contacts: [{ id: "1", role: "Familie", name: "Max", phone: "1" }], docs: { testament: { place: "Notar" }, vollmacht: { none: true }, patient: { place: "Ordner" } },
+    assets: { k: { where: "Bank" }, h: { place: "Regal" } }, wallets: { c: { device: "Schublade", byHand: true } }, digital: { pwmanager: "Tresor" } });
+  ok(!N.gaps(full, cx(full)).length, "vollständig: nichts offen", N.gaps(full, cx(full)));
+  const r = N.report(full, cx(full)), txt = JSON.stringify(r), line = (s, l) => r.sections.find(x => x.title === s).rows[0].lines.find(x => x[0] === l);
+  ok(line("Bitcoin", "Wiederherstellung")[1] === null && line("Wichtige Dokumente", "Vorsorgevollmacht")[1] === "Gibt es nicht.", "Ausdruck: Linie für Handschrift, fehlendes Dokument benannt");
+  ok(!/WERT|MENGE/.test(txt) && /WERT.*|MENGE/.test(JSON.stringify(N.report(Object.assign({}, full, { amounts: true }), cx(full)))), "Beträge nur auf Wunsch");
+  ok(!N.stale({ checked: "2026-01-01" }, "2026-12-23") && N.stale({ checked: "2025-12-01" }, "2026-12-23"), "nach einem Jahr wieder prüfen");
+
+  const str = u => Array.from(u, c => String.fromCharCode(c)).join(""), p = str(N.pdf(r)), P = BN.pdf;
+  ok(p.startsWith("%PDF-1.4") && p.endsWith("%%EOF\n") && p.includes("(Notfallordner von Erika Muster)"), "PDF: Kopf, Titel, Ende");
+  const at = +/startxref\n(\d+)/.exec(p)[1], offs = [...p.slice(at).matchAll(/(\d{10}) 00000 n/g)].map(x => +x[1]);
+  ok(p.slice(at, at + 4) === "xref" && offs.every((o, i) => p.slice(o).startsWith((i + 1) + " 0 obj")), "PDF: Verweistabelle stimmt");
+  ok(P.bytes("ä€„ł\u2060ć").join() === "228,128,132,108,99" && P.wrap("eins zwei\n" + "x".repeat(80), 10, 60).every(l => P.width(l, 10) <= 60), "PDF: Umlaute und Umbruch");
+  const long = N.clean(Object.assign({}, full, { letter: "Lange Zeile mit Text. ".repeat(400) }));
+  ok(+/Count (\d+)/.exec(str(N.pdf(N.report(long, cx(long)))))[1] > 2, "PDF: langer Brief läuft über mehrere Seiten");
 }
 
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");

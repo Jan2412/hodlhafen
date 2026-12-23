@@ -445,7 +445,7 @@
 
   /* ================= Alle Tools ================= */
   var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
-  var ORDER = ["assistent", "dca", "fire", "bbd", "entnahme", "haushalt", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "news", "chart", "powerlaw", "indikatoren", "vergleich", "welt", "kursrechner", "breakeven", "sats", "tools"];
+  var ORDER = ["assistent", "dca", "fire", "bbd", "entnahme", "haushalt", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "notfall", "news", "chart", "powerlaw", "indikatoren", "vergleich", "welt", "kursrechner", "breakeven", "sats", "tools"];
   var DESC = {
     assistent: "Ein paar Fragen – dann der passende Rechner, schon ausgefüllt.",
     dca: "Regelmäßig kaufen: Was wird aus deiner Sparrate?",
@@ -466,6 +466,7 @@
     kursrechner: "Wert früherer Käufe, Fair Value an einem Datum, Halving-Countdown.",
     breakeven: "Ab welchem Kurs du im Plus bist – inklusive Gebühren.",
     sats: "Zwischen Euro, Sats und Bitcoin umrechnen.",
+    notfall: "Was Angehörige im Ernstfall wissen müssen, als PDF zum Ausdrucken.",
     smartdca: "Unter dem Fair Value mehr kaufen, darüber weniger: ein Rückblick.",
     etfsteuer: "Vorabpauschale, Teilfreistellung und Sparerpauschbetrag für deine ETF.",
     vermoegen: "Bitcoin, Konten, Depot, Immobilie und Kredite zusammen.",
