@@ -15,7 +15,7 @@
     id: "fire", title: "FIRE-Rechner", group: "Strategien",
     lead: "Wie viel musst du sparen, um mit Bitcoin in Rente zu gehen – oder ab wann kannst du aufhören? ETF und Miete rechnest du auf Wunsch mit.",
     help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt.</p>" +
-      "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – wahlweise ab heute (Bedarf in heutiger Kaufkraft) oder erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
+      "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
       "<p>ETF und Miete sind optional. In ETFs sparst du bis zum Ausstieg weiter, das Depot wächst jedes Jahr um die angegebene Rendite. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und erst danach aus Bitcoin, wie im Haushaltsplan. Miete über deinem Bedarf zählt nicht als Vermögen. Mieteinnahmen vor dem Ausstieg fließen in deinen Alltag, nicht in den Plan. Auf ETF-Gewinne rechnet der Plan vereinfacht 18,5 % in Deutschland (nach Teilfreistellung), 27,5 % in Österreich, 0 % in der Schweiz und 15 % in den USA. Der heutige Depotwert gilt dabei als Einstand: Steuer auf bisherige Gewinne, Sparerpauschbetrag und Vorabpauschale fehlen.</p>" +
       "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ausstieg zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation, der Sicherheitsfaktor gilt auch für sie. Auf Wunsch löst der Plan die Restschuld am 1. Januar des Ausstiegsjahres ab. Vor dem Ausstieg zahlst du die Rate aus deinem laufenden Einkommen.</p>" +
       "<p>Steuern auf Bitcoin vereinfacht: Deutschland – nach 1 Jahr Haltedauer steuerfrei, sonst Satz auf den Gewinn (Freigrenze 1.000 €); Österreich – Altbestand vor März 2021 frei, sonst 27,5 %; Schweiz – privat steuerfrei; USA – 15 % auf den Gewinn. Verkauft wird nach FIFO (älteste zuerst).</p>" +
@@ -37,8 +37,9 @@
     sentence: function (I) {
       // ETF und Miete stehen im Satz, sobald etwas davon eingetragen ist
       var more = usesEtf(I) || +I.rent > 0 ? [" Dazu kommen ", { f: "etf" }, " in ETFs" + (+I.rent > 0 ? ", " : " und "), { f: "etfSave" }, " ETF-Sparrate im Monat"].concat(+I.rent > 0 ? [" und ab dem Ausstieg ", { f: "rent" }, " Miete im Monat."] : ["."]) : [];
-      if (isRate(I)) return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und will mit ", { f: "retireAge" }, " in Rente. Dann brauche ich ", { f: "needMonthly" }, " netto im Monat, geplant bis ", { f: "endAge" }, "."].concat(more);
-      return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und spare jeden Monat ", { f: "saveRate" }, " in Bitcoin. Wenn ich aufhöre, brauche ich ", { f: "needMonthly" }, " netto im Monat, geplant bis ", { f: "endAge" }, "."].concat(more);
+      var kk = I.needBase === "today" ? " (heutige Kaufkraft)" : "";
+      if (isRate(I)) return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und will mit ", { f: "retireAge" }, " in Rente. Dann brauche ich ", { f: "needMonthly" }, " netto im Monat" + kk + ", geplant bis ", { f: "endAge" }, "."].concat(more);
+      return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und spare jeden Monat ", { f: "saveRate" }, " in Bitcoin. Wenn ich aufhöre, brauche ich ", { f: "needMonthly" }, " netto im Monat" + kk + ", geplant bis ", { f: "endAge" }, "."].concat(more);
     },
     fields: function (I) {
       var y1 = cy() + 1, g = [
@@ -53,7 +54,7 @@
           { id: "saveIncrease", label: "Sparrate steigt jährlich um", type: "pct", dec: 1, min: 0, max: 30 },
           { id: "needMonthly", label: "Bedarf netto pro Monat", type: "money", min: 0 },
           { id: "inflation", label: "Inflation", type: "pct", dec: 1, min: 0, max: 20 },
-          { id: "needBase", label: "Bedarf gilt in Kaufkraft", type: "seg", options: [{ v: "retire", l: "bei Rentenbeginn" }, { v: "today", l: "von heute" }] },
+          { id: "needBase", label: "Bedarf gilt in Kaufkraft", type: "seg", options: [{ v: "today", l: "von heute" }, { v: "retire", l: "bei Rentenbeginn" }] },
           { id: "endAge", label: "Geplant bis Alter", type: "num", suffix: "Jahre", sentenceSuffix: "", min: 18, max: 110, help: "Bis zu diesem Alter muss das Geld reichen." }
         ] },
         { label: "ETF und Miete", inSimple: true, open: false, sub: function (I) { return usesEtf(I) || +I.rent > 0 ? (usesEtf(I) ? F.num(I.etfReturn, 1) + "\u00a0% Rendite" : "Miete " + F.money(I.rent)) : "nicht mitgerechnet"; }, items: [
@@ -73,8 +74,9 @@
         { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "tax", label: "Steuer-Land", type: "select", options: Object.keys(C.TAX).map(function (k) { return { v: k, l: C.TAX[k].label }; }) },
           { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } },
-          { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH"; } },
-          { id: "startTaxFree", label: I.tax === "AT" ? "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)" : "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE" || I.tax === "AT"; } }
+          { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH" && !(I.tax === "DE" && I.startTaxFree) && !(I.tax === "AT" && I.atAlt); }, help: "Durchschnittlicher Kaufkurs. 0 = unbekannt, dann zählt der ganze Erlös als Gewinn." },
+          { id: "startTaxFree", label: "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE"; } },
+          { id: "atAlt", label: "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)", type: "check", show: function (I) { return I.tax === "AT"; } }
         ] }
       ];
       if (!isRate(I)) g.push({ label: "Ausstiegsjahr", open: false, sub: function (I) { return I.exitMode === "fixed" ? "fest " + I.exitYear : "automatisch (frühestes)"; }, items: [

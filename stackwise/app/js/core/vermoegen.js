@@ -125,15 +125,18 @@
     sold.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
     return { held: held, sold: sold.map(function (s) { return s.x; }) };
   }
-  /* Fällige Käufe eines Sparplans. it.plan = {id, amount, day, start: 'YYYY-MM', end, last}; last = letzter eingetragener Monat, damit
+  /* Rate eines Sparplans im Monat m. steps [{from: 'YYYY-MM', amount}] = spätere Raten, der Reihe nach; 0 = Pause */
+  function planRate(p, m) { return (p.steps || []).reduce(function (a, s) { return s.from <= m ? Math.max(0, +s.amount || 0) : a; }, Math.max(0, +p.amount || 0)); }
+  /* Fällige Käufe eines Sparplans. it.plan = {id, amount, day, start: 'YYYY-MM', end, last, steps}; last = letzter eingetragener Monat, damit
      gelöschte Käufe nicht wiederkommen. priceOn(datum) → {price (EUR), date, est} oder null */
   function planDue(it, today, priceOn) {
-    var p = it.plan, out = [], t = isoDay(today); if (!p || !(+p.amount > 0) || !p.start) return { txs: out, last: null };
+    var p = it.plan, out = [], t = isoDay(today); if (!p || !(+p.amount > 0 || (p.steps || []).length) || !p.start) return { txs: out, last: null };
     var m = p.last && p.last >= p.start ? monthAdd(p.last, 1) : p.start, last = p.last || null;
     for (; m <= t.slice(0, 7) && (!p.end || m <= p.end); m = monthAdd(m, 1)) {
-      var d = m + "-" + String(Math.max(1, Math.min(28, +p.day || 1))).padStart(2, "0"); if (d > t) break;
+      var d = m + "-" + String(Math.max(1, Math.min(28, +p.day || 1))).padStart(2, "0"), a = planRate(p, m); if (d > t) break;
+      if (!(a > 0)) { last = m; continue; }
       var q = priceOn(d); if (!q || !(q.price > 0)) break;
-      out.push({ id: "sp" + p.id + "-" + m, date: q.date || d, type: "buy", units: Math.round(p.amount / q.price * 1e4) / 1e4, fiat: +p.amount, est: !!q.est, plan: p.id }); last = m;
+      out.push({ id: "sp" + p.id + "-" + m, date: q.date || d, type: "buy", units: Math.round(a / q.price * 1e4) / 1e4, fiat: a, est: !!q.est, plan: p.id }); last = m;
     }
     return { txs: out, last: last };
   }
@@ -278,20 +281,27 @@
     return { btc: +d.btcManual || 0, src: "manual" };
   }
   /* Angaben für die Rechner, in EUR. null = dazu ist nichts eingetragen, dann behält der Rechner seinen Startwert.
-     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien (0, wenn keine vermietet ist, etwa beim selbst bewohnten Haus), konto = Konten und Bargeld samt gutgeschriebener Zinsen */
-  function forCalc(d, today, fxToEur) {
+     etf = Wert aller Depots, etfSave = Raten der laufenden ETF-Sparpläne, rent = Mieteinnahmen aller Immobilien (0, wenn keine vermietet ist, etwa beim selbst bewohnten Haus), konto = Konten und Bargeld samt gutgeschriebener Zinsen
+     Gehört ein Posten zu einem Topf in „Mein Plan“, zählt dessen Zweck: Geld für Sondertilgungen oder spätere Ausgaben ist für den Ruhestand nicht da und fehlt hier ganz,
+     ein Notgroschen im ETF zählt bei den Konten. Als Sparrate gilt die Rate des Topfes in zwölf Monaten, so ist eine baldige Änderung schon drin. */
+  function forCalc(d, today, fxToEur, plan) {
     today = today || new Date();
+    var A = BN.anlageplan, P = A ? plan || A.data() : null;
     var now = ym(today), out = { etf: null, etfSave: null, rent: null, konto: null };
     var add = function (k, v) { if (v > 0) out[k] = (out[k] || 0) + v; };
     (d.items || []).forEach(function (it) {
+      var pot = P && (it.type === "konto" || it.type === "etf") ? A.potOf(P, d.items, it) : null, use = pot && pot.use;
+      if (use === "kredit" || use === "ausgabe") return;
       if (it.type === "konto") add("konto", value(it, today, fxToEur));
       if (it.type === "immobilie") { out.rent = out.rent || 0; add("rent", +it.rent); }
       if (it.type !== "etf") return;
       var v = value(it, today, fxToEur), p = it.plan;
-      add("etf", isFinite(v) ? v : +it.value);   // Währung nicht umrechenbar: die Summe von Hand
-      if (p && p.start && p.start <= now && (!p.end || p.end >= now)) add("etfSave", +p.amount);
+      add(use === "ruecklage" ? "konto" : "etf", isFinite(v) ? v : +it.value);   // Währung nicht umrechenbar: die Summe von Hand
+      if (use === "ruecklage") return;
+      if (pot && A.first(pot)) { add("etfSave", A.itemRate(pot, it, monthAdd(now, 12))); return; }
+      if (p && p.start && p.start <= now && (!p.end || p.end >= now)) add("etfSave", planRate(p, now));
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, planRate: planRate, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

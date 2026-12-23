@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "data/bip39.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/prognose.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/anlageplan.js", "js/core/prognose.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;
@@ -46,6 +46,28 @@ near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.P
   const ch = alle({ country: "CH", paths: ["s3a"], start: 10000 }).paths[0];
   ok(Math.abs(ch.deposit - 100000) < 1e-6 && Math.abs(ch.rows[0].etfPart - 10000 * Math.pow(1 + 0.08 / 12, 12)) < 1e-6, "Säule 3a: Startkapital geht in den ETF", ch.rows[0]);
   ok(alle({ rate: 0 }).paths.every(x => x.final === 0), "Altersvorsorge ohne Geld bleibt bei 0");
+}
+
+{ // Laufendes Jahr: es zählen nur Raten, die noch kommen; Bitcoin rechnet wie der DCA-Plan
+  const cmp = o => BN.analysis.compare(Object.assign({ paths: ["btc", "etf"] }, o)), t = m.D.today, cy = m.currentYear();
+  for (const model of ["cycle", "median", "floor"]) near(cmp({ model }).btc.final, BN.calc.dca.run({ rate: 500, years: 20, model }).valueEnd, 1e-9, "Vergleich im Dezember = DCA-Plan ab Januar, " + model);
+  const kauf = (r, k, y) => 500 * k / m.price(y, { model: "median" }, "EUR");
+  m.D.today = new Date(Date.UTC(cy, 5, 15)); const juni = cmp({ model: "median", years: 1 }); m.D.today = new Date(Date.UTC(cy, 0, 10)); const jan = cmp({ model: "median", years: 1 }); m.D.today = t;
+  near(juni.btc.rows[0].btc, kauf(juni, 6, cy) + kauf(juni, 6, cy + 1), 1e-9, "Vergleich im Juni: sechs Raten zum heutigen Kurs, sechs im nächsten Jahr");
+  near(jan.btc.rows[0].btc, kauf(jan, 11, cy) + kauf(jan, 1, cy + 1), 1e-9, "Vergleich im Januar: elf Raten im laufenden Jahr");
+  ok(juni.first.year === cy && juni.first.month === 7 && cmp({}).first.year === cy + 1 && cmp({}).first.month === 1 && juni.deposits === 6000, "Vergleich: erste Rate im nächsten Monat", juni.first);
+}
+{ // „Kurs fällt im Korrekturjahr aufs untere Band“ trifft das Band, nie höher als das Modell
+  for (const o of [{ model: "cycle" }, { model: "median" }, { model: "cycle", custom: { factor: 0.8, correction: "floor" } }]) {
+    const y = m.nextCorrectionYear(m.currentYear() + 1), c = Object.assign({}, o, { crashes: [m.floorCrash(y, o)] });
+    near(m.priceUSD(y, c), Math.min(m.fairUSD(m.jan1(y)) * m.PL.floor, m.priceUSD(y, o)), 1e-9, "Absturz aufs untere Band"); near(m.priceUSD(y + 1, c), m.priceUSD(y + 1, o), 1e-9, "danach wieder Modellkurs");
+  }
+}
+{ // FIRE: kein Beispiel beim Einstandskurs, Altbestand nur auf Angabe
+  const FI = BN.calc.fire, X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: m.currentYear() + 1, btc: 5, saveRate: 0, tax: "AT", taxRate: 27.5 }, o)).rows[0];
+  near(X({}).tax, X({}).gross * 0.275, 1e-9, "FIRE: ohne Einstandskurs zählt der ganze Erlös als Gewinn"); ok(X({ atAlt: true }).tax === 0, "FIRE: Altbestand steuerfrei");
+  const alt = FI.upgrade({ costBasis: 30000, btc: 1 }), neu = { costBasis: 30000, atAlt: false };
+  ok(alt.costBasis === 0 && alt.btc === 1 && FI.upgrade({ costBasis: 41000 }).costBasis === 41000 && FI.upgrade(neu) === neu, "FIRE: Beispielwert aus älteren Eingaben fällt weg", alt);
 }
 
 // ---------------------------------------------------------------- Stress-Test: der lange Bärenmarkt beginnt, wo er am meisten schadet
@@ -115,10 +137,12 @@ near(dca.valueEnd, 356355, 0.02, "DCA: Endwert");
   near(run({ etfSave: 100, etfReturn: 0, increase: 10, years: 2 }).etf.value, 1200 * 2.1, 1e-9, "DCA: Steigerung gilt auch für den ETF");
 }
 
-const fire = BN.calc.fire.run({});
+// Referenz: Bedarf in Geld des ersten Rentenjahrs, Entnahmeplan ohne Inflation
+const FREF = { needBase: "retire" }, EREF = { inflationOn: false };
+const fire = BN.calc.fire.run(FREF);
 ok(Math.abs(fire.saveRate - 76) <= 1, "FIRE: benötigte Sparrate 76 €/Monat", fire.saveRate);
 
-const ent = BN.calc.entnahme.run({});
+const ent = BN.calc.entnahme.run(EREF);
 near(ent.rows[ent.rows.length - 1].btc, 0.2397, 0.015, "Entnahmeplan: Rest am Ende");
 
 const hh = BN.calc.haushalt.run({});
@@ -160,14 +184,26 @@ const c22 = BN.calc.bbd.run({ crashes: [{ year: 2027, depth: 0.77, recovery: 2 }
 near(c22.maxLtv.v, 2.483, 0.015, "Crash wie 2022: höchster LTV im Crashjahr");
 ok(m.price(2031, { model: "cycle", crashes: [{ year: 2027, depth: 0.75, recovery: 4 }] }, "EUR") === m.price(2031, { model: "cycle" }, "EUR"), "Nach der Erholung wieder Modellkurs");
 // Entnahmeplan mit Lebensereignis (Referenz: Wohnung 60.000 € im Jahr 2038 → Rest 0,2002 BTC)
-const ew = BN.calc.entnahme.run({ events: [{ type: "ausgabe", year: 2038, amount: 60000 }] });
+const ew = BN.calc.entnahme.run({ inflationOn: false, events: [{ type: "ausgabe", year: 2038, amount: 60000 }] });
 near(ew.rows.find(r => r.year === 2038).gross, 100000, 1e-9, "Ereignis: Entnahme 2038 = 40.000 + 60.000");
 near(ew.rows[ew.rows.length - 1].btc, 0.2002, 0.02, "Ereignis: Rest am Ende");
-const ee = BN.calc.entnahme.run({ events: [{ type: "einnahme", year: 2038, amount: 100000 }] });
+const ee = BN.calc.entnahme.run({ inflationOn: false, events: [{ type: "einnahme", year: 2038, amount: 100000 }] });
 ok(ee.rows.find(r => r.year === 2038).sold === 0 && ee.rows[ee.rows.length - 1].btc > ent.rows[ent.rows.length - 1].btc, "Einmalige Einnahme deckt den Bedarf, Rest wird angelegt");
 // Zyklusmodell: Jahreskurse der Referenzrechnung (EUR, Entnahmeplan 2030–2049), Abweichung inkl. Wechselkurs < 1,2 %
 const REF = { 2030: 222494, 2033: 800829, 2035: 731397, 2039: 1720296, 2042: 3260589, 2045: 7368395, 2047: 6976068, 2049: 13157808 };
 for (const y in REF) near(m.price(+y, { model: "cycle" }, "EUR"), REF[y], 0.012, "Zykluskurs " + y);
+
+{ // Bedarf in heutiger Kaufkraft; ältere Pläne rechnen wie bisher, laufende Eingaben wechseln
+  const FI = BN.calc.fire, E = BN.calc.entnahme, cy = m.currentYear(), n = 60 - 40;
+  near(FI.run({ inflation: 2 }).firstNeed, 36000 * Math.pow(1.02, n), 1e-9, "FIRE: Bedarf steigt ab heute"); ok(FI.run({ inflation: 2 }).needRate === 107 && FI.run({ inflation: 2, needBase: "retire" }).needRate === 72, "FIRE: Sparrate 107 statt 72 €", FI.run({ inflation: 2 }).needRate);
+  const a = E.run({ startYear: cy + 4 }), b = E.run({ startYear: cy + 4, needBase: "start" });
+  near(a.rows[0].need, 40000 * Math.pow(1.02, 4), 1e-9, "Entnahme: Bedarf im Startjahr um vier Jahre Inflation höher"); near(a.rows[3].cash, 40000, 1e-9, "Entnahme: Netto in heutiger Kaufkraft"); near(b.rows[1].need, 40800, 1e-9, "Entnahme: Kaufkraft des Startjahrs");
+  ok(E.run({ startYear: cy }).rows[0].need === 40000, "Entnahme: Start im laufenden Jahr ohne Aufschlag");
+  const pe = Object.assign({}, E.DEFAULTS, E.upgrade({})), pf = Object.assign({}, FI.DEFAULTS, FI.upgrade({}));
+  ok(E.run(pe).totals.btcLeft === ent.totals.btcLeft && FI.run(pf).needRate === fire.needRate, "Ältere Pläne ohne Vermerk rechnen wie bisher");
+  ok(E.renew({ btc: 2, inflationOn: false }).inflationOn && FI.renew({ needBase: "retire" }).needBase === "today", "Laufende Eingaben wechseln auf heutige Kaufkraft");
+  const e1 = { needBase: "start", inflationOn: false }, f1 = { needBase: "retire", atAlt: false }; ok(E.renew(e1) === e1 && FI.renew(f1) === f1, "Eigene Wahl danach bleibt");
+}
 
 // ---------------------------------------------------------------- Indikatoren
 const ind = BN.indicators.today();
@@ -248,16 +284,16 @@ ok(aG.delay < 0, "Plan-Check: Vorsprung erreicht das Ziel früher", aG);
 
 // Stress-Test wie die Referenz (Entnahme-Standardplan: Crash im Startjahr 2030 → reicht bis 2031, bei 30.000 € bis 2034;
 // Belastungsgrenze „kein Puffer“ im Jahr 2028, weil der Absturz zum Vorjahreskurs zählt)
-const EN = BN.calc.entnahme, crashAt = (y, d, extra) => EN.run(Object.assign({ crashes: [{ year: y, depth: d, recovery: 4 }] }, extra || {}));
+const EN = BN.calc.entnahme, crashAt = (y, d, extra) => EN.run(Object.assign({ inflationOn: false, crashes: [{ year: y, depth: d, recovery: 4 }] }, extra || {}));
 ok(crashAt(2030, 0.75).reachYear === 2031, "Stress: Crash im Startjahr, reicht bis 2031", crashAt(2030, 0.75).reachYear);
 ok(crashAt(2030, 0.75, { need: 30000 }).reachYear === 2034, "Stress: 30.000 €, reicht bis 2034", crashAt(2030, 0.75, { need: 30000 }).reachYear);
 ok(!crashAt(2028, 0.02).ok && crashAt(2028, 0.5, { need: 30000 }).ok && !crashAt(2028, 0.6, { need: 30000 }).ok, "Stress: Belastungsgrenze 2028 (kein Puffer / gut −55 %)");
 near(m.priceUSD(2030, { model: "cycle", crashes: [{ year: 2030, depth: 0.75, recovery: 4 }] }), 0.25 * m.priceUSD(2029, { model: "cycle" }), 1e-9, "Crash: −75 % zum Vorjahreskurs");
 // FIRE: Sparrate für den Ernstfall (−75 % im Ausstiegsjahr); Referenz 133 €, eigene Rechnung 126 €, 0,1 BTC → 0
-near(BN.calc.fire.crashRate({}), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
-ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
+near(BN.calc.fire.crashRate(FREF), 126, 0.02, "FIRE: Sparrate für den Ernstfall");
+ok(BN.calc.fire.crashRate({ needBase: "retire", btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne Sparrate");
 { // Referenz-Annahmen (Inflation aus, Sicherheitsfaktor 1,2): Referenz zeigt 75 / 132 €, Modell liegt ~1–2 % höher
-  const ref = { inflation: 0, safety: 1.2 }, r = BN.calc.fire.run(ref), plain = BN.calc.fire.run({ inflation: 0 });
+  const ref = { inflation: 0, safety: 1.2, needBase: "retire" }, r = BN.calc.fire.run(ref), plain = BN.calc.fire.run({ inflation: 0 });
   near(r.needRate, 75, 0.04, "FIRE: Sparrate mit Referenz-Annahmen", r.needRate);
   near(BN.calc.fire.crashRate(ref), 132, 0.03, "FIRE: Ernstfall mit Referenz-Annahmen");
   near(r.needRate / plain.needRate, 1.2, 0.03, "FIRE: Sicherheitsfaktor hebt die Sparrate etwa um den Faktor");
@@ -627,6 +663,59 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(P.real(nom, 0, T).every((x, i) => eq(x.net.mid, nom[i].net.mid)), "Ausblick: 0 % Inflation ändert nichts");
   ok(P.reach(P.real(run([{ type: "etf", value: 0, plan: { amount: 1000, day: 1, start: "2027-01" } }]), 2, T), 24000).flat > "2028-12", "Ausblick: Ziel in heutiger Kaufkraft wird später erreicht");
   ok(eq(P.avgBuy([{ type: "buy", date: "2026-01-05", fiat: 600 }, { type: "buy", date: "2025-12-23", fiat: 999 }, { type: "sell", date: "2026-02-01", fiat: 50 }, { type: "buy", date: "2026-12-23", fiat: 600, cur: "EUR" }], T), 100), "Ausblick: Schnitt der Käufe aus zwölf Monaten");
+}
+
+// ---------------------------------------------------------------- Mein Plan
+{
+  const A = BN.anlageplan, VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), last = a => a[a.length - 1];
+  const r = (from, to, amount) => ({ id: from + amount, from, to, amount });
+  const D = A.clean({ budget: [r("2027-01", "2027-02", 900), r("2027-03", null, 800)], pots: [
+    { id: "a", name: "Welt", use: "anlegen", isin: "IE00B4L5Y983", rates: [r("2027-01", "2027-02", 100), r("2027-03", null, 500)] },
+    { id: "b", name: "Tilgung", use: "kredit", item: "geld", rates: [r("2027-01", null, 200)] },
+    { id: "c", name: "Reserve", use: "ruecklage", item: "konto", goal: 1500, rates: [r("2027-01", "2027-02", 600)] }] });
+  const loan = { id: "kr", type: "kredit", balance: 50000, date: "2026-12", rate: 0, payment: 100, extras: [{ id: "x", date: "2027-12-15", amount: 2400, yearly: true, until: "2028-12" }] };
+  const items = [{ id: "welt", type: "etf", isin: "IE00B4L5Y983", value: 1000 }, { id: "geld", type: "etf", value: 100, ret: 0 }, { id: "konto", type: "konto", value: 500 }, loan];
+  const ps = A.periods(D, T);
+  ok(ps.length === 2 && ps[0].from === "2027-01" && ps[0].to === "2027-02" && ps[0].total === 900 && ps[0].budget === 900 && ps[1].to === null && ps[1].total === 700 && ps[1].budget === 800, "Mein Plan: Zeiträume mit Summe und Budget", ps);
+  ok(A.item(D.pots[0], items).id === "welt" && A.potOf(D, items, items[1]).id === "b" && A.loan(D.pots[1], items) === loan, "Mein Plan: Posten über ISIN oder Auswahl, einziger Kredit von selbst");
+  let S = A.status(D.pots[1], items, T, one);
+  ok(S.due.date === "2027-12-15" && S.coming === 2400 && S.missing === 0 && S.have === 100, "Mein Plan: Topf reicht bis zur Sondertilgung", S);
+  ok(A.nextExtra(loan, new Date("2028-12-16T00:00:00Z")) === null && A.nextExtra(loan, new Date("2028-01-02T00:00:00Z")).date === "2028-12-15", "Mein Plan: jährliche Sondertilgung endet");
+  S = A.status(D.pots[2], items, T, one); ok(S.reach === "2027-02" && A.status(Object.assign({}, D.pots[2], { goal: 9000 }), items, T, one).reach === null, "Mein Plan: Ziel erreicht oder nicht", S);
+
+  // Sparplan aus dem Topf
+  let q = A.savingsPlan(D.pots[0], null, T, "n");
+  ok(q.start === "2027-01" && q.amount === 100 && q.end === null && JSON.stringify(q.steps) === '[{"from":"2027-03","amount":500}]' && VM.planRate(q, "2027-02") === 100 && VM.planRate(q, "2030-01") === 500, "Mein Plan: neuer Sparplan mit späterer Rate", q);
+  const due = VM.planDue({ plan: Object.assign({}, q, { steps: [{ from: "2027-02", amount: 0 }].concat(q.steps) }) }, new Date("2027-03-05T00:00:00Z"), d => ({ price: 10, date: d }));
+  ok(due.txs.map(t => t.date + ":" + t.fiat + ":" + t.units).join() === "2027-01-01:100:10,2027-03-01:500:50" && due.last === "2027-03", "Sparplan: Pause und neue Rate werden gebucht", due);
+  const old = { id: "alt", amount: 50, day: 9, start: "2025-01", end: "2026-11", last: "2026-11" }; q = A.savingsPlan(D.pots[0], old, T, "n");
+  ok(q.id === "alt" && q.day === 9 && q.last === "2026-11" && ["2025-05", "2026-12", "2027-01", "2027-04"].map(m => VM.planRate(q, m)).join() === "50,0,100,500", "Mein Plan: laufender Sparplan behält Vergangenheit und Kennung", q);
+  ok(A.inSync(D.pots[0], { type: "etf", plan: q }, T) && !A.inSync(D.pots[0], { type: "etf", plan: old }, T) && !A.inSync(D.pots[0], { type: "etf" }, T), "Mein Plan: Abweichung vom Sparplan erkannt");
+  ok(A.savingsPlan({ rates: [r("2025-01", null, 70)] }, null, T, "n").start === "2026-12", "Mein Plan: nichts wird rückwirkend gebucht");
+
+  // Ausblick: Raten bis zum Ziel, Sondertilgung kommt aus dem Topf
+  const run = (its, plan, months) => last(P.run({ items: its }, { btc: 0, months, etfReturn: 0, btcSave: 0, fx: one, plan }, T));
+  let z = run(items, D, 12);
+  ok(eq(z.by.etf, 1000 + 200 + 5000 + 100 + 2400 - 2400) && eq(z.by.konto, 1500) && eq(z.by.kredit, 50000 - 1200 - 2400), "Ausblick mit Plan: Raten, Ziel und Sondertilgung", z.by);
+  ok(eq(z.base - (1600 - 50000), 200 + 5000 + 2400 + 1000 + 1200), "Ausblick mit Plan: Nettovermögen steigt nur um Raten und Tilgung, die Sondertilgung zählt nicht zusätzlich", z.base);
+  const same = Object.assign({}, items[0], { plan: A.savingsPlan(D.pots[0], null, T, "n") });
+  ok(eq(run([same].concat(items.slice(1)), D, 12).base, z.base), "Ausblick mit Plan: übernommener Sparplan zählt nicht doppelt");
+  z = run([items[1], Object.assign({}, loan, { balance: 1000, payment: 0 })], D, 12); ok(eq(z.by.etf, 1500) && z.by.kredit === 0, "Ausblick mit Plan: nur die offene Restschuld geht vom Topf ab", z.by);
+  const zins = Object.assign({}, items[2], { rate: 12, credit: "year", value: 0 }), y = run([zins], { pots: [Object.assign({}, D.pots[2], { goal: 0 })] }, 12).by.konto;
+  ok(y > 1200 + 120 && y < 1200 + 135, "Ausblick mit Plan: Einzahlungen werden verzinst", y);
+  ok(eq(run([{ type: "etf", value: 1000, ret: 10 }], null, 12).by.etf, 1000 * Math.pow(1.1, 372.5 / 365.25), 1e-6), "Ausblick: eigene Rendite je ETF");
+
+  // Rechner: nur Geld für den Ruhestand
+  let c = VM.forCalc({ items }, T, one, D); ok(c.etf === 1000 && c.etfSave === 500 && c.konto === 500, "Rechner mit Plan: Topf für Sondertilgung zählt nicht zum Depot", c);
+  c = VM.forCalc({ items }, T, one, A.clean({ pots: [Object.assign({}, D.pots[1], { use: "ruecklage" })] })); ok(c.etf === 1000 && c.konto === 600 && c.etfSave === null, "Rechner mit Plan: Notgroschen im ETF zählt zu den Konten", c);
+  ok(JSON.stringify(VM.forCalc({ items }, T, one, A.clean(null))) === JSON.stringify({ etf: 1100, etfSave: null, rent: null, konto: 500 }), "Rechner ohne Plan: wie bisher");
+
+  // Aufgaben
+  const t = { id: "t", due: "2025-12", yearly: true, until: "2027-12", done: null }, st = () => A.task(t, T);
+  ok(st().over && st().due === "2025-12", "Aufgabe: überfällig"); A.check(t, T); ok(st().now && st().due === "2026-12", "Aufgabe: nächstes Jahr"); A.check(t, T); A.check(t, T); ok(st().done, "Aufgabe: nach dem letzten Mal erledigt");
+  A.uncheck(t); ok(!st().done && st().due === "2027-12", "Aufgabe: Abhaken zurückgenommen"); A.uncheck(t); A.uncheck(t); ok(t.done === null, "Aufgabe: ganz zurück");
+  const o = { id: "o" }; A.check(o, T); ok(A.task(o, T).done, "Aufgabe ohne Termin"); A.uncheck(o); ok(!A.task(o, T).done, "Aufgabe wieder offen");
+  const mg = A.merge({ pots: [{ id: "a", name: "meins" }] }, D); ok(mg.pots.length === 3 && mg.pots[0].name === "meins" && mg.budget.length === 2, "Sicherung ergänzen: eigene Töpfe bleiben");
 }
 
 // ---------------------------------------------------------------- Freigrenze und Marktdaten

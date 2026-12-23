@@ -6,7 +6,7 @@
   BN.pages = pages;
 
   var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
-  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "notfall", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
+  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "vermoegen", "anlageplan", "kaeufe", "steuer", "plancheck", "etfsteuer", "notfall", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
   var HIDE = { tools: 1 };   // „Alle Tools“ steht unten als Link, nicht in der Gruppe
   var ICONS = {   // schlichte Linien-Symbole je Gruppe
     "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
@@ -130,6 +130,12 @@
       out.hero = { value: net, label: "Dein Gesamtvermögen heute" + (w.debt > 0 ? ", nach Abzug der Schulden" : ""), tone: w.net < 0 ? "bad" : "neutral",
         text: info.btc > 0 || txs.length ? ["Bitcoin: ", h("b", {}, [F.money(info.btc * BN.model.spot(c))]), " (" + F.btc(info.btc, 4) + ")."] : ["Bitcoin ist noch nicht eingetragen."] };
       mine.push(R({ href: "#vermoegen", color: "violet", title: "Gesamtvermögen", sub: "Bitcoin-Anteil " + F.pct(w.share) + (w.target != null ? " · Ziel " + F.pct(w.target, 0) : ""), value: net }));
+    }
+    var A = BN.anlageplan, AD = A.data();
+    if (!A.empty(AD)) {
+      var T = new Date(), per = A.periods(AD, T)[0], open = A.tasks(AD, T).filter(function (x) { return !x.s.done; }), late = open.filter(function (x) { return x.s.over || x.s.now; }).length, later = per && per.from > T.toISOString().slice(0, 7);
+      mine.push(R({ href: "#anlageplan", color: "teal", title: "Mein Plan", sub: (late ? (late === 1 ? "1 Aufgabe" : late + " Aufgaben") + " fällig" : open.length ? open.length === 1 ? "1 offene Aufgabe" : open.length + " offene Aufgaben" : "Keine offenen Aufgaben") + (later ? " · ab " + per.from.slice(5) + "/" + per.from.slice(0, 4) : ""),
+        value: per ? F.money(per.total * BN.model.fx(c) / BN.model.fx("EUR")) : null, note: per ? "im Monat" : null }));
     }
     if (txs.length) {
       var s = BN.kaeufe.summary(txs, L.store.wallets(), c, L.store.taxRules(), L.today()), pct = s.cost > 0 ? s.gain / s.cost : null;

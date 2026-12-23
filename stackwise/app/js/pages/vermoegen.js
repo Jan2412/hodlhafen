@@ -135,7 +135,8 @@
       var hs = it.hist && Object.keys(it.hist.p || {}).length;
       return !hs ? "Frühere Kurse liegen nicht vor. Verlauf und Rendite rechnen mit den Preisen deiner Käufe." : it.hist.ref ? "Zu diesem Fonds gibt es keine früheren Kurse. Ersatzweise dient der Verlauf eines anderen MSCI-World-ETF (" + it.hist.ref + "), das ist eine Schätzung." : it.hist.early ? "Frühere Monate rechnen mit den damaligen Kursen. Vor dem " + dTxt(it.hist.early.to) + " gibt es für diesen Fonds keine, dort dient ersatzweise ein anderer ETF auf denselben Index (" + it.hist.early.ref + ")." : "Frühere Monate rechnen mit den damaligen Kursen.";
     }
-    function planTxt(it) { var p = it.plan; return "Sparplan: € " + F().num(p.amount, 0) + " am " + p.day + ". jeden Monats, seit " + mTxt(p.start) + (p.end ? " bis " + mTxt(p.end) : ""); }
+    function planTxt(it) { var p = it.plan; var m = thisMonth(), a = p.start > m ? p.start : m, late = (p.steps || []).filter(function (s) { return s.from > a; });
+      return "Sparplan: € " + F().num(V().planRate(p, a), 0) + " am " + p.day + ". jeden Monats, " + (p.start > m ? "ab " : "seit ") + mTxt(p.start) + late.map(function (s) { return ", ab " + mTxt(s.from) + " € " + F().num(s.amount, 0); }).join("") + (p.end ? ", bis " + mTxt(p.end) : ""); }
 
     /* Buchungen eines ETF: Liste, Kauf oder Verkauf, Sparplan */
     function bookings(it, view, tx) {
@@ -192,19 +193,20 @@
       }
 
       function planForm() {
-        var p = it.plan, mine = function () { return (it.txs || []).filter(function (x) { return p && x.plan === p.id; }); }, del = false;
+        var p = it.plan, steps = !!p && !!(p.steps || []).length, mine = function () { return (it.txs || []).filter(function (x) { return p && x.plan === p.id; }); }, del = false;
         var amt = numIn("ep-a", p && p.amount, 2), day = numIn("ep-d", p ? p.day : 1, 0), st = h("input", { type: "month", id: "ep-s", value: p ? p.start : thisMonth(), disabled: !!p }), en = h("input", { type: "month", id: "ep-e", value: p && p.end || "" });
+        if (steps) { amt.disabled = en.disabled = true; amt.value = F().num(V().planRate(p, thisMonth()), 0); }
         var delBtn = p ? h("button", { class: "lnk del", onclick: function () {
           if (!del) { del = true; delBtn.textContent = "Wirklich löschen, mit " + mine().length + " Käufen"; return; }
           it.txs = it.txs.filter(function (x) { return x.plan !== p.id; }); it.plan = null; commit(); show("list");
         } }, ["Sparplan löschen"]) : null;
         var go = function () {
           var a = read(amt), d = Math.round(read(day) || 1);
-          if (!(a > 0)) { err.textContent = "Trag die Rate ein."; return; }
+          if (!steps && !(a > 0)) { err.textContent = "Trag die Rate ein."; return; }
           if (!/^\d{4}-\d{2}$/.test(st.value)) { err.textContent = "Trag den ersten Monat ein."; return; }
           if (d < 1 || d > 28) { err.textContent = "Der Tag muss zwischen 1 und 28 liegen."; return; }
           if (en.value && en.value < st.value) { err.textContent = "Das Ende liegt vor dem Beginn."; return; }
-          var next = Object.assign({}, p || { id: uid(), last: null }, { amount: a, day: d, start: st.value, end: en.value || null });
+          var next = Object.assign({}, p || { id: uid(), last: null }, { amount: steps ? p.amount : a, day: d, start: st.value, end: en.value || null });
           loadHist(it, function (ok) {
             var old = it.plan; it.plan = next;
             if (it.isin && BN.server && BN.server.on && !ok) { it.plan = old; err.textContent = "Die früheren Kurse sind gerade nicht abrufbar. Versuch es später noch einmal."; return; }
@@ -214,7 +216,7 @@
           });
         };
         return h("div", {}, [h("div", { class: "vm-grid" }, [lab("Rate in €", amt), lab("Tag im Monat", day), lab("Seit", st), lab("Bis (optional)", en)]),
-          h("p", { class: "mut sm" }, [p ? "Änderungen gelten für die nächsten Käufe. Schon eingetragene bleiben, wie sie sind." : "Stackwise trägt für jeden Monat seit dem Beginn einen Kauf zum Kurs des Tages ein und danach jeden Monat weiter" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest" : ", sobald du diese Seite öffnest") + ". Jeden Kauf kannst du einzeln ändern oder löschen."]), err,
+          h("p", { class: "mut sm" }, [steps ? "Dieser Sparplan hat wechselnde Raten aus „Mein Plan“. Ändere sie dort und übernimm sie neu. Der Tag gilt für die nächsten Käufe." : p ? "Änderungen gelten für die nächsten Käufe. Schon eingetragene bleiben, wie sie sind." : "Stackwise trägt für jeden Monat seit dem Beginn einen Kauf zum Kurs des Tages ein und danach jeden Monat weiter" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest" : ", sobald du diese Seite öffnest") + ". Jeden Kauf kannst du einzeln ändern oder löschen."]), err,
           foot([delBtn, h("button", { class: "btn", onclick: function () { show("list"); } }, ["Zurück"]), h("button", { class: "btn pri", onclick: go }, [p ? "Speichern" : "Käufe eintragen"])])]);
       }
       show(view || "list", tx); return dlg;
@@ -237,6 +239,9 @@
         g.push(fld(it, "isin", { type: "text", label: "ISIN (optional)" }));
         g.push(fld(it, "units", { type: "num", label: "Stück (optional)", dec: 4, min: 0 }));
         g.push(fld(it, "value", money(+it.units > 0 && it.lastPrice ? "Summe (nur ohne Kurs)" : "Summe"))); g.push(dayFld(it, "date", "Stand vom"));
+        var ret = h("input", { id: "f-" + it.id + "-ret", inputmode: "decimal", value: it.ret == null ? "" : (+it.ret).toLocaleString("de-DE", { maximumFractionDigits: 2 }), placeholder: "wie im Ausblick", onchange: function () {
+          var n = BN.ui.parseNum(ret.value, "pct"); it.ret = isFinite(n) ? Math.max(-10, Math.min(20, n)) : null; save(); } });
+        g.push(h("div", {}, [h("label", { for: ret.id }, ["Eigene Rendite im Ausblick, % im Jahr (optional)"]), ret]));
         if (+it.units > 0 && it.lastPrice) note = "Wert aus " + (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + (it.symbol ? " (" + it.symbol + ")" : "") + " vom " + it.lastDate.split("-").reverse().join(".") + "." + (isNaN(toEur(it.lastCur)) ? " Diese Währung kann Stackwise nicht umrechnen, trag die Summe von Hand ein." : "");
         else if (it.isin && +it.units > 0) note = it.quoteError || (BN.server && BN.server.on ? "Kurs wird geholt …" : "Den Kurs holt nur das Home-Assistant-Add-on. Hier zählt die Summe.");
         else if (it.isin) note = (it.quoteError ? it.quoteError + ". " : "") + "Trag noch die Stückzahl ein, dann rechnet Stackwise mit dem aktuellen Kurs" + (it.lastPrice ? " (zuletzt " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + ")" : "") + ". Bis dahin zählt die Summe.";
@@ -483,7 +488,7 @@
     function outlook(s, b) {
       var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
       if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
-      var all = P.run(D, { btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur }, T);
+      var all = P.run(D, { btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
       if (o.real) all = P.real(all, o.inflation, T);
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
@@ -518,7 +523,10 @@
 
       if (X.span) box.appendChild(h("p", { class: "vm-warn" }, [P.yearly(rows, "low", T) < 1 ? "Der Median ist ein sehr optimistisches Kursmodell. Bitcoin kann auch unter das untere Band fallen." : "Die Kursmodelle sind sehr optimistisch: Schon das untere Band heißt, dass Bitcoin bis dahin im Schnitt um " + pc(P.yearly(rows, "low", T)) + " im Jahr steigt, der Median um " + pc(P.yearly(rows, "mid", T)) + ". Plane eher mit dem gleichbleibenden Kurs. Bitcoin kann auch fallen."]));
       var plans = V().forCalc(D, T, toEur).etfSave, n = [];
-      n.push((plans ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
+      var AP = BN.anlageplan, AD = AP.data(), pots = AD.pots.filter(function (p) { return AP.item(p, D.items) && AP.first(p); }), ret = D.items.filter(function (x) { return x.type === "etf" && x.ret != null; });
+      if (pots.length) n.push("Für " + pots.map(function (p) { return p.name || "einen Topf"; }).join(", ") + " gelten die Beträge aus „Mein Plan“" + (pots.some(function (p) { return +p.goal > 0; }) ? ", höchstens bis zum Ziel" : "") + "." + (pots.some(function (p) { return AP.loan(p, D.items); }) ? " Sondertilgungen gehen vom Topf dafür ab. Reicht er nicht, kommt der Rest von außerhalb." : ""));
+      if (ret.length) n.push("Eine eigene Rendite hast du eingetragen für: " + ret.map(function (x) { return (x.name || "ETF") + " " + F().num(+x.ret, 1) + "\u00a0%"; }).join(", ") + ".");
+      n.push((plans && !pots.length ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
       n.push("Nicht enthalten sind anderes Sparen" + (D.items.some(function (x) { return x.type === "immobilie" && +x.rent > 0; }) ? ", Mieteinnahmen" : "") + " und Steuern beim Verkauf. Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
       var inf = F().num(o.inflation, 1) + "\u00a0% Inflation im Jahr";
       n.push(o.real ? "Heutige Kaufkraft heißt: Alle Beträge im Ausblick sind um " + inf + " gekürzt, und auch dein Ziel gilt in heutigem Geld. Sparraten und Kreditraten bleiben im Betrag gleich und steigen nicht mit der Inflation." :
