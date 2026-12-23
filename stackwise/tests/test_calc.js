@@ -8,7 +8,7 @@ const vm = require("vm"), fs = require("fs"), path = require("path");
 const APP = path.join(__dirname, "..", "app");
 const FILES = ["data/prices.js", "data/market.js", "data/chronik.js", "data/bip39.js", "js/core/model.js", "js/core/sim.js", "js/core/market.js",
   "js/core/indicators.js", "js/core/analysis.js", "js/core/toolcalc.js", "js/core/ledger.js", "js/core/csvimport.js",
-  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/prognose.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
+  "js/calc/bbd.js", "js/calc/dca.js", "js/calc/fire.js", "js/calc/entnahme.js", "js/calc/haushalt.js", "js/calc/smartdca.js", "js/core/vermoegen.js", "js/core/kredit.js", "js/core/anlageplan.js", "js/core/prognose.js", "js/core/rendite.js", "js/core/etfsteuer.js", "js/core/plantarget.js", "js/core/calcpage.js", "js/core/pdf.js", "js/core/notfall.js"];
 
 const ctx = { console, Math, Date };
 ctx.window = ctx; ctx.self = ctx;

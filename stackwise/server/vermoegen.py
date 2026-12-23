@@ -228,11 +228,20 @@ def price_on(it, days, date, today, to_eur, own=None):
     return None
 
 
+def plan_rate(p, m):
+    """Rate im Monat m; steps = spätere Raten der Reihe nach, 0 = Pause (wie planRate in der App)."""
+    a = num(p.get("amount"))
+    for s in p.get("steps") or []:
+        if s["from"] <= m:
+            a = num(s.get("amount"))
+    return max(0.0, a)
+
+
 def plan_due(it, today, price):
     """Fällige Käufe wie planDue in der App, mit denselben IDs. price(datum) → {price, date, est} oder None.
     plan.last ist der letzte eingetragene Monat; davor wird nie wieder gebucht, auch wenn ein Kauf gelöscht wurde."""
     p, out = it.get("plan"), []
-    if not isinstance(p, dict) or not num(p.get("amount")) > 0 or not p.get("start"):
+    if not isinstance(p, dict) or not (num(p.get("amount")) > 0 or p.get("steps")) or not p.get("start"):
         return out, None
     last = p.get("last") or None
     m = month_add(last, 1) if last and last >= p["start"] else p["start"]
@@ -240,11 +249,15 @@ def plan_due(it, today, price):
         d = "%s-%02d" % (m, max(1, min(28, int(num(p.get("day")) or 1))))
         if d > today.isoformat():
             break
+        a = plan_rate(p, m)
+        if not a > 0:
+            last, m = m, month_add(m, 1)
+            continue
         q = price(d)
         if not q or not q["price"] > 0:
             break
-        out.append({"id": "sp%s-%s" % (p["id"], m), "date": q["date"], "type": "buy", "units": js_round(num(p["amount"]) / q["price"], 4),
-                    "fiat": num(p["amount"]), "est": bool(q["est"]), "plan": p["id"]})
+        out.append({"id": "sp%s-%s" % (p["id"], m), "date": q["date"], "type": "buy", "units": js_round(a / q["price"], 4),
+                    "fiat": a, "est": bool(q["est"]), "plan": p["id"]})
         last, m = m, month_add(m, 1)
     return out, last
 

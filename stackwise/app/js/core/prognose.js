@@ -1,6 +1,7 @@
 /* Ausblick im Gesamtvermögen: den Verlauf Monat für Monat in die Zukunft rechnen. Rechenlogik ohne DOM, Beträge in EUR.
    Konten mit ihren Zinsen, Kredite mit Rate und Sondertilgung, Immobilien mit ihrer Wertänderung rechnet er wie vermoegen.js.
-   ETF wachsen mit einer angenommenen Rendite, laufende Sparpläne kommen monatlich dazu. Für Bitcoin gibt es drei Kursannahmen:
+   ETF wachsen mit einer angenommenen Rendite, auf Wunsch je ETF mit einer eigenen (it.ret), laufende Sparpläne kommen monatlich dazu.
+   Für Posten, die zu einem Topf in „Mein Plan“ gehören, gelten dessen Raten bis zum Ziel. Bezahlt der Topf Sondertilgungen, geht das Geld dort ab. Für Bitcoin gibt es drei Kursannahmen:
    flat = Kurs bleibt wie heute, low = unteres Band des Kursmodells, mid = dessen Median (Fair Value). */
 (function (root) {
   var BN = root.BN = root.BN || {};
@@ -21,13 +22,22 @@
   }
 
   // Jeder Posten als Funktion step(monat, tag) → Wert am Monatsende; die Monate müssen der Reihe nach kommen
-  function stepper(it, today, fx, growth) {
+  function stepper(it, today, fx, growth, plan, items) {
     var now = iso(today).slice(0, 7), t = iso(today), v0 = V().value(it, today, fx);
+    var A = BN.anlageplan, pot = A && plan ? A.potOf(plan, items, it) : null, pay = pot ? payer(A.loan(pot, items), today) : function () { return 0; };
+    // Rate des Topfes, gekürzt auf das, was bis zum Ziel noch fehlt
+    var put = function (m, have) { var a = A && (pot || it.type === "etf") ? A.itemRate(pot, it, m) : 0; return pot && +pot.goal > 0 ? Math.min(a, Math.max(0, +pot.goal - have)) : a; };
     if (it.type === "konto") {
       var acc = Object.assign({}, it, { date: V().standDay(it, today) }), n = V().savings(acc, today);   // ohne Stand gilt der heutige Tag
+      // Einzahlungen aus dem Plan laufen als zweiter Betrag mit, damit angefangene Zinszeiträume stimmen
+      var dep = 0, pend = 0, from = today.getTime(), r = (+it.rate || 0) / 100 * (1 - (+it.tax || 0) / 100), step = { quarter: 3, year: 12 }[it.credit] || 1;
       return function (m, day) {
         while (n.next && n.next.date <= iso(day)) { acc = Object.assign({}, acc, { value: n.now + n.next.amount, date: n.next.date }); n = V().savings(acc, new Date(acc.date + "T00:00:00Z")); }
-        return n.now;
+        if (!pot) return n.now;
+        pend += dep * r * (day.getTime() - from) / YEAR; from = day.getTime();
+        if (+m.slice(5, 7) % step === 0) { dep += pend; pend = 0; }
+        dep += put(m, n.now + dep); dep -= Math.min(Math.max(0, n.now + dep), pay(m));
+        return n.now + dep;
       };
     }
     if (it.type === "kredit") {
@@ -38,24 +48,37 @@
     }
     if (it.type === "immobilie") return function (m, day) { return V().property(it, day); };
     if (it.type !== "etf") return function () { return v0; };
-    var v = isFinite(v0) ? v0 : +it.value || 0, last = today.getTime(), p = it.plan;
-    var runs = function (m) { return !!p && +p.amount > 0 && !!p.start && m >= p.start && (!p.end || m <= p.end); };
-    // die Rate dieses Monats kommt noch, wenn ihr Tag bevorsteht
-    var open = runs(now) && (p.last || "") < now && Math.max(1, Math.min(28, +p.day || 1)) > +t.slice(8, 10);
+    var v = isFinite(v0) ? v0 : +it.value || 0, last = today.getTime(), g = it.ret != null && it.ret !== "" ? Math.max(0, 1 + +it.ret / 100) : growth;
+    var open = A.openNow(it, today);   // die Rate dieses Monats kommt noch, wenn ihr Tag bevorsteht
     return function (m, day) {
-      v = v * Math.pow(growth, (day.getTime() - last) / YEAR) + (runs(m) ? +p.amount : 0) + (open ? +p.amount : 0);
+      v = v * Math.pow(g, (day.getTime() - last) / YEAR);
+      if (open) v += put(now, v);
+      v += put(m, v); v -= Math.min(v, pay(m));
       open = false; last = day.getTime(); return v;
     };
   }
 
-  /* o: { btc: Bestand, months, etfReturn (% im Jahr), btcSave (EUR im Monat), fx }
+  // Sondertilgungen, die der Kredit im Monat m wirklich noch annimmt; beim ersten Aufruf samt dem, was in diesem Monat noch geplant ist
+  function payer(l, today) {
+    if (!l) return function () { return 0; };
+    var s = V().loanStart(l, today), now = iso(today).slice(0, 7), t = iso(today), open = V().extraIn(l, now) - V().extraIn(l, now, t), none = Object.assign({}, l, { extras: [] }), have = V().loan(l, today).now;
+    while (s.m < now && s.bal > 0) V().loanStep(s, l, t);
+    if (s.m > s.from && s.m === now) { open = Math.min(open, have); s.bal = Math.max(0, have - open); } else open = 0;
+    return function (m) {
+      var out = open, x; open = 0;
+      while (s.m < m && s.bal > 0) { x = V().loanStep(Object.assign({}, s), none); V().loanStep(s, l); out += x.bal - s.bal; }
+      return out;
+    };
+  }
+
+  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), btcSave (EUR im Monat), fx }
      → [{ month, by: {konto, etf, …}, base (Nettovermögen ohne Bitcoin), btc: {flat, low, mid}, net: {…}, price: {…} }], erster Eintrag = heute */
   function run(data, o, today) {
     today = today || new Date();
     var now = iso(today).slice(0, 7), T = V().TYPES, save = Math.max(0, +o.btcSave || 0), units = {}, out = [];
     var growth = Math.max(0, 1 + (+o.etfReturn || 0) / 100), n = Math.max(0, Math.min(MAX, Math.round(o.months)));
     var items = (data.items || []).filter(function (it) { return T[it.type]; }).map(function (it) {
-      var v = V().value(it, today, o.fx); return { type: it.type, now: isFinite(v) ? v : +it.value || 0, step: stepper(it, today, o.fx, growth) };
+      var v = V().value(it, today, o.fx); return { type: it.type, now: isFinite(v) ? v : +it.value || 0, step: stepper(it, today, o.fx, growth, o.plan, data.items) };
     });
     CASES.forEach(function (c) { units[c] = +o.btc || 0; });
     for (var k = 0; k <= n; k++) {
