@@ -1,13 +1,16 @@
-/* DCA-Plan (monatlicher Sparplan) – reine Rechenlogik (ohne DOM). */
+/* DCA-Plan (monatlicher Sparplan) – reine Rechenlogik (ohne DOM).
+   Bitcoin und ETF laufen nebeneinander, jeder mit eigener Rate. btc, invested, valueEnd, avgPrice und startValue im Ergebnis meinen nur Bitcoin,
+   etf nur den ETF, total beide zusammen. Ohne ETF ist total gleich Bitcoin. Der ETF wächst mit fester Rendite, auch in der Vergangenheit. */
 (function (root) {
   var BN = root.BN = root.BN || {}; BN.calc = BN.calc || {};
 
   var DEFAULTS = {
     rate: 500, startMonth: 1, startYear: null, years: 10, startBtc: 0, startAmount: 0, increase: 0,
     goalBtc: 0,                      // Sparziel in BTC (0 = aus)
+    etfSave: 0, etf: 0, etfReturn: 5, // ETF-Sparplan daneben: Rate pro Monat, Depot zum Start, Rendite % p. a. (wie FIRE und Haushaltsplan)
     spOn: true, spReturn: 10,        // Vergleich S&P 500 (Rendite % p. a.)
     model: "cycle", cur: "EUR",
-    events: [],          // [{type:'pause'|'rate'|'buy', year, to, amount}]
+    events: [],          // [{type:'pause'|'rate'|'buy'|'etfRate'|'etfBuy', year, to, amount}]
     custom: null, crashes: null
   };
   var MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -38,6 +41,7 @@
     var P = monthPricer(opt, y0, yEndDate, fx);
     var ev = I.events || [], inc = (+I.increase || 0) / 100;
     var spOn = !!I.spOn, spM = Math.pow(1 + (+I.spReturn || 0) / 100, 1 / 12), sp = 0;
+    var etfOn = usesEtf(I), etfM = Math.pow(1 + (+I.etfReturn || 0) / 100, 1 / 12), etfStart = +I.etf || 0, etf = etfStart, etfInv = 0;
     var goal = +I.goalBtc || 0, goalYear = null;
     var btc = +I.startBtc || 0, invested = 0, bought = 0, rows = [], row = null;
     var startPrice = P(y0, mo0), startValue = btc * startPrice;
@@ -50,12 +54,12 @@
       var d = m.jan1(y + 1);
       return d <= today ? m.histUSD(d) * fx : m.spot(I.cur);
     }
-    function rateFor(t, y) { // Sparrate in Monat t (Kalenderjahr y)
-      var base = +I.rate, from = -Infinity, k = Math.floor(t / 12);
+    function rateFor(t, y, start, type) { // Sparrate in Monat t (Kalenderjahr y); type = Ereignis, das sie ändert
+      var base = +start || 0, from = -Infinity, k = Math.floor(t / 12);
       for (var j = 0; j < ev.length; j++) {
         var e = ev[j];
         if (e.type === "pause" && y >= +e.year && y <= +(e.to || e.year)) return 0;
-        if (e.type === "rate" && y >= +e.year && +e.year >= from) { base = +e.amount; from = +e.year; k = Math.max(0, y - Math.max(+e.year, y0)); }
+        if (e.type === type && y >= +e.year && +e.year >= from) { base = +e.amount; from = +e.year; k = Math.max(0, y - Math.max(+e.year, y0)); }
       }
       return base * Math.pow(1 + inc, k);
     }
@@ -64,7 +68,9 @@
       var vp = valuePrice(row.year, isEnd);
       row.btc = btc; row.invested = invested; row.valuePrice = vp; row.value = btc * vp; row.sp = sp;
       row.avgPrice = row.boughtBtc > 0 ? row.deposit / row.boughtBtc : 0;
-      row.multiple = (invested + startValue) > 0 ? row.value / (invested + startValue) : 0;
+      row.etf = etf * etfM; row.etfInvested = etfInv;   // ein Monat Rendite nach der letzten Einzahlung = Stand am 1. des Folgemonats
+      row.total = row.value + row.etf; row.totalCapital = invested + startValue + etfInv + etfStart;
+      row.multiple = row.totalCapital > 0 ? row.total / row.totalCapital : 0;
       if (goal > 0 && goalYear == null && btc >= goal - 1e-12) goalYear = row.year;
       rows.push(row);
     }
@@ -72,21 +78,28 @@
       var idx = mo0 + t, y = y0 + Math.floor(idx / 12), mo = idx % 12;
       if (!row || row.year !== y) {
         closeRow(false);
-        row = { year: y, deposit: 0, boughtBtc: 0, oneOff: 0, paused: false, months: 0, phase: phaseLabel(I, y, cy) };
+        row = { year: y, deposit: 0, boughtBtc: 0, oneOff: 0, etfDeposit: 0, etfOneOff: 0, paused: false, months: 0, phase: phaseLabel(I, y, cy) };
       }
-      var p = P(y, mo), amt = rateFor(t, y);
-      if (amt === 0) row.paused = true;
+      var p = P(y, mo), amt = rateFor(t, y, I.rate, "rate"), eAmt = etfOn ? rateFor(t, y, I.etfSave, "etfRate") : 0;
+      if (amt === 0 && eAmt === 0) row.paused = true;
       if (t === 0 && +I.startAmount > 0) { amt += +I.startAmount; row.oneOff += +I.startAmount; }
       // Einmalkauf: im ersten Planmonat des Jahres
-      if (t === 0 || mo === 0) for (var j = 0; j < ev.length; j++) if (ev[j].type === "buy" && +ev[j].year === y) { amt += +ev[j].amount; row.oneOff += +ev[j].amount; }
-      if (spOn) sp = t === 0 ? startValue : sp * spM;    // S&P: startet mit dem Wert des Startbestands; dann je Monat erst Rendite, dann Einzahlung
+      if (t === 0 || mo === 0) for (var j = 0; j < ev.length; j++) {
+        if (+ev[j].year !== y) continue;
+        if (ev[j].type === "buy") { amt += +ev[j].amount; row.oneOff += +ev[j].amount; }
+        if (ev[j].type === "etfBuy") { eAmt += +ev[j].amount; row.etfOneOff += +ev[j].amount; }
+      }
+      if (spOn) sp = t === 0 ? startValue + etfStart : sp * spM;    // S&P: startet mit dem Wert des Startbestands (Bitcoin und ETF); dann je Monat erst Rendite, dann Einzahlung
       if (amt > 0) { var b = amt / p; btc += b; bought += b; invested += amt; row.deposit += amt; row.boughtBtc += b; if (spOn) sp += amt; }
+      if (t > 0) etf *= etfM;                            // wie beim S&P: erst Rendite, dann Einzahlung
+      if (eAmt > 0) { etf += eAmt; etfInv += eAmt; row.etfDeposit += eAmt; if (spOn) sp += eAmt; }
       row.months++;
       if (p < minP) minP = p; if (p > maxP) maxP = p;
     }
     if (spOn) sp *= spM;                                 // letzter Monat bis zum Enddatum
     closeRow(true);
     var last = rows[rows.length - 1], endPrice = last.valuePrice, valueEnd = btc * endPrice, capital = invested + startValue;
+    var etfEnd = last.etf, total = last.total, totalCap = last.totalCapital;
     return {
       input: I, rows: rows, startYear: y0, endYear: last.year, startMonth: mo0 + 1,
       endDate: { year: yEndDate, month: moEnd + 1 }, endInPast: endInPast, startsInPast: m.daysSince(Date.UTC(y0, mo0, 1)) <= today,
@@ -95,14 +108,19 @@
       avgPrice: bought > 0 ? invested / bought : 0, multiple: capital > 0 ? valueEnd / capital : 0,
       gain: valueEnd - capital, minPrice: minP, maxPrice: maxP,
       goal: goal, goalYear: goalYear,
-      sp: spOn ? { on: true, rate: +I.spReturn || 0, value: sp, diff: valueEnd - sp } : { on: false },
-      ok: valueEnd > capital
+      sp: spOn ? { on: true, rate: +I.spReturn || 0, value: sp, diff: total - sp } : { on: false },
+      etf: { on: etfOn, rate: +I.etfReturn || 0, start: etfStart, invested: etfInv, capital: etfInv + etfStart, value: etfEnd, gain: etfEnd - etfInv - etfStart },
+      total: { invested: invested + etfInv, start: startValue + etfStart, capital: totalCap, value: total, gain: total - totalCap, multiple: totalCap > 0 ? total / totalCap : 0 },
+      ok: total > totalCap
     };
+  }
+  function usesEtf(I) {
+    return +I.etfSave > 0 || +I.etf > 0 || (I.events || []).some(function (e) { return (e.type === "etfRate" || e.type === "etfBuy") && +e.amount > 0; });
   }
   function phaseLabel(I, y, cy) {
     if (y <= cy) return "Historie";
     return I.model === "cycle" ? (y > cy + 1 ? BN.model.phase(y) : "Start") : I.model === "median" ? "Median" : "Unteres Band";
   }
 
-  BN.calc.dca = { DEFAULTS: DEFAULTS, MONTHS: MONTHS, run: run, monthPricer: monthPricer };
+  BN.calc.dca = { DEFAULTS: DEFAULTS, MONTHS: MONTHS, run: run, usesEtf: usesEtf, monthPricer: monthPricer };
 })(typeof window !== "undefined" ? window : globalThis);
