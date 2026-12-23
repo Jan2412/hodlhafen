@@ -191,7 +191,7 @@
     },
     whatif: [
       { id: "floor", label: function (I) { return "Kurs fällt im Korrekturjahr (" + BN.model.nextCorrectionYear((I.startYear || BN.model.currentYear() + 1)) + ") aufs untere Band"; },
-        apply: function (I) { var y = BN.model.nextCorrectionYear(I.startYear || BN.model.currentYear() + 1), ov = Object.assign({}, I.overrideUSD || {}); var J = Object.assign({}, I); J.crashes = (I.crashes || []).concat([{ year: y, depth: 1 - BN.model.fairUSD(BN.model.jan1(y)) * BN.model.PL.floor / BN.model.priceUSD(y, { model: I.model, custom: I.custom }), recovery: 1 }]); return J; } },
+        apply: function (I) { var y = BN.model.nextCorrectionYear(I.startYear || BN.model.currentYear() + 1); return Object.assign({}, I, { crashes: (I.crashes || []).concat([BN.model.floorCrash(y, { model: I.model, custom: I.custom })]) }); } },
       { id: "rate2", label: function (I) { return "Zinsen 2 Punkte höher (" + F.num(I.rate + 2, 1) + " %)"; }, apply: function (I) { return Object.assign({}, I, { rate: I.rate + 2 }); } }
     ],
     events: [

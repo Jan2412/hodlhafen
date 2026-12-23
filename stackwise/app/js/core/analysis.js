@@ -174,17 +174,14 @@
     }
     return rows;
   }
-  /* Bitcoin wie DCA-Plan: Monatskäufe ab Januar startYear zum Modellkurs des Jahres (1.1.); Wert im Planjahr y
-     = BTC × Kurs am 1.1. dieses Jahres – dieselbe Konvention wie BN.calc.dca (Endwert = BTC × Kurs 1.1. des letzten Sparjahres). */
-  function btcPath(rate, years, startYear, opt, cur, start) {
-    var m = M(), fx = m.fx(cur), P = BN.calc.dca.monthPricer(opt, startYear, startYear + years + 1, fx), btc = 0, dep = 0, rows = [];
-    var cy = m.currentYear(), spot = (opt && opt.override && opt.override[cy] != null ? opt.override[cy] : m.D.spot.USD) * fx;
-    if (start > 0) { btc = start / (startYear === cy ? spot : P(startYear, 0)); dep = start; }
+  /* Bitcoin wie DCA-Plan: Monatskäufe zum Modellkurs des Jahres (1.1.), im laufenden Jahr zum heutigen Kurs. Die erste Rate kommt im nächsten Monat,
+     so zählen nur Monate, die wirklich noch kommen. Planjahr k endet nach 12·k Raten im Jahr cy + k und wird zu dessen Kurs am 1.1. bewertet. */
+  function btcPath(rate, years, opt, cur, start) {
+    var m = M(), cy = m.currentYear(), mo0 = m.D.today.getUTCMonth() + 1, P = BN.calc.dca.monthPricer(opt, cy, cy + years + 1, m.fx(cur));
+    var btc = start > 0 ? start / P.year(cy) : 0, dep = start || 0, rows = [];
     for (var k = 1; k <= years; k++) {
-      var y = startYear + k - 1;
-      // laufendes Jahr: alle zwölf Raten ab heute zum aktuellen Kurs (vergangene Monate zählen nicht)
-      for (var mo = 0; mo < 12; mo++) { btc += rate / (y === cy ? spot : P(y, mo)); dep += rate; }
-      var px = y === cy ? spot : P.year(y);
+      for (var mo = 0; mo < 12; mo++) { btc += rate / P(cy, mo0 + 12 * (k - 1) + mo); dep += rate; }
+      var px = P.year(cy + k);
       rows.push({ k: k, deposit: dep, bonus: 0, value: btc * px, btc: btc, price: px });
     }
     return rows;
@@ -208,7 +205,7 @@
   }
 
   function compare(inp, priceOverride) {
-    var m = M(), I = Object.assign({}, VDEFAULTS, inp), cy = m.currentYear(), y0 = cy;   // Start im laufenden Jahr (erste Rate zum heutigen Kurs)
+    var m = M(), I = Object.assign({}, VDEFAULTS, inp), cy = m.currentYear(), y0 = cy + 1, mo1 = m.D.today.getUTCMonth() + 1;   // erste Rate im nächsten Monat; Planjahr k endet im Jahr cy + k
     var n = Math.max(1, Math.min(50, Math.round(+I.years || 1))), rate = Math.max(0, +I.rate || 0), start = Math.max(0, +I.start || 0), cur = I.cur || "EUR";
     var allowed = COUNTRY_PATHS[I.country] || COUNTRY_PATHS.other;
     var ids = (I.paths || []).filter(function (id) { return allowed.indexOf(id) >= 0; });
@@ -216,7 +213,7 @@
     var infl = I.real ? (+I.inflation || 0) / 100 : 0;
     function ret(id) { var r = I.ret && I.ret[id] != null ? +I.ret[id] : PRODUCTS[id].ret; return isFinite(r) ? r : 0; }
     var btcRows = null;
-    function getBtc(r, st) { return btcPath(r, n, y0, opt, cur, st); }
+    function getBtc(r, st) { return btcPath(r, n, opt, cur, st); }
     var out = ids.map(function (id) {
       var P = PRODUCTS[id], rows, extra = {};
       if (P.kind === "btc") rows = btcRows = getBtc(rate, start);
@@ -242,7 +239,7 @@
         bonusText: P.bonusText || null, rows: rows, final: last.shown, finalNominal: last.value, deposit: last.deposit, bonus: last.bonus, multiple: last.deposit > 0 ? last.value / last.deposit : 0 }, { extra: extra });
     });
     var ranking = out.slice().sort(function (a, b) { return b.final - a.final; });
-    return { input: I, startYear: y0, endYear: y0 + n - 1, valueDate: (y0 + n - 1) + "-01-01", years: n, paths: out, ranking: ranking,
+    return { input: I, first: { year: mo1 > 11 ? cy + 1 : cy, month: mo1 % 12 + 1 }, endYear: cy + n, valueDate: (cy + n) + "-01-01", years: n, paths: out, ranking: ranking,
       btc: out.find(function (p) { return p.id === "btc"; }) || null, start: start, deposits: start + rate * 12 * n, ok: true };
   }
 

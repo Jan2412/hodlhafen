@@ -1,3 +1,11 @@
+## 1.34.0
+
+- FIRE-Rechner und Entnahmeplan: Dein Bedarf gilt jetzt in heutiger Kaufkraft und steigt ab heute mit der Inflation, wie im Haushaltsplan. Bisher galt er in Geld des ersten Rentenjahrs, und im Entnahmeplan war die Inflation ausgeschaltet. Deine Ergebnisse fallen dadurch schlechter aus: Im FIRE-Beispiel mit 2 % Inflation brauchst du 107 statt 72 € Sparrate im Monat. Beides lässt sich in den Rechnern umstellen. Gespeicherte Pläne rechnen wie bisher.
+- Altersvorsorge-Vergleich: Das laufende Jahr zählt nicht mehr mit zwölf Raten zum heutigen Kurs. Die erste Rate kommt im nächsten Monat, und bewertet wird im letzten Jahr der Laufzeit, wie im DCA-Plan. Bitcoin fällt dadurch deutlich niedriger aus: 500 € im Monat über 20 Jahre ergeben im Beispiel rund 2,0 statt 3,3 Mio. €. Die anderen Sparformen ändern sich nicht.
+- Behoben: „Kurs fällt im Korrekturjahr aufs untere Band“ rechnete in Buy. Borrow. Die. und im Entnahmeplan mit einem zu hohen Kurs, im Beispiel 129.000 statt 98.000 € im Jahr 2030. Das Ergebnis sah dadurch zu gut aus.
+- FIRE-Rechner: Beim Einstandskurs deiner Bitcoin stand ein Beispielwert von 30.000 €, der mitrechnete, sobald auf deinen Bestand Steuern anfallen. Jetzt ist das Feld leer, und ohne Angabe zählt wie im Entnahmeplan der ganze Erlös als Gewinn. Hast du selbst genau 30.000 € eingetragen, trag den Wert bitte noch einmal ein.
+- FIRE-Rechner, Österreich: Dein Bestand gilt nur noch als steuerfreier Altbestand, wenn du es angibst. Bisher war das voreingestellt.
+
 ## 1.33.0
 
 - Haushaltsplan mit Partner: Es gibt nur noch eine Eingabe für den gemeinsamen Ruhestand, dein Alter zu diesem Zeitpunkt. Daneben stehen das Jahr und wie alt dein Partner dann ist. Bisher hattet ihr zwei Angaben, und der Ruhestand begann mit der späteren.

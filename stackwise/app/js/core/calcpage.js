@@ -128,9 +128,11 @@
 
   // Eingaben aus älteren Versionen auf den heutigen Stand bringen
   function upgrade(cfg, I) { return cfg.calc.upgrade ? cfg.calc.upgrade(I) : I; }
+  // Ohne geöffneten Plan bekommen laufende Eingaben auch geänderte Voreinstellungen (calc.renew), gespeicherte Pläne rechnen wie bisher
+  function current(cfg, I) { return cfg.calc.renew && !BN.store.get("plan:" + cfg.id, null) ? cfg.calc.renew(I) : upgrade(cfg, I); }
 
   function load(cfg) {
-    var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, upgrade(cfg, BN.store.get("in:" + cfg.id, {}))));
+    var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, current(cfg, BN.store.get("in:" + cfg.id, {}))));
     BN.holding.apply(cfg.id, I);
     var pre = BN.store.get("prefill:" + cfg.id, null);
     if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); Object.keys(pre).forEach(function (k) { BN.holding.mark(cfg.id, I, k); }); BN.store.set("in:" + cfg.id, I); }
@@ -618,7 +620,7 @@
     cmpCss();
     var SC = cfg.scenario || null, F = BN.fmt, colors = ["btc", "blue", "teal", "violet"];
     var saved = BN.store.get("cmp:" + cfg.id, null) || [];
-    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: upgrade(cfg, v.I) }); }));
+    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: current(cfg, v.I) }); }));
     var tab = startTab || (V.length > 1 ? "duel" : SC ? "best" : "duel"), L = 0, R = Math.min(1, V.length - 1), editing = null, goalId = null, mixShare = 0.5;
     var body = h("div");
     var cur = function (I) { return Object.assign({}, I, { cur: BN.state.cur }); };
@@ -796,7 +798,8 @@
       var I0 = cur(V[0].I), B = BN.calc.bbd, E = BN.calc.entnahme, bbdIn = Object.assign({}, B.DEFAULTS, BN.store.get("in:bbd", {}));
       var y0 = I0.startYear || BN.model.currentYear() + 1;
       var common = { startYear: y0, years: I0.years, model: I0.model, custom: I0.custom, cur: I0.cur };
-      var loan = function (btc, inc, extra) { return B.run(Object.assign({}, bbdIn, common, { btc: btc, income: inc, inflation: I0.inflationOn ? I0.inflation : 0, events: [], overrides: {}, reinvestMode: "off", wealthTax: false }, extra || {})); };
+      var f0 = E.run(I0).startDefl;   // Bedarf in heutiger Kaufkraft: beim Start schon um die Inflation gestiegen
+      var loan = function (btc, inc, extra) { return B.run(Object.assign({}, bbdIn, common, { btc: btc, income: inc * f0, inflation: I0.inflationOn ? I0.inflation : 0, events: [], overrides: {}, reinvestMode: "off", wealthTax: false }, extra || {})); };
       var sell = function (btc, need, extra) { return E.run(Object.assign({}, I0, { btc: btc, need: need, tranchesOn: false }, extra || {})); };
       // Mischung: so viel Bitcoin zum Verkaufen, dass der Verkaufsteil genau bis zum Ende reicht
       var s = mixShare, needS = I0.need * s, lo = 0, hi = I0.btc;
@@ -820,7 +823,7 @@
       var bN = bestOf("net", 1), bC = bestOf("cost", -1), bBtc = bestOf("btc", 1);
       var pays = bbdIn.payMode === "pay", other = bbdIn.interestFrom === "other";
       var box = h("section", { class: "card" });
-      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need) + " im Jahr ab " + y0 + ", " + I0.years + " Jahre, " + BN.model.MODELS.find(function (m) { return m.id === I0.model; }).label + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (!pays ? "anwachsend" : other ? "jährlich aus anderem Einkommen gezahlt" : "jährlich aus der Auszahlung gezahlt") + ") aus dem BBD-Rechner."]));
+      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need * f0) + " im Jahr ab " + y0 + (I0.inflationOn ? " (steigt mit der Inflation)" : "") + ", " + I0.years + " Jahre, " + BN.model.MODELS.find(function (m) { return m.id === I0.model; }).label + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (!pays ? "anwachsend" : other ? "jährlich aus anderem Einkommen gezahlt" : "jährlich aus der Auszahlung gezahlt") + ") aus dem BBD-Rechner."]));
       box.appendChild(h("div", { class: "sc-3" }, [
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Verkaufen · Entnahmeplan"]), h("small", {}, ["Du verkaufst jedes Jahr so viel Bitcoin, wie du brauchst. Keine Schulden, kein Margin Call. Steuern je nach Land und Haltefrist."])]),
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Beleihen · Buy. Borrow. Die."]), h("small", {}, ["Du behältst alle Bitcoin und lebst von einem Kredit. " + (!pays ? "Zinsen wachsen mit" : other ? "Die Zinsen zahlst du zusätzlich aus anderem Einkommen" : "Die Zinsen gehen von der Auszahlung ab") + ", im Crash steigt der LTV. Dafür bleibt der ganze Bestand."])]),

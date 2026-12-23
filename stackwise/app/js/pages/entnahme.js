@@ -5,13 +5,16 @@
   var tranchesActive = function (I) { return !!(I.tranchesOn && I.tranches && I.tranches.length); };
   var totalBtc = function (I) { return tranchesActive(I) ? I.tranches.reduce(function (s, t) { return s + (+t.btc || 0); }, 0) : I.btc; };
 
+  // Kaufkraft, in der Bedarf und „real“ gelten
+  var base = function (I, y) { return I.needBase === "start" ? "Kaufkraft " + y : "heutiger Kaufkraft"; };
+
   // „Reicht bis“ als Zahl: reicht es über die ganze Laufzeit, zählt das Laufzeitende
   function reachN(r) { return r.reachYear == null ? r.startYear - 1 : r.reachYear; }
 
   BN.calcPage({
     id: "entnahme", title: "Entnahmeplan", group: "Strategien",
     lead: "Von Bitcoin leben: Jedes Jahr verkaufst du so viel, wie du nach Steuern brauchst. Wie lange reicht dein Bestand?",
-    help: "<p>Am 1. Januar jedes Jahres verkauft der Plan so viel Bitcoin, dass nach Steuern genau dein Netto-Bedarf übrig bleibt. Steigt der Kurs, reicht ein kleinerer Teil deines Bestands – fällt er, musst du mehr verkaufen.</p>" +
+    help: "<p>Am 1. Januar jedes Jahres verkauft der Plan so viel Bitcoin, dass nach Steuern genau dein Netto-Bedarf übrig bleibt. Den Bedarf gibst du in heutiger Kaufkraft an, er steigt jedes Jahr mit der Inflation. Unter „Inflation“ kannst du das ändern oder abschalten. Steigt der Kurs, reicht ein kleinerer Teil deines Bestands – fällt er, musst du mehr verkaufen.</p>" +
       "<p><b>Steuern (vereinfacht):</b> Deutschland – Gewinne aus Bitcoin, die du länger als ein Jahr hältst, sind steuerfrei. Bei kürzerer Haltedauer gilt die Freigrenze von 1.000 € Gewinn pro Jahr: Liegt der Gewinn darunter, ist er frei, erreicht er sie, wird der <i>ganze</i> Gewinn versteuert. Weil der Plan am 1.1. verkauft, gilt ein Kauf als über ein Jahr alt, wenn das Kaufjahr mindestens zwei Jahre vor dem Verkaufsjahr liegt. Ohne Angaben zum Kauf geht der Plan davon aus, dass dein Bestand schon länger als ein Jahr liegt. " +
       "Österreich – 27,5 % auf den Gewinn, Altbestand (gekauft vor dem 1.3.2021) frei. Schweiz – privat steuerfrei. USA – vereinfacht 15 % auf den Gewinn. Andere Länder – eigener Satz auf den Gewinn. Ohne Einstandskurs zählt außerhalb Deutschlands der ganze Erlös als Gewinn (vorsichtig gerechnet).</p>" +
       "<p>Mit Kaufposten (Tranchen) verkauft der Plan die ältesten zuerst (FIFO) und prüft für jeden Posten die Haltefrist.</p>",
@@ -25,14 +28,14 @@
     },
     sentence: function (I) {
       var s = tranchesActive(I) ? ["Ich habe " + F.btc(totalBtc(I), 4) + " in Kaufposten"] : ["Ich habe ", { f: "btc" }];
-      return s.concat([" und brauche ab ", { f: "startYear" }, " jedes Jahr ", { f: "need" }, " netto zum Leben, ", { f: "years" }, " lang" ].concat(I.inflationOn ? [". Mein Bedarf steigt jährlich um ", { f: "inflation" }] : [" (ohne Inflation)"]).concat([". Steuerland: ", { f: "country" }, "."]));
+      return s.concat([" und brauche ab ", { f: "startYear" }, " jedes Jahr ", { f: "need" }, " netto zum Leben" + (I.inflationOn && I.needBase !== "start" ? " (heutige Kaufkraft), " : ", "), { f: "years" }, " lang" ].concat(I.inflationOn ? [". Mein Bedarf steigt jährlich um ", { f: "inflation" }] : [" (ohne Inflation)"]).concat([". Steuerland: ", { f: "country" }, "."]));
     },
     fields: function (I) {
       var cy = BN.model.currentYear();
       return [
         { label: "Grunddaten", items: [
           { id: "btc", mine: true, label: "Bitcoin-Bestand", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return !tranchesActive(I); } },
-          { id: "need", label: "Jahresbedarf netto", type: "money", min: 0, help: "Was du nach Steuern zum Leben brauchst, in Kaufkraft des Startjahrs." },
+          { id: "need", label: "Jahresbedarf netto", type: "money", min: 0, help: "Was du nach Steuern zum Leben brauchst. Kreditraten, Krankenversicherung und Rücklagen gehören dazu." },
           { id: "startYear", label: "Startjahr", type: "year", min: cy, max: cy + 40 },
           { id: "years", label: "Laufzeit", type: "num", suffix: "Jahre", min: 1, max: 60 }
         ] },
@@ -49,7 +52,8 @@
         { label: "Inflation", inSimple: true, open: false, sub: function (I) { return I.inflationOn ? F.num(I.inflation, 1) + " % pro Jahr" : "aus"; }, items: [
           { id: "inflationOn", label: "Inflation einrechnen (Bedarf steigt jedes Jahr)", type: "check" },
           { id: "inflation", label: "Bedarf steigt jährlich um", type: "pct", dec: 1, min: 0, max: 20, show: function (I) { return I.inflationOn; } },
-          { id: "realTerms", label: "Netto in Kaufkraft des Startjahrs zeigen", type: "check", show: function (I) { return I.inflationOn; } }
+          { id: "needBase", label: "Bedarf gilt in Kaufkraft", type: "seg", options: [{ v: "today", l: "von heute" }, { v: "start", l: "des Startjahrs" }], show: function (I) { return I.inflationOn; } },
+          { id: "realTerms", label: "Netto in " + (I.needBase === "start" ? "Kaufkraft des Startjahrs" : "heutiger Kaufkraft") + " zeigen", type: "check", show: function (I) { return I.inflationOn; } }
         ] },
         { label: "Kaufposten (Tranchen)", pro: true, open: false, items: [
           { id: "tranchesOn", label: "Mit einzelnen Kaufposten rechnen (FIFO, Haltefrist je Posten)", type: "check", help: "Die Posten bearbeitest du unten im Abschnitt „Deine Kaufposten“." }
@@ -72,7 +76,7 @@
     kpis: function (r, I) {
       var defl = I.inflationOn && I.inflation > 0;
       return [
-        { label: "Netto gesamt", value: F.money(r.totals.net), sub: defl ? F.money(r.totals.netReal) + " in Kaufkraft " + r.startYear : null },
+        { label: "Netto gesamt", value: F.money(r.totals.net), sub: defl ? F.money(r.totals.netReal) + " in " + base(I, r.startYear) : null },
         { label: "Steuern gesamt", value: F.money(r.totals.tax + r.totals.wealthTax), sub: r.totals.wealthTax > 0 ? "davon Vermögenssteuer " + F.money(r.totals.wealthTax) : r.totals.gross > 0 ? F.pct(r.totals.tax / r.totals.gross) + " der Verkäufe" : null },
         { label: "Bitcoin " + r.endYear, value: F.btc(r.totals.btcLeft), sub: "Wert " + F.money(r.totals.valueLeft) },
         { label: "Reicht bis", value: r.reachYear == null ? "–" : String(r.reachYear), sub: r.ok ? "Laufzeitende" : "Laufzeit bis " + r.endYear, tone: r.ok ? "good" : "bad" }
@@ -113,7 +117,7 @@
       var years = r.rows.map(function (x) { return x.year; }), ui = BN.ui;
       var money = function (c) { return c.dataset.label + ": " + F.money(c.parsed.y); };
       var bars = [
-        { label: I.realTerms ? "Netto (Kaufkraft " + r.startYear + ")" : "Netto", data: r.rows.map(function (x) { return I.realTerms ? x.cash : x.net; }), backgroundColor: ui.col("good"), stack: "s" },
+        { label: I.realTerms ? "Netto (in " + base(I, r.startYear) + ")" : "Netto", data: r.rows.map(function (x) { return I.realTerms ? x.cash : x.net; }), backgroundColor: ui.col("good"), stack: "s" },
         { label: "Steuer auf Gewinne", data: r.rows.map(function (x) { return x.tax; }), backgroundColor: ui.col("bad"), stack: "s" }
       ];
       if (I.wealthTax) bars.splice(1, 0, { label: "Vermögenssteuer", data: r.rows.map(function (x) { return x.wealthTax; }), backgroundColor: ui.col("violet"), stack: "s" });
@@ -141,7 +145,7 @@
         { id: "gross", label: "Brutto", fmt: function (x) { return F.money(x.gross); } },
         { id: "tax", label: "Steuer", fmt: function (x) { return F.money(x.tax); } },
         { id: "net", label: "Netto", fmt: function (x) { return F.money(x.net); } },
-        { id: "cash", label: "Netto (Kaufkraft Start)", fmt: function (x) { return F.money(x.cash); }, def: false },
+        { id: "cash", label: "Netto (in " + base(I, r.startYear) + ")", fmt: function (x) { return F.money(x.cash); }, def: false },
         { id: "sold", label: "Verkauft", fmt: function (x) { return F.num(x.sold, 4) + " BTC"; } },
         { id: "taxFree", label: "davon steuerfrei", fmt: function (x) { return F.money(x.taxFree); } },
         { id: "btc", label: "Verbleibend", fmt: function (x) { return F.num(x.btc, 4) + " BTC"; } },
@@ -152,14 +156,14 @@
     },
     whatif: [
       { id: "floor", label: function (I) { return "Kurs fällt im Korrekturjahr (" + BN.model.nextCorrectionYear(y0(I)) + ") aufs untere Band"; },
-        apply: function (I) { var y = BN.model.nextCorrectionYear(y0(I)), J = Object.assign({}, I); J.crashes = (I.crashes || []).concat([{ year: y, depth: Math.max(0, 1 - BN.model.fairUSD(BN.model.jan1(y)) * BN.model.PL.floor / BN.model.priceUSD(y, { model: I.model, custom: I.custom })), recovery: 1 }]); return J; } },
+        apply: function (I) { return Object.assign({}, I, { crashes: (I.crashes || []).concat([BN.model.floorCrash(BN.model.nextCorrectionYear(y0(I)), { model: I.model, custom: I.custom })]) }); } },
       { id: "need10", label: function (I) { return "Bedarf 10 % höher (" + F.money(I.need * 1.1) + ")"; }, apply: function (I) { return Object.assign({}, I, { need: I.need * 1.1 }); } }
     ],
     events: [
-      { type: "teilzeit", label: "Teilzeit-Phase (geringerer Bedarf)", range: true, amountLabel: "Bedarf pro Jahr", hint: "Betrag in Kaufkraft des Startjahrs – z. B. weil du nebenbei noch verdienst.", defAmount: 20000 },
+      { type: "teilzeit", label: "Teilzeit-Phase (geringerer Bedarf)", range: true, amountLabel: "Bedarf pro Jahr", hint: "Betrag in derselben Kaufkraft wie dein Bedarf – z. B. weil du nebenbei noch verdienst.", defAmount: 20000 },
       { type: "ausgabe", label: "Einmalige Ausgabe", range: false, amountLabel: "Betrag", hint: "z. B. Auto, Renovierung – wird zusätzlich netto entnommen." },
       { type: "einnahme", label: "Einmalige Einnahme", range: false, amountLabel: "Betrag", hint: "z. B. Erbschaft – deckt zuerst den Bedarf dieses Jahres, der Rest wird in Bitcoin angelegt." },
-      { type: "bedarf", label: "Anderer Bedarf ab Jahr", range: false, amountLabel: "neuer Bedarf pro Jahr", hint: "Gilt ab diesem Jahr dauerhaft (Kaufkraft des Startjahrs)." }
+      { type: "bedarf", label: "Anderer Bedarf ab Jahr", range: false, amountLabel: "neuer Bedarf pro Jahr", hint: "Gilt ab diesem Jahr dauerhaft, in derselben Kaufkraft wie dein Bedarf." }
     ],
     stress: {
       rule: "Grün heißt: Dein Bitcoin reicht bis zum Ende der Laufzeit.",
