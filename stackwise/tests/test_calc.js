@@ -715,6 +715,40 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(st().over && st().due === "2025-12", "Aufgabe: überfällig"); A.check(t, T); ok(st().now && st().due === "2026-12", "Aufgabe: nächstes Jahr"); A.check(t, T); A.check(t, T); ok(st().done, "Aufgabe: nach dem letzten Mal erledigt");
   A.uncheck(t); ok(!st().done && st().due === "2027-12", "Aufgabe: Abhaken zurückgenommen"); A.uncheck(t); A.uncheck(t); ok(t.done === null, "Aufgabe: ganz zurück");
   const o = { id: "o" }; A.check(o, T); ok(A.task(o, T).done, "Aufgabe ohne Termin"); A.uncheck(o); ok(!A.task(o, T).done, "Aufgabe wieder offen");
+
+  // Abgleich
+  const day = d => new Date(d + "T12:00:00Z"), buy = (m, fiat, o) => Object.assign({ id: "spq-" + m, date: m + "-04", type: "buy", units: 1, fiat, plan: "q" }, o);
+  const R = A.clean({ pots: [
+    { id: "a", use: "anlegen", item: "e", rates: [r("2027-01", "2027-02", 100), r("2027-03", null, 500)] },
+    { id: "b", use: "kredit", item: "g", rates: [r("2027-01", null, 200)] },
+    { id: "c", use: "ruecklage", item: "k", rates: [r("2027-01", "2027-02", 600)] },
+    { id: "d", use: "ausgabe", rates: [r("2027-02", null, 50)] }] });
+  const e = { id: "e", type: "etf", lastPrice: 999, plan: { id: "q", amount: 100, day: 1, start: "2027-01", last: "2027-02", steps: [{ from: "2027-03", amount: 500 }] }, txs: [buy("2027-01", 100), buy("2027-02", 100, { date: "2027-03-01" }), { id: "x", date: "2027-02-10", type: "buy", units: 1, fiat: 30 }] };
+  const g = { id: "g", type: "etf", txs: [{ id: "y", date: "2027-01-05", type: "buy", units: 1, fiat: 150 }, { id: "z", date: "2027-01-20", type: "sell", units: 1, fiat: 90 }] };
+  const k = { id: "k", type: "konto", value: 1000, rate: 3, credit: "month", date: "2026-12-20" }, its = [e, g, k, loan];
+  const rv = (m, d, x) => A.review(R, x || its, m, day(d)), row = (v, id) => v.rows.find(x => x.pot.id === id);
+  ok(!A.reviewMonths(R, T).length && A.planned(R) === "2027-01" && A.planned(A.clean({ pots: [{ id: "n" }] })) === null && A.reviewMonths(R, day("2027-03-02")).join() === "2027-01,2027-02,2027-03" && !rv("2026-12", "2027-03-02").rows.length, "Abgleich: beginnt mit dem Plan, vorher nichts");
+  let v = rv("2027-01", "2027-03-02");
+  ok(row(v, "a").have === 100 && row(v, "a").auto === 100 && !row(v, "a").seen && v.check === 1 && !v.running, "Abgleich: Sparplan-Kauf gezählt, aber ungeprüft", v);
+  ok(row(v, "b").have === 150 && row(v, "b").sold === 90 && row(v, "b").auto === 0, "Abgleich: Verkauf mindert die Einzahlung nicht", row(v, "b"));
+  ok(row(v, "c").have === null && row(v, "c").why === "stand" && v.missing === 1 && v.have === 250 && v.known === 300 && v.plan === 900 && !row(v, "d"), "Abgleich: ohne Kontostand offen statt 0", v);
+  R.pots[0].seen["2027-01"] = 100; ok(rv("2027-01", "2027-03-02").check === 0, "Abgleich: geprüft"); R.pots[0].seen["2027-01"] = 90; ok(rv("2027-01", "2027-03-02").check === 1, "Abgleich: geänderte Buchung gilt wieder als ungeprüft");
+  v = rv("2027-02", "2027-03-02");
+  ok(row(v, "a").have === 130 && row(v, "a").auto === 100 && row(v, "b").why === "buchung" && row(v, "d").why === "link", "Abgleich: Kauf zählt im fälligen Monat, fehlende Buchung bleibt offen", v);
+  v = rv("2027-03", "2027-03-02"); ok(v.running && row(v, "a").why === "offen" && row(v, "a").have === null && !row(v, "c"), "Abgleich: laufender Monat, Kauf steht noch aus", v);
+  const gone = Object.assign({}, e, { txs: e.txs.slice(1) }); ok(row(rv("2027-01", "2027-03-02", [gone]), "a").have === 0, "Abgleich: gelöschter Sparplan-Kauf heißt nicht gekauft");
+  R.pots[2].hand["2027-01"] = 0; v = row(rv("2027-01", "2027-03-02"), "c"); ok(v.have === 0 && v.src === "hand", "Abgleich: eigene Angabe, auch 0", v); delete R.pots[2].hand["2027-01"];
+  ok(rv("2027-12", "2028-01-02").extras[0].amount === 2400 && !rv("2027-11", "2028-01-02").extras.length, "Abgleich: Sondertilgung im Monat genannt");
+  const two = A.clean({ pots: [R.pots[1], Object.assign({}, R.pots[1], { id: "b2" })] }); ok(A.review(two, its, "2027-01", day("2027-03-02")).rows.every(x => x.why === "geteilt"), "Abgleich: gemeinsamer Posten wird nicht doppelt gezählt");
+  // Kontostände
+  const set = (it, d, value) => { VM.standLog(it, day(d)); it.value = value; it.date = d; };
+  const zinsen = VM.savings(k, day("2027-02-02")).now - 1000, k1 = Object.assign({}, k); set(k1, "2027-02-02", 1600 + zinsen);
+  v = row(rv("2027-01", "2027-02-03", [k1]), "c"); ok(zinsen > 3 && k1.stands.length === 1 && v.have === 600 && v.src === "konto" && v.move.months === 1, "Abgleich: Einzahlung aus zwei Kontoständen, ohne Zinsen", v);
+  ok(row(rv("2027-02", "2027-02-03", [k1]), "c").have === null, "Abgleich: der Monat des neuen Stands bleibt offen");
+  const k2 = Object.assign({}, k); set(k2, "2027-02-02", 2200); v = row(rv("2027-01", "2027-02-03", [k2]), "c"); ok(v.have === null && Math.abs(v.move.amount - 1200) < 5, "Abgleich: unpassender Kontostand wird gezeigt, nicht gedeutet", v);
+  const k3 = Object.assign({}, k, { rate: 0 }); set(k3, "2027-02-28", 2200); ok(["2027-01", "2027-02"].every(m => row(rv(m, "2027-03-02", [k3]), "c").have === 600), "Abgleich: ein Stand für zwei Monate");
+  set(k3, "2027-02-28", 2300); ok(k3.stands.length === 1 && VM.stands(k3, day("2027-03-02")).map(x => x.value).join() === "1000,2300", "Kontostand: Korrektur am selben Tag ersetzt", k3.stands);
+
   const mg = A.merge({ pots: [{ id: "a", name: "meins" }] }, D); ok(mg.pots.length === 3 && mg.pots[0].name === "meins" && mg.budget.length === 2, "Sicherung ergänzen: eigene Töpfe bleiben");
 }
 

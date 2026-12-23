@@ -1,3 +1,9 @@
+## 1.35.0
+
+- Mein Plan: Der neue „Monatliche Abgleich“ zeigt für jeden Monat, was geplant war und was wirklich in jeden Topf ging. Er beginnt mit dem ersten Monat deines Plans, der laufende Monat gilt noch nicht als Abweichung. Kursgewinne und Zinsen zählen nicht mit.
+- ETF-Käufe übernimmt der Abgleich aus den Buchungen. Käufe, die der Sparplan selbst eingetragen hat, sind gekennzeichnet, bis du sie mit einem Klick als mit der Bank verglichen bestätigst.
+- Bei Konten vergleicht er die Kontostände, die du im Gesamtvermögen einträgst. Dafür merkt sich Stackwise ab dieser Version auch die früheren Stände. Lässt sich eine Einzahlung daraus nicht eindeutig ablesen, steht dort „offen“, und du trägst den Betrag ein oder bestätigst ihn mit „Wie geplant“.
+
 ## 1.34.2
 
 - Gesamtvermögen, Ausblick: Auch die Linie „davon Bitcoin“ läuft jetzt in die Zukunft weiter, als Spanne zwischen gleichbleibendem Kurs und unterem Band. Bisher endete sie am heutigen Tag.

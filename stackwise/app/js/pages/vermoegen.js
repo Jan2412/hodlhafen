@@ -62,6 +62,7 @@
     function fld(it, key, def) {
       var id = it.id + "-" + key, o = {}; o[id] = it[key];
       return h("div", {}, [h("label", { for: "f-" + id }, [def.label]), BN.ui.input(Object.assign({}, def, { id: id }), o, function (k, v) {
+        if (it.type === "konto" && key === "value") V().standLog(it, new Date());
         it[key] = v;
         if (key === "isin") { it.isin = String(v || "").replace(/\s+/g, "").toUpperCase(); it.lastPrice = null; it.lastDate = null; it.quoteError = null; it.hist = null; fetched[it.id] = histAsked[it.id] = false; }
         if (it.type === "etf" && (key === "units" || key === "value")) it.date = todayIso();   // neuer Bestand gilt ab heute

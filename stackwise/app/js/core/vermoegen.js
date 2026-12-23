@@ -176,6 +176,16 @@
       bal += z; s = e;
     }
   }
+  /* Frühere Kontostände für den Abgleich in „Mein Plan“: it.stands = [{date, value, rate, credit, tax}]. standLog hebt den bisherigen Stand auf,
+     bevor ein neuer gilt; eine Korrektur am selben Tag ersetzt ihn. */
+  function standLog(it, today) {
+    var d = standDay(it, today); if (!(+it.value > 0) || !it.date || d === isoDay(today)) return;
+    it.stands = (it.stands || []).filter(function (s) { return s.date !== d; }).concat([{ date: d, value: +it.value, rate: +it.rate || 0, credit: it.credit || "month", tax: it.tax || "" }]).slice(-120);
+  }
+  function stands(it, today) {   // alle bekannten Stände der Reihe nach, samt dem heutigen
+    var cur = it.date ? [{ date: standDay(it, today), value: +it.value || 0, rate: +it.rate || 0, credit: it.credit, tax: it.tax }] : [];
+    return (it.stands || []).filter(function (s) { return !cur.length || s.date !== cur[0].date; }).concat(cur).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
   function histFresh(it, today) { return !!it.hist && it.hist.month === ym(today) && !!it.hist.y; }
   function value(it, today, fxToEur) {
     if (hasTx(it)) return etfAt(it, isoDay(today), today, fxToEur).value;
@@ -303,5 +313,5 @@
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, planRate: planRate, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, standLog: standLog, stands: stands, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, planRate: planRate, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

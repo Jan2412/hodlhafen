@@ -1,7 +1,8 @@
 /* „Mein Plan“: Töpfe mit Raten über die Zeit, Aufgaben und Notizen – Rechenlogik ohne DOM, Beträge in EUR.
    Gespeichert unter "anlageplan": { budget, pots, tasks, notes }
    budget = [{id, from, to, amount}] wie die Raten: was im Monat zur Verfügung steht, freiwillig
-   pot  = { id, name, isin, item (Posten im Gesamtvermögen), use, loan (Kredit bei use 'kredit'), goal, note, rates: [{id, from: 'YYYY-MM', to: 'YYYY-MM'|null, amount}] }
+   pot  = { id, name, isin, item (Posten im Gesamtvermögen), use, loan (Kredit bei use 'kredit'), goal, note, rates: [{id, from: 'YYYY-MM', to: 'YYYY-MM'|null, amount}],
+            hand: {'YYYY-MM': eingezahlt laut eigener Angabe}, seen: {'YYYY-MM': mit der Bank verglichener Betrag der Sparplan-Käufe} }
    use  = 'anlegen' langfristig, 'ruecklage' Notgroschen, 'ausgabe' wird später ausgegeben, 'kredit' bezahlt die Sondertilgungen eines Kredits
    task = { id, text, due: 'YYYY-MM'|null, yearly, until, done (zuletzt erledigte Fälligkeit, ohne Termin 'x'), note }
    Bestand, Sparplan und Sondertilgung stehen nur im Gesamtvermögen. Der Plan liest sie dort, damit nichts doppelt eingetragen ist oder doppelt zählt. */
@@ -15,7 +16,7 @@
   function clean(d) {
     d = d && typeof d === "object" ? JSON.parse(JSON.stringify(d)) : {};
     d.budget = list(d.budget); d.pots = list(d.pots); d.tasks = list(d.tasks); d.notes = list(d.notes);
-    d.pots.forEach(function (p) { p.rates = list(p.rates); if (!USES[p.use]) p.use = "anlegen"; });
+    d.pots.forEach(function (p) { p.rates = list(p.rates); ["hand", "seen"].forEach(function (k) { if (!p[k] || typeof p[k] !== "object" || Array.isArray(p[k])) p[k] = {}; }); if (!USES[p.use]) p.use = "anlegen"; });
     return d;
   }
   function data() { return clean(BN.store ? BN.store.get("anlageplan", null) : null); }
@@ -117,6 +118,61 @@
     return ms.every(function (m) { return m < now || Math.abs((planRuns(it, m) ? V().planRate(q, m) : 0) - (planRuns({ type: "etf", plan: want }, m) ? V().planRate(want, m) : 0)) < 0.005; });
   }
 
+  /* Abgleich: was in einem Monat wirklich in die Töpfe ging. Gezählt werden nur Einzahlungen, also Käufe und Überweisungen, keine Kursgewinne,
+     Zinsen oder Verkäufe. Reicht die Datenlage nicht, bleibt have leer (null), statt 0 anzunehmen. */
+  function reviewMonths(D, today) {   // vom ersten Monat mit einem Betrag bis heute
+    var now = ym(today), from = NEVER, out = [];
+    D.pots.forEach(function (p) { rates(p).forEach(function (r) { if (+r.amount > 0 && r.from < from) from = r.from; }); });
+    for (var m = from; m <= now; m = V().monthAdd(m, 1)) out.push(m);
+    return out;
+  }
+  function planned(D) { var a = D.pots.map(function (p) { var r = rates(p).find(function (x) { return +x.amount > 0; }); return r ? r.from : NEVER; }).sort()[0]; return a && a !== NEVER ? a : null; }
+  // Monat einer Buchung. Sparplan-Käufe zählen für den Monat, für den sie fällig waren, auch wenn der Handelstag schon im nächsten liegt
+  function txMonth(t) { var m = t.plan ? String(t.id).slice(-7) : ""; return YM.test(m) ? m : String(t.date || "").slice(0, 7); }
+  /* Einzahlungen auf ein Konto aus zwei Ständen, die den Monat einschließen: {from, to, amount, months}. Zinsen sind abgezogen.
+     Wann genau dazwischen überwiesen wurde, ist unbekannt. sure = die Summe passt zu den Raten der vollen Monate dazwischen, sonst muss der Mensch entscheiden */
+  function moved(p, it, m, today) {
+    var s = V().stands(it, today), end = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10);
+    var a = s.filter(function (x) { return x.date < m + "-01"; }).pop(), b = s.find(function (x) { return x.date >= end; });
+    if (!a || !b) return null;
+    var amount = b.value - V().savings(Object.assign({ type: "konto" }, a), new Date(b.date + "T00:00:00Z")).now, sum = 0, n = 0;
+    var last = V().monthAdd(b.date.slice(0, 7), new Date(Date.parse(b.date) + 864e5).toISOString().slice(8, 10) === "01" ? 0 : -1);
+    for (var k = V().monthAdd(a.date.slice(0, 7), 1); k <= last; k = V().monthAdd(k, 1)) { sum += rate(p, k); n++; }
+    return { from: a.date, to: b.date, amount: Math.round(amount * 100) / 100, months: n, sure: Math.abs(amount - sum) <= Math.max(1, sum * 0.005, a.value * (+a.rate || 0) / 1200) };
+  }
+  /* → { m, running (läuft noch), rows: [{pot, it, plan, have|null, src, why, auto, seen, sold, move}], plan, have, known (Plan der Töpfe mit Angabe), missing (Töpfe ohne Angabe), check (Sparplan-Käufe ungeprüft), extras }
+     src: 'hand' | 'buchung' | 'konto'; auto = Anteil, den der Sparplan selbst eingetragen hat; why: 'link' | 'geteilt' | 'offen' (Kauf noch nicht eingetragen) | 'buchung' | 'stand' */
+  function review(D, items, m, today) {
+    var out = { m: m, running: m >= ym(today), rows: [], plan: 0, have: 0, known: 0, missing: 0, check: 0, extras: [] }, loans = [];
+    D.pots.forEach(function (p) {
+      var f = first(p); if (!f || m < f) return;
+      var it = item(p, items), r = { pot: p, it: it, plan: rate(p, m), have: null, src: null, why: null, auto: 0, seen: false, sold: 0, move: null };
+      var shared = it && D.pots.some(function (q) { return q !== p && item(q, items) === it; });
+      if (!it) r.why = "link";
+      else if (shared) r.why = "geteilt";
+      else if (it.type === "etf") {
+        var tx = (it.txs || []).filter(function (t) { return txMonth(t) === m; }), buys = tx.filter(function (t) { return t.type !== "sell"; }), due = planRuns(it, m) && V().planRate(it.plan, m) > 0;
+        var sum = function (a) { return a.reduce(function (s, t) { return s + (+t.fiat || 0); }, 0); };
+        r.sold = sum(tx.filter(function (t) { return t.type === "sell"; })); r.auto = sum(buys.filter(function (t) { return t.plan; }));
+        if (due && (it.plan.last || "") < m) r.why = "offen";
+        else if (buys.length || due) { r.have = sum(buys); r.src = "buchung"; }   // ein gelöschter Sparplan-Kauf zählt als nicht gekauft
+        else r.why = "buchung";
+      } else if (it.type === "konto") {
+        r.move = moved(p, it, m, today);
+        if (r.move && r.move.sure) { r.have = r.plan; r.src = "konto"; } else r.why = "stand";
+      } else r.why = "link";
+      if (isFinite(p.hand[m]) && p.hand[m] !== null) { r.have = +p.hand[m]; r.src = "hand"; r.why = null; r.auto = 0; }
+      r.seen = r.auto > 0 && Math.abs((+p.seen[m] || 0) - r.auto) < 0.005;
+      var l = loan(p, items), x = l && loans.indexOf(l) < 0 ? V().extraIn(l, m) : 0; if (x > 0) { loans.push(l); out.extras.push({ loan: l, amount: x }); }
+      if (!(r.plan > 0) && !(r.have > 0) && !(r.sold > 0)) return;
+      if (!(r.plan > 0) && r.have == null) r.have = 0;   // nichts geplant: keine Angabe nötig
+      out.rows.push(r); out.plan += r.plan;
+      if (r.have == null) out.missing++; else { out.have += r.have; out.known += r.plan; }
+      if (r.auto > 0 && !r.seen) out.check++;
+    });
+    return out;
+  }
+
   // Aufgabe: nächste offene Fälligkeit. {due: 'YYYY-MM'|null, over, now, done: ganz erledigt}
   function task(t, today) {
     var now = ym(today), due = YM.test(t.due || "") ? t.due : null, fin = false;
@@ -139,5 +195,5 @@
     if (!cur.budget.length) cur.budget = add.budget; return cur;
   }
   BN.anlageplan = { USES: USES, clean: clean, data: data, empty: empty, rates: rates, rate: rate, budget: budget, first: first, total: total, periods: periods, item: item, loan: loan, potOf: potOf, openNow: openNow, itemRate: itemRate, nextExtra: nextExtra, status: status,
-    savingsPlan: savingsPlan, inSync: inSync, task: task, tasks: tasks, check: check, uncheck: uncheck, merge: merge };
+    reviewMonths: reviewMonths, planned: planned, review: review, savingsPlan: savingsPlan, inSync: inSync, task: task, tasks: tasks, check: check, uncheck: uncheck, merge: merge };
 })(typeof window !== "undefined" ? window : globalThis);
