@@ -1,8 +1,11 @@
 # Baut Stackwise als fertiges Paket für Home Assistant.
 #
-# Pull Request: Paket nur bauen und testen.
-# main:         bauen, testen, veröffentlichen, ohne Anmeldung abrufen und erst dann config.yaml auf die
-#               neue Version setzen. Schlägt etwas fehl, bietet Home Assistant das Update gar nicht erst an.
+# Pull Request: Paket nur bauen und testen. Rechentests und Lint laufen in ci.yml.
+# main:         Rechentests, Lint und Paketbau gleichzeitig. Die gebauten Pakete liegen zunächst ohne Version auf
+#               GitHub. Erst wenn alles bestanden ist, bekommen genau diese Pakete ihre Versionsnummer, werden ohne
+#               Anmeldung abgerufen, und config.yaml wechselt auf die neue Version. Schlägt etwas fehl, bietet
+#               Home Assistant das Update gar nicht erst an.
+# Von Hand:     auf main gestartet, stellt der Ablauf ein fehlendes Paket der aktuellen Version wieder her.
 name: Paket
 
 on:
@@ -20,50 +23,46 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/jan2412/stackwise
-  PLATTFORMEN: linux/amd64 linux/arm64
 
 jobs:
+  pruefen:
+    name: Prüfen
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
   bauen:
-    name: Bauen und testen
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Bauen und testen (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       neu: ${{ steps.version.outputs.neu }}
+      amd64: ${{ steps.hochladen.outputs.amd64 }}
+      arm64: ${{ steps.hochladen.outputs.arm64 }}
+    env:
+      PLATTFORM: linux/${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v5
-        with:
-          # Bei main immer den neuesten Stand nehmen, auch wenn ein Lauf wiederholt wird.
-          ref: ${{ github.ref == 'refs/heads/main' && 'main' || '' }}
 
       - name: Version bestimmen
         id: version
         run: |
           python3 .github/scripts/version.py pruefen
-          version=$(python3 .github/scripts/version.py lesen)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "version=$(python3 .github/scripts/version.py lesen)" >> "$GITHUB_OUTPUT"
           neu=true
-          if python3 .github/scripts/version.py freigegeben; then
-            for versuch in 1 2 3; do
-              if docker manifest inspect "$IMAGE:$version" >/dev/null; then neu=false; break; fi
-              sleep 10
-            done
-          fi
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && python3 .github/scripts/version.py freigegeben; then neu=false; fi
           echo "neu=$neu" >> "$GITHUB_OUTPUT"
 
-      - name: Tests
-        run: |
-          node stackwise/tests/test_calc.js
-          node stackwise/tests/test_store.js
-          python3 stackwise/tests/test_server.py
-          python3 stackwise/tests/test_vermoegen.py
-
-      - uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@v4
 
       - name: Paket bauen und starten
@@ -72,38 +71,71 @@ jobs:
         run: |
           alt=$(sed -n 's/^image: *//p' stackwise/config.yaml)
           if [ -n "$alt" ]; then alt="$alt:$(sed -n 's/^version: *"\(.*\)"/\1/p' stackwise/config.yaml)"; fi
-          for p in $PLATTFORMEN; do
-            docker buildx build --load --provenance=false --platform "$p" \
-              --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "test:${p#*/}" stackwise
-            .github/scripts/paket_testen.sh "test:${p#*/}" "$VERSION" "$p" ${alt:+"$alt"}
-          done
+          docker buildx build --load --provenance=false --platform "$PLATTFORM" \
+            --label io.hass.type=addon --label "io.hass.version=$VERSION" -t test stackwise
+          .github/scripts/paket_testen.sh test "$VERSION" "$PLATTFORM" ${alt:+"$alt"}
 
-      - name: Veröffentlichen
+      # Derselbe Stand aus dem Zwischenspeicher, noch ohne Versionsnummer.
+      - name: Ohne Version hochladen
+        id: hochladen
         if: github.ref == 'refs/heads/main' && steps.version.outputs.neu == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --push --provenance=false --platform "${PLATTFORMEN// /,}" \
-            --label io.hass.type=addon --label "io.hass.version=$VERSION" -t "$IMAGE:$VERSION" stackwise
+          docker buildx build --provenance=false --platform "$PLATTFORM" \
+            --label io.hass.type=addon --label "io.hass.version=$VERSION" \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file /tmp/paket.json stackwise
           docker logout ghcr.io
+          echo "${{ matrix.arch }}=$(jq -re '."containerimage.digest"' /tmp/paket.json)" >> "$GITHUB_OUTPUT"
 
   freigeben:
     name: Für Home Assistant freigeben
-    needs: bauen
+    needs: [pruefen, bauen]
     if: github.ref == 'refs/heads/main' && needs.bauen.outputs.neu == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      packages: write
     env:
       VERSION: ${{ needs.bauen.outputs.version }}
+      AMD64: ${{ needs.bauen.outputs.amd64 }}
+      ARM64: ${{ needs.bauen.outputs.arm64 }}
     steps:
+      - uses: actions/checkout@v5
+
+      - name: Noch der neueste Stand?
+        id: stand
+        run: |
+          git fetch -q --depth 1 origin main
+          if ! git diff --quiet HEAD FETCH_HEAD -- stackwise ':!stackwise/config.yaml'; then
+            echo "::notice::main ist inzwischen weiter. Der Lauf zum neuesten Stand gibt frei."
+            echo "weiter=false" >> "$GITHUB_OUTPUT"
+          elif python3 .github/scripts/version.py freigegeben && docker manifest inspect "$IMAGE:$VERSION" >/dev/null; then
+            echo "::notice::$VERSION ist schon freigegeben und abrufbar."
+            echo "weiter=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "weiter=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mit Version veröffentlichen
+        if: steps.stand.outputs.weiter == 'true'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -n "$AMD64" ] && [ -n "$ARM64" ]
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t "$IMAGE:$VERSION" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+          docker logout ghcr.io
+
       # Bewusst ohne Anmeldung, so wie Home Assistant das Paket abruft.
       - name: Öffentlich abrufbar?
+        if: steps.stand.outputs.weiter == 'true'
         run: |
-          for p in $PLATTFORMEN; do
+          for p in linux/amd64 linux/arm64; do
             ok=
             for versuch in 1 2 3 4 5; do
               if docker pull --platform "$p" "$IMAGE:$VERSION"; then ok=1; break; fi
@@ -115,17 +147,18 @@ jobs:
             fi
           done
 
-      - uses: actions/checkout@v5
-        with:
-          ref: main
-
       - name: Version in config.yaml eintragen
+        if: steps.stand.outputs.weiter == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for versuch in 1 2 3 4 5; do
-            git fetch -q origin main
-            git reset -q --hard origin/main
+            git fetch -q --depth 1 origin main
+            if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- stackwise ':!stackwise/config.yaml'; then
+              echo "::notice::main ist inzwischen weiter. Der Lauf zum neuesten Stand gibt frei."
+              exit 0
+            fi
+            git reset -q --hard FETCH_HEAD
             python3 .github/scripts/version.py freigeben "$VERSION"
             if git diff --quiet; then echo "Schon freigegeben."; exit 0; fi
             git commit -qam "Version $VERSION für Home Assistant freigegeben"
