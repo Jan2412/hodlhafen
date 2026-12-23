@@ -357,6 +357,37 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(net("2026-06") - net("2026-05") === 6000 && net("2026-07") - net("2026-06") === 1000, "Verlauf: frühere Sondertilgung zurückgerechnet", [net("2026-05"), net("2026-06")]);
 }
 
+// ---------------------------------------------------------------- Kredite in Haushaltsplan und FIRE-Rechner
+{
+  const K = BN.kredit, FI = BN.calc.fire, HH = BN.calc.haushalt, T = new Date(Date.UTC(2026, 11, 23)), sum = (r, f) => r.rows.reduce((a, x) => a + f(x), 0);
+  const L = o => K.forCalc({ items: [Object.assign({ id: "k", type: "kredit", name: "Haus", balance: 100000, date: "2026-12", rate: 0, payment: 1000 }, o)] }, T);
+  const X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: 2030, age: 40, endAge: 60, needMonthly: 1000, inflation: 3, needBase: "today", saveRate: 0, btc: 0, tax: "CH", etf: 1e6, etfReturn: 0 }, o || {}));
+  const y = (r, n) => r.rows.find(x => x.year === n), base = X(), run = X({ loans: L() }), pay = X({ loans: L(), loanMode: "payoff" });
+  // 100 Raten ab Januar 2027, letzte im April 2035; Anfang 2030 sind 64.000 € offen
+  ok(y(run, 2029).loan === 0 && y(run, 2030).loan === 12000 && y(run, 2034).loan === 12000 && y(run, 2035).loan === 4000 && y(run, 2036).loan === 0, "Kredit im FIRE-Rechner: Rate bis zur letzten Zahlung, ohne Inflation", run.rows.map(x => x.loan));
+  ok(run.loan.bal === 64000 && run.loan.pay === 64000 && run.loan.last === "2035-04" && run.loan.left === 0, "Kredit im FIRE-Rechner: Restschuld zum Ausstieg", run.loan);
+  near(base.endValue - run.endValue, 64000, 1e-9, "Kredit im FIRE-Rechner: Raten fehlen am Ende"); near(base.endValue - pay.endValue, 64000, 1e-9, "Kredit im FIRE-Rechner: Ablösung im ersten Jahr");
+  ok(y(pay, 2030).loan === 64000 && y(pay, 2031).loan === 0, "Kredit im FIRE-Rechner: Ablösung nur einmal");
+  ok(X({ loans: L(), loanMode: "off" }).endValue === base.endValue && X({ loans: L({ payment: 5000 }) }).endValue === base.endValue, "Kredit im FIRE-Rechner: nicht mitgerechnet oder vorher abbezahlt ändert nichts");
+  const z = X({ loans: L({ rate: 3 }) }).loan, bal = 100000 * Math.pow(1.0025, 36) - 1000 * (Math.pow(1.0025, 36) - 1) / 0.0025;
+  near(z.bal, bal, 1e-9, "Kredit im FIRE-Rechner: Restschuld nach Annuitätenformel"); near(z.interest, z.pay - bal, 1e-9, "Kredit im FIRE-Rechner: gesparte Zinsen");
+  ok(X({ loans: L({ extras: [{ date: "2031-06-01", amount: 5000 }, { date: "2028-06-01", amount: 5000 }] }) }).rows.filter(x => x.loan).map(x => x.loan).join() === "12000,17000,12000,12000,6000", "Kredit im FIRE-Rechner: Sondertilgungen", 0);
+  const fx = L({ rate: 2, fixEnd: "2031-12", nextRate: 5 }), fr = X({ loans: fx }); ok(y(fr, 2032).loan > y(fr, 2031).loan + 1, "Kredit im FIRE-Rechner: neue Rate nach der Zinsbindung", [y(fr, 2031).loan, y(fr, 2032).loan]);
+  const nv = X({ loans: L({ rate: 6, payment: 500 }) }).loan; near(nv.left, 100000, 1e-9, "Kredit im FIRE-Rechner: nur Zinsen, Restschuld bleibt offen"); ok(nv.last === null, "Kredit im FIRE-Rechner: kein Ende");
+  near(X({ loans: L(), cur: "USD" }).loan.bal, 64000 * m.fx("USD") / m.fx("EUR"), 1e-9, "Kredit im FIRE-Rechner: in der angezeigten Währung");
+  const rate = o => FI.run(Object.assign({ retireAge: 45 }, o)).needRate; ok(rate({ loans: L() }) > rate({}) && rate({ loans: L(), loanMode: "off" }) === rate({}), "Kredit im FIRE-Rechner: höhere nötige Sparrate", [rate({}), rate({ loans: L() })]);
+
+  const H = o => HH.run(Object.assign({ age: 55, retireAge: 58, etf: 3e6, etfSave: 0, btcSave: 0, etfReturn: 0, inflation: 0, rent: 0, pension1: 0 }, o || {}));
+  const h0 = H(), h1 = H({ loans: L() }), h2 = H({ loans: L(), loanMode: "payoff" });   // Ruhestand ab 2029, Restschuld 76.000 €
+  ok(h1.retireYear === 2029 && h1.loan.bal === 76000 && sum(h1, x => x.loan) === 76000 && y(h1, 2029).need === 72000, "Kredit im Haushaltsplan: Rate kommt zum Bedarf dazu", y(h1, 2029));
+  near(h0.totals.wealthEnd - h1.totals.wealthEnd, 76000, 1e-9, "Kredit im Haushaltsplan: Raten"); near(h0.totals.wealthEnd - h2.totals.wealthEnd, 76000, 1e-9, "Kredit im Haushaltsplan: Ablösung");
+  // Kredit und Depot mit gleicher Rendite: Ablösen und Weiterzahlen unterscheiden sich nur durch die Zahlung am Jahresende
+  const g = o => H(Object.assign({ loans: L({ rate: 12 * (Math.pow(1.05, 1 / 12) - 1) * 100 }), etfReturn: 5 }, o)).totals.wealthEnd; near(g({}), g({ loanMode: "payoff" }), 0.003, "Kredit im Haushaltsplan: gleiche Rendite, gleiches Ergebnis");
+  ok(H({ loans: L(), pension1: 7000, pensionAge1: 50 }).incomeShare === 1 && H({ loans: L(), pension1: 5000, pensionAge1: 50 }).incomeShare < 1, "Kredit im Haushaltsplan: Einkünfte tragen auch die Rate");
+  ok(H({ etf: 0, btc: 0, need: 0, loans: L(), loanMode: "payoff" }).totals.gap === 76000, "Kredit im Haushaltsplan: fehlendes Geld für die Ablösung ist eine Lücke");
+  ok(K.forCalc({ items: [{ type: "kredit", balance: 0, payment: 1 }, { type: "konto", value: 1 }] }, T).length === 0, "Kredite für die Rechner: nur laufende");
+}
+
 // ---------------------------------------------------------------- Gesamtvermögen
 {
   const VM = BN.vermoegen, T = new Date(Date.UTC(2026, 11, 21));

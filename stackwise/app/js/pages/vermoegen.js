@@ -251,7 +251,7 @@
         g.push(fld(it, "value", money("Marktwert (optional)"))); g.push(monthFld(it, "date", "Marktwert vom"));
         note = +it.value > 0 ? "Gerechnet ab deinem Marktwert" + (it.date ? " vom " + mTxt(it.date) : "") + " mit der Wertänderung pro Jahr. Ohne Marktwert rechnet Stackwise ab Kaufpreis und Kaufdatum." :
           "Gerechnet ab Kaufpreis" + (it.buyDate ? " und Kaufdatum" : " (ohne Kaufdatum ohne Wertänderung)") + " mit der Wertänderung pro Jahr. Kennst du einen aktuellen Marktwert, etwa aus einem Gutachten, trag ihn ein, dann rechnet Stackwise ab dort.";
-        note += " Mieteinnahmen trägst du ohne Nebenkosten und nach laufenden Ausgaben ein. Haushaltsplan und FIRE-Rechner zählen sie ab dem Ruhestand. Eine Kreditrate zieh nur ab, wenn der Kredit dann noch läuft.";
+        note += " Mieteinnahmen trägst du ohne Nebenkosten und nach laufenden Ausgaben ein. Haushaltsplan und FIRE-Rechner zählen sie ab dem Ruhestand. Eine Kreditrate zieh hier nicht ab, laufende Kredite rechnen beide selbst mit.";
       }
       if (it.type === "kredit") {
         g.push(fld(it, "balance", money("Restschuld"))); g.push(monthFld(it, "date", "Restschuld vom"));

@@ -1,3 +1,13 @@
+## 1.32.0
+
+- Haushaltsplan und FIRE-Rechner: Läuft beim Ruhestand noch ein Kredit aus deinem Gesamtvermögen, kommt die Rate bis zur letzten Zahlung zum Bedarf dazu, mit Zinsbindung und Sondertilgungen. Deshalb können sich deine Ergebnisse ändern.
+- „Lohnt sich die Ablösung?“ vergleicht in beiden Rechnern, ob du die Rate weiterzahlst oder die Restschuld zum Ruhestand ablöst, auch für einen Bitcoin-Kurs am unteren Band. Auf Wunsch bleiben die Kredite außen vor.
+- Hast du die Kreditrate bisher von der Miete abgezogen oder in deinen Bedarf eingerechnet, nimm sie dort heraus, sonst zählt sie doppelt. Gespeicherte Pläne rechnen erst mit Krediten, wenn du sie dort übernimmst.
+- Gesamtvermögen, Verlauf: Mit „Ausblick“ läuft er 5, 10 oder 20 Jahre in die Zukunft weiter, mit ETF-Sparplänen, Kontozinsen, Tilgung und der Wertänderung deiner Immobilien. Die ETF-Rendite (Standard 5 % im Jahr) und eine Bitcoin-Sparrate stellst du selbst ein, die Sparrate auf Wunsch aus dem Schnitt deiner letzten zwölf Monate.
+- Bitcoin erscheint dort als Spanne zwischen gleichbleibendem Kurs und unterem Band des Kursmodells, der Median lässt sich einblenden. Daneben steht, wie viel Kursanstieg im Jahr das jeweils bedeutet, denn die Modelle rechnen sehr optimistisch.
+- Trag ein Ziel für dein Nettovermögen ein, und du siehst für jede Kursannahme, in welchem Jahr du es erreichst.
+- Der Ausblick ist zunächst aus, dein bisheriger Verlauf bleibt gleich.
+
 ## 1.31.0
 
 - DCA-Plan: Neben Bitcoin kannst du jetzt parallel einen ETF-Sparplan rechnen, mit eigener Rate, eigenem Startdepot und eigener Rendite (Standard 5 % im Jahr). Du siehst beide einzeln und zusammen, im Diagramm, in der Tabelle, im Stress-Test und im Bericht.

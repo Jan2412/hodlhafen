@@ -57,5 +57,56 @@
     var per = function (v) { return (Math.pow(v / A, 1 / yrs) - 1) * 100; };
     return { to: to, months: n, atFix: to === it.fixEnd, repay: D, etf: E - Math.max(0, E - A) * k, mid: units * fair, low: units * fair * M.PL.floor, needEtf: per((D - k * A) / (1 - k)), needBtc: n > 12 ? per(D) : null, over: over(it, today, A) };
   }
-  BN.kredit = { plan: plan, compare: compare, over: over };
+  /* Kredite in Haushaltsplan und FIRE-Rechner. Die Rechner merken sich eine Kopie der Angaben (I.loans, in EUR), damit gespeicherte Pläne gleich bleiben.
+     I.loanMode: 'run' = Rate läuft im Ruhestand weiter, 'payoff' = Restschuld im ersten Ruhestandsjahr ablösen, 'off' = nicht mitrechnen */
+  function forCalc(d, today) {
+    today = today || new Date();
+    return ((d && d.items) || []).filter(function (it) { return it.type === "kredit" && V().loan(it, today).now > 0; }).map(function (it) {
+      return { id: it.id, name: it.name || "Kredit", balance: +it.balance || 0, date: (it.date || ym(today)).slice(0, 7), rate: +it.rate || 0, payment: +it.payment || 0,
+        fixEnd: it.fixEnd || null, nextRate: it.nextRate != null && it.nextRate !== "" ? +it.nextRate : null,
+        extras: (it.extras || []).map(function (x) { return { date: x.date, amount: +x.amount || 0, yearly: !!x.yearly, until: x.until || null }; }) };
+    });
+  }
+  // Je Kredit und Jahr: pay = gezahlte Raten samt Sondertilgungen, bal = Restschuld am 1.1., bis Ende endYear. Gemerkt, weil der Stress-Test tausendfach rechnet
+  var flows = new WeakMap();
+  function flow(loans, endYear) {
+    var c = flows.get(loans); if (c && c.end >= endYear) return c.list;
+    var list = loans.map(function (it) {
+      var s = V().loanStart(it, new Date()), y0 = +s.m.slice(0, 4), o = { it: it, y0: y0, start: s.bal, pay: {}, bal: {}, last: null };
+      while (s.bal > 0 && s.m < endYear + "-12") {
+        var b = s.bal; V().loanStep(s, it);
+        var y = +s.m.slice(0, 4); o.pay[y] = (o.pay[y] || 0) + b * (1 + s.r) - s.bal;
+        if (s.m.slice(5) === "12") o.bal[y + 1] = s.bal;
+        if (!(s.bal > 0)) o.last = s.m;
+      }
+      return o;
+    });
+    flows.set(loans, { end: endYear, list: list });
+    return list;
+  }
+  function balAt(o, y) { return y <= o.y0 ? o.start : o.bal[y] || 0; }
+  function toCur(I) { return BN.model.fx(I.cur) / BN.model.fx("EUR"); }
+  function active(I) { return !!(I.loans && I.loans.length) && I.loanMode !== "off"; }
+  /* Zahlung im Jahr y, wenn der Ruhestand im Jahr X beginnt, in der Währung des Plans. Kreditraten steigen nicht mit der Inflation. */
+  function due(I, y, X, endYear) {
+    if (y < X || !active(I) || (I.loanMode === "payoff" && y > X)) return 0;
+    return toCur(I) * flow(I.loans, endYear).reduce(function (a, o) { return a + (I.loanMode === "payoff" ? balAt(o, X) : o.pay[y] || 0); }, 0);
+  }
+  /* Überblick ab dem Ruhestand X, unabhängig von „ablösen“ oder „weiterzahlen“; null ohne Kredite.
+     bal = Restschuld am 1.1. von X, pay = alle Zahlungen ab dann, left = Restschuld am Planende, interest = Zinsen darin, list = Kredite, die dann noch laufen */
+  function retire(I, X, endYear) {
+    if (!(I.loans && I.loans.length)) return null;
+    var k = toCur(I), out = { from: X, bal: 0, pay: 0, left: 0, interest: 0, list: [], last: null };
+    flow(I.loans, endYear).forEach(function (o) {
+      if (o.last && (!out.last || o.last > out.last)) out.last = o.last;
+      var bal = balAt(o, X) * k, pay = 0, y; if (!(bal > 0)) return;
+      for (y = X; y <= endYear; y++) pay += (o.pay[y] || 0) * k;
+      var left = balAt(o, endYear + 1) * k;
+      out.bal += bal; out.pay += pay; out.left += left;
+      out.list.push({ it: o.it, bal: bal, pay: pay, left: left, last: o.last, first: (o.pay[X] || 0) * k });
+    });
+    out.interest = out.pay + out.left - out.bal;
+    return out;
+  }
+  BN.kredit = { plan: plan, compare: compare, over: over, forCalc: forCalc, active: active, due: due, retire: retire };
 })(typeof window !== "undefined" ? window : globalThis);

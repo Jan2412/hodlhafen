@@ -15,6 +15,12 @@
     };
   };
 
+  // Feld für Kredite aus dem Gesamtvermögen; angezeigt wird es im Kreditblock (box), hier steht es für Bericht und Vergleich
+  BN.loanFields = function (word) {
+    return { label: "Kredite", items: [{ id: "loanMode", label: "Kredite ab dem " + word, type: "seg", box: true, show: function (I) { return !!(I.loans && I.loans.length); },
+      options: [{ v: "run", l: "Rate weiterzahlen" }, { v: "payoff", l: "Zum " + word + " ablösen" }, { v: "off", l: "Nicht mitrechnen" }] }] };
+  };
+
   BN.calcPage = function (cfg) {
     BN.page(cfg.id, {
       title: cfg.title, group: cfg.group || "Strategien", pro: cfg.pro, nav: cfg.nav,
@@ -71,7 +77,7 @@
      und bleibt. Ohne Vermerk (ältere Daten) zählt nur der unveränderte Startwert als nicht eingetragen.
      Felder in OFFER werden nur zum Übernehmen angeboten, nicht von selbst eingesetzt. */
   BN.holding = {
-    CALCS: { fire: ["btc", "etf", "etfSave", "rent"], bbd: ["btc"], entnahme: ["btc"], haushalt: ["btc", "etf", "etfSave", "rent", "other"] },
+    CALCS: { fire: ["btc", "etf", "etfSave", "rent", "loans"], bbd: ["btc"], entnahme: ["btc"], haushalt: ["btc", "etf", "etfSave", "rent", "other", "loans"] },
     OFFER: { other: 1 },
     LABELS: { etf: "ETF-Depot", etfSave: "ETF-Sparrate", rent: "Mieteinnahmen", other: "Konten und Bargeld" },
     // eigene Werte in der angezeigten Währung; fehlt ein Feld, ist dazu nichts eingetragen
@@ -80,9 +86,11 @@
       if (!V) return out;
       var w = V.forCalc(V.data(), new Date(), V.toEur), k = BN.model.fx(BN.state.cur) / BN.model.fx("EUR");
       [["etf", "etf"], ["etfSave", "etfSave"], ["rent", "rent"], ["other", "konto"]].forEach(function (x) { if (w[x[1]] != null) out[x[0]] = Math.round(w[x[1]] * k); });
+      var ls = BN.kredit ? BN.kredit.forCalc(V.data(), new Date()) : []; if (ls.length) out.loans = ls;   // laufende Kredite, immer in EUR
       return out;
     },
-    same: function (f, a, b) { return Math.abs((+a || 0) - b) < (f === "btc" ? 1e-8 : 0.5); },
+    same: function (f, a, b) { return f === "loans" ? JSON.stringify(a || []) === JSON.stringify(b || []) : Math.abs((+a || 0) - b) < (f === "btc" ? 1e-8 : 0.5); },
+    is: function (f, a, b) { return f === "loans" ? this.same(f, a, b) : a === b; },   // unveränderter Startwert?
     src: function (id) { return Object.assign({ btc: BN.store.get("btcsrc:" + id, null) }, BN.store.get("vmsrc:" + id, {})); },
     keep: function (id, s) {
       var old = this.src(id), o = Object.assign({}, s); delete o.btc;
@@ -96,7 +104,7 @@
       var v = this.values(), s = this.src(id), def = BN.calc[id].DEFAULTS;
       (field ? [field] : fs).forEach(function (f) {
         if (v[f] != null && me.same(f, I[f], v[f])) s[f] = "mine";
-        else if (!field && v[f] == null && (I[f] == null || I[f] === def[f])) delete s[f];   // unveränderter Startwert
+        else if (!field && v[f] == null && (I[f] == null || me.is(f, I[f], def[f]))) delete s[f];   // unveränderter Startwert
         else s[f] = "own";
       });
       this.keep(id, s);
@@ -105,9 +113,9 @@
       var fs = this.CALCS[id], me = this; if (!fs || BN.store.get("plan:" + id, null)) return I;
       var v = this.values(), s = this.src(id), def = BN.calc[id].DEFAULTS;
       fs.forEach(function (f) {
-        if (s[f] !== "mine" && (s[f] || me.OFFER[f] || I[f] !== def[f])) return;
+        if (s[f] !== "mine" && (s[f] || me.OFFER[f] || !me.is(f, I[f], def[f]))) return;
         if (v[f] != null) { I[f] = v[f]; s[f] = "mine"; }                 // vermerken, sonst gälte der Wert nach dem nächsten Speichern als selbst eingetragen
-        else if (s[f] === "mine" && f !== "btc") I[f] = 0;               // im Gesamtvermögen inzwischen entfernt
+        else if (s[f] === "mine" && f !== "btc") I[f] = f === "loans" ? [] : 0;               // im Gesamtvermögen inzwischen entfernt
       });
       this.keep(id, s);
       return I;
@@ -160,6 +168,7 @@
       ]));
       el.appendChild(planBar(I, res));
       el.appendChild(viewBlock(res, I));
+      if (cfg.loans) { var lb = loanBlock(res, I); if (lb) el.appendChild(lb); }
       el.appendChild(inputsBlock(I, hero));
       if (cfg.extra) { var x = cfg.extra(res, I, set); if (x) el.appendChild(x); }
       if (cfg.stress) el.appendChild(stressTeaser(I, res));
@@ -229,6 +238,59 @@
       return box;
     }
 
+    /* Kredite aus dem Gesamtvermögen, die im Ruhestand noch laufen: Rate weiterzahlen oder ablösen.
+       cfg.loans = { word: "Ruhestand", rows(r) → [{label, n, better, fmt}], wichtigstes Ergebnis zuerst }. Verglichen wird die erste Zeile, die sich unterscheidet */
+    function loanBlock(res, I) {
+      var f = F(), own = BN.holding.values().loans || [], L = res.loan, W = cfg.loans.word, X = L && L.from;
+      var take = function (t) { return h("button", { class: "lnk", onclick: function () { set("loans", own); } }, [t]); };
+      var box = h("section", { class: "card loans" }, [h("h2", {}, ["Deine Kredite im Ruhestand"])]), p = function (kids, c) { box.appendChild(h("p", { class: c || "" }, kids)); };
+      if (!L) {
+        if (!own.length) return null;
+        p([(own.length === 1 ? "Im Gesamtvermögen steht ein laufender Kredit" : "Im Gesamtvermögen stehen " + own.length + " laufende Kredite") + ". Dieser Plan rechnet noch ohne. ", take(own.length === 1 ? "Kredit mitrechnen" : "Kredite mitrechnen")]);
+        return box;
+      }
+      if (!BN.holding.same("loans", I.loans, own)) p(["Dieser Plan rechnet mit einem anderen Stand deiner Kredite als dein Gesamtvermögen. ", take("Aktuellen Stand übernehmen")], "mut sm");
+      var mon = function (m) { return ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"][+m.slice(5) - 1] + " " + m.slice(0, 4); };
+      if (!L.list.length) {
+        p([(I.loans.length === 1 ? "Dein Kredit ist" : "Deine Kredite sind") + " vor dem " + W + " " + X + " abbezahlt" + (L.last ? ", die letzte Zahlung ist im " + mon(L.last) : "") + ". Am Ergebnis ändert sich nichts."]);
+        return box;
+      }
+      var fd = null; cfg.fields(S.I).forEach(function (g) { g.items.forEach(function (x) { if (x.id === "loanMode") fd = x; }); });
+      box.appendChild(BN.ui.input(fd, S.I, set));
+      var table = function (head, rows) {
+        return h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, head.map(function (c) { return h("th", {}, [c]); }))]),
+          h("tbody", {}, rows.map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, [c]); })); }))])]);
+      };
+      var k = BN.model.fx(I.cur) / BN.model.fx("EUR"), start = new Date(Date.UTC(X, 0, 15));
+      box.appendChild(table(["Kredit", "Restschuld Anfang " + X, "Rate im Monat", "Letzte Zahlung"], L.list.map(function (x) {
+        return [x.it.name, f.money(x.bal), f.money(BN.vermoegen.loan(x.it, start).pay * k), x.last ? mon(x.last) : "nach " + res.endYear];
+      })));
+      if (I.loanMode === "off") { p(["Der Plan rechnet gerade ohne diese Kredite. Es fehlen Zahlungen von " + f.money(L.pay) + "."], "note"); return box; }
+
+      var run = function (mode, floor) { return cfg.calc.run(Object.assign({}, I, { loanMode: mode }, floor ? { model: "floor", custom: null } : {})); };
+      var val = function (r) { return r.n == null ? -Infinity : r.n * r.better; };
+      var judge = function (floor) {   // → { label, run, payoff, win }
+        var a = cfg.loans.rows(run("run", floor)), b = cfg.loans.rows(run("payoff", floor)), i = 0;
+        var same = function (x, y) { return x === y || Math.abs(x - y) <= 0.005 * Math.max(Math.abs(x), Math.abs(y)); };
+        while (i < a.length - 1 && (a[i].exact ? val(a[i]) === val(b[i]) : same(val(a[i]), val(b[i])))) i++;
+        var x = val(a[i]), y = val(b[i]);
+        return { label: a[i].label, run: a[i].fmt(a[i].n), payoff: b[i].fmt(b[i].n), win: !a[i].exact && same(x, y) || x === y ? "" : x > y ? "run" : "payoff" };
+      };
+      var isFloor = I.model === "floor" && !I.custom, m = judge(false), lo = isFloor ? null : judge(true);
+      box.appendChild(h("h3", {}, ["Lohnt sich die Ablösung?"]));
+      box.appendChild(table(["", "Rate weiterzahlen", "Ablösen"], [["Zahlungen ab " + X, f.money(L.pay + L.left), f.money(L.bal)], [m.label + (lo ? ", dein Kursmodell" : ""), m.run, m.payoff]].concat(lo ? [[lo.label + ", Kurs am unteren Band", lo.run, lo.payoff]] : [])));
+      var saves = L.interest > 1 ? "Ablösen spart " + f.money(L.interest) + " Zinsen. " : "", name = { run: "Weiterzahlen", payoff: "Ablösen" };
+      p([saves + (!lo || m.win === lo.win ? (m.win ? "Für den Plan ist " + name[m.win] + " besser" + (lo ? ", auch wenn der Kurs nur am unteren Band liegt." : ".") : "Am Ergebnis des Plans ändert sich kaum etwas.") :
+        "Es hängt vom Bitcoin-Kurs ab: Mit deinem Kursmodell " + (m.win ? "ist " + name[m.win] + " besser" : "macht es kaum einen Unterschied") + ", am unteren Band " + (lo.win ? "ist " + name[lo.win] + " besser" : "macht es kaum einen Unterschied") + ".")]);
+      var notes = ["Die Rate gilt als nicht im Bedarf enthalten und nicht von der Miete abgezogen, sonst zählt sie doppelt. Bis zum " + W + " zahlst du sie aus deinem laufenden Einkommen."];
+      if (L.list.some(function (x) { return !x.it.fixEnd || x.it.fixEnd >= X + "-01"; })) notes.push("Läuft die Zinsbindung beim Ablösen noch, kann die Bank eine Vorfälligkeitsentschädigung verlangen. Sie fehlt in diesem Vergleich.");
+      var old = L.list.filter(function (x) { return x.it.fixEnd && x.it.nextRate == null && (!x.last || x.last > x.it.fixEnd); }).map(function (x) { return x.it.name; });
+      if (old.length) notes.push("Nach der Zinsbindung rechnet Stackwise hier mit dem bisherigen Zins weiter (" + old.join(", ") + "). Einen anderen trägst du im Gesamtvermögen ein.");
+      if (L.left > 0.5) notes.push("Am Planende sind noch " + f.money(L.left) + " offen. Im Vergleich sind sie vom Endvermögen abgezogen, im Diagramm nicht.");
+      p([notes.join(" ")], "mut sm");
+      return box;
+    }
+
     // Die wichtigsten Angaben als Satz, direkt über dem Ergebnis
     function sentenceBlock() {
       var fields = cfg.fields(S.I), parts = cfg.sentence(S.I), ids = sentenceIds();
@@ -256,7 +318,7 @@
       if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return SHARED[k].label; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
         (shared.length > 1 ? " gelten" : " gilt") + " gemeinsam für alle Rechner. Eine Änderung hier übernehmen auch die anderen. ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
       // Was schon oben im Satz steht, hier nicht noch einmal zeigen
-      var top = sentenceIds(), fields = cfg.fields(S.I).map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (x) { return top.indexOf(x.id) < 0; }) }); });
+      var top = sentenceIds(), fields = cfg.fields(S.I).map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (x) { return top.indexOf(x.id) < 0 && !x.box; }) }); });
       S.I.plFloor = BN.model.PL.floor;
       if (S.mode === "simple") {
         box.appendChild(h("div", { class: "two" }, [
@@ -518,7 +580,7 @@
   function fieldLabels(cfg, I) {
     var out = {};
     (function walk(list) { (list || []).forEach(function (f) { if (!f) return; if (f.items) walk(f.items); if (f.id && f.label) out[f.id] = f.label; }); })(cfg.fields ? cfg.fields(I) : []);
-    out.model = "Kursmodell"; out.custom = "Eigene Kursannahmen"; out.events = "Lebensereignisse"; out.crashes = "Crash";
+    out.model = "Kursmodell"; out.custom = "Eigene Kursannahmen"; out.events = "Lebensereignisse"; out.loans = "Kreditdaten"; out.crashes = "Crash";
     return out;
   }
   function fmtVal(v) {
@@ -529,11 +591,12 @@
     var md = BN.model.MODELS.find(function (m) { return m.id === v; }); return md ? md.label : String(v);
   }
   function diffText(cfg, A, B) {
-    var lab = fieldLabels(cfg, B), out = [];
+    var lab = fieldLabels(cfg, B), out = [], lm = { run: "Rate weiterzahlen", payoff: "ablösen", off: "nicht mitrechnen" };
     Object.keys(Object.assign({}, A, B)).forEach(function (k) {
       if (k === "cur" || k === "userCrashes") return;
       if (JSON.stringify(A[k]) === JSON.stringify(B[k])) return;
       if (!lab[k]) return;
+      if (k === "loanMode") { out.push(lab[k] + ": " + lm[B[k] || "run"] + " statt " + lm[A[k] || "run"]); return; }
       out.push(lab[k] + " " + fmtVal(B[k]) + (typeof B[k] === "object" && B[k] ? "" : " statt " + fmtVal(A[k])));
     });
     return out.length ? out.join(", ") : "keine Änderung";

@@ -161,6 +161,8 @@ table.data{border-collapse:collapse;width:100%;font-size:14px;font-variant-numer
 table.data th{text-align:right;font-weight:600;color:var(--mut);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.data td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.data th:first-child,table.data td:first-child{text-align:left}
+.loans .seg{margin-bottom:10px}.loans table.data th,.loans table.data td:first-child{white-space:normal}
+@media (max-width:600px){.loans table.data{font-size:13px}.loans table.data th,.loans table.data td{padding:7px 4px}}
 td.ed{cursor:pointer;text-decoration:underline dotted var(--mut)}td.ed input{width:110px;min-height:30px;padding:2px 6px}
 table.cmp td{white-space:normal}
 
