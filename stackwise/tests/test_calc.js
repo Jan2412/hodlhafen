@@ -268,6 +268,7 @@ ok(BN.calc.fire.crashRate({ btc: 0.1 }) === 0, "FIRE: Ernstfall mit 0,1 BTC ohne
   const r = q([P("2025-01", null), P("2025-01", "2026-12"), P("2025-01", "2026-11"), P("2027-01", null), { type: "etf", units: 10, lastPrice: 100, lastCur: "USD" }, { type: "etf", units: 10, lastPrice: 100, lastCur: "JPY", value: 700 },
     { type: "immobilie", rent: 600 }, { type: "immobilie", rent: 150 }, { type: "immobilie" }, { type: "konto", value: 5000 }, { type: "kredit", balance: 9 }]);
   ok(r.etf === 5200 && r.etfSave === 200 && r.rent === 750 && r.konto === 5000, "Rechnerwerte: Depots, laufende Sparpläne, Miete, Konten", r);
+  ok(q([{ type: "immobilie", value: 300000 }]).rent === 0, "Rechnerwerte: selbst bewohntes Haus heißt keine Miete");
 }
 
 // Steuerplaner: Verlustvortrag, Rücktrag und Erträge (DE)

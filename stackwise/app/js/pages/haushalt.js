@@ -4,6 +4,9 @@
   var mon = function () { return F.sym() + "/Monat"; };
   var we = function (I) { return I.partner ? "Euer" : "Dein"; };
 
+  // Ohne Mieteinnahmen, etwa im selbst bewohnten Haus, ist nur von Renten die Rede
+  var incTxt = function (I, and) { return +I.rent > 0 ? "Renten" + (and || " und ") + "Miete" : "Renten"; };
+
   BN.calcPage({
     id: "haushalt", title: "Haushaltsplan", group: "Strategien", pro: true,
     lead: "Bitcoin, ETF, Renten und Miete in einem Plan: Wer bezahlt im Ruhestand was – und reicht es bis zum Schluss?",
@@ -19,7 +22,7 @@
     } },
     sentence: function (I) {
       var s = ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und ", { f: "etf" }, " in ETFs. Ich spare ", { f: "btcSave" }, " in Bitcoin und ", { f: "etfSave" }, " in ETFs. Mit ", { f: "retireAge" },
-        " gehe ich in den Ruhestand und brauche dann ", { f: "need" }, " (heutige Kaufkraft). Ab ", { f: "pensionAge1" }, " bekomme ich ", { f: "pension1" }, " Rente, dazu ", { f: "rent" }, " Mieteinnahmen."];
+        " gehe ich in den Ruhestand und brauche dann ", { f: "need" }, " (heutige Kaufkraft). Ab ", { f: "pensionAge1" }, " bekomme ich ", { f: "pension1" }, " Rente"].concat(+I.rent > 0 ? [", dazu ", { f: "rent" }, " Mieteinnahmen."] : ["."]);
       if (I.partner) s = s.concat([" Mein Partner ist ", { f: "partnerAge" }, " alt, hat ", { f: "partnerBtc" }, ", spart ", { f: "partnerBtcSave" }, " in Bitcoin, hört mit ", { f: "partnerRetire" }, " auf zu arbeiten und bekommt ab ", { f: "pensionAge2" }, " ", { f: "pension2" }, " Rente."]);
       return s.concat([" Rechne bis Alter ", { f: "planAge" }, "."]);
     },
@@ -73,19 +76,19 @@
     hero: function (r, I) {
       var W = we(I), t, last = r.rows[r.rows.length - 1];
       if (r.ok) {
-        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". Renten und Miete tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ").";
+        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". " + incTxt(I) + " tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ").";
         return { value: "Alter " + I.planAge, label: W + " Geld reicht bis zum Planungsalter", tone: "good", text: t };
       }
       var gapRow = r.rows.find(function (x) { return x.year === r.firstGap; });
       var before = r.firstGap <= r.retireYear;
-      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen Renten, Miete und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt.";
+      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen " + incTxt(I, ", ") + " und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt.";
       var share = (r.firstGap - r.retireYear) / Math.max(1, r.endYear - r.retireYear + 1);
       return { value: before ? "–" : String(r.reachYear), label: before ? "Schon im ersten Ruhestandsjahr fehlt Geld" : W + " Geld reicht bis " + r.reachYear + " (Alter " + (gapRow.age - 1) + ")", tone: share >= 0.8 ? "warn" : "bad", text: t };
     },
     kpis: function (r, I) {
       return [
         { label: "Vermögen zum Ruhestand (" + r.retireYear + ")", value: F.money(r.wealthRetire), sub: "heutige Kaufkraft " + F.money(r.wealthRetireReal) },
-        { label: "Renten + Miete decken", value: F.pct(r.incomeShare, 0), sub: "des Bedarfs im Ruhestand" + (r.loan && r.loan.pay > 0 && I.loanMode === "run" ? " samt Kreditraten" : "") },
+        { label: incTxt(I, " + ") + " decken", value: F.pct(r.incomeShare, 0), sub: "des Bedarfs im Ruhestand" + (r.loan && r.loan.pay > 0 && I.loanMode === "run" ? " samt Kreditraten" : "") },
         { label: "Vermögen am Ende (" + r.endYear + ")", value: F.money(r.totals.wealthEnd), sub: "heutige Kaufkraft " + F.money(r.totals.wealthEndReal) },
         { label: "Lücke gesamt", value: F.money(r.totals.gap), sub: r.ok ? "keine Lücke" : "ab " + r.firstGap, tone: r.ok ? "good" : "bad" }
       ];
@@ -94,7 +97,7 @@
       return [
         { label: "Reicht bis", value: r.ok ? "Planungsalter (" + r.endYear + ")" : String(r.reachYear), n: r.ok ? r.endYear : r.reachYear, better: 1 },
         { label: "Vermögen zum Ruhestand", value: F.money(r.wealthRetire), n: r.wealthRetire, better: 1 },
-        { label: "Renten + Miete decken", value: F.pct(r.incomeShare, 0), n: r.incomeShare, better: 1 },
+        { label: incTxt(I, " + ") + " decken", value: F.pct(r.incomeShare, 0), n: r.incomeShare, better: 1 },
         { label: "Vermögen am Ende", value: F.money(r.totals.wealthEnd), n: r.totals.wealthEnd, better: 1 },
         { label: "Lücke gesamt", value: F.money(r.totals.gap), n: r.totals.gap, better: -1 }
       ];
@@ -138,7 +141,7 @@
       var money = function (c) { return c.dataset.label + ": " + F.money(c.parsed.y); };
       var all = r.rows.map(function (x) { return x.year; });
       return [
-        { label: "Wer zahlt was", note: "Ruhestandsjahre ab " + r.retireYear + ", in heutiger Kaufkraft. Reihenfolge: Renten und Miete, dann ETF/Anlagen, dann Bitcoin. Rot: was fehlt." + (r.totals.loan > 0 ? (I.loanMode === "payoff" ? " Im ersten Jahr kommt die Ablösung deiner Kredite dazu." : " Laufende Kreditraten sind im Bedarf enthalten.") : "") + (rr.some(function (x) { return x.surplus > 0; }) ? " Übersteigen die Einkünfte den Bedarf, fließt der Rest ins Depot." : ""), config: {
+        { label: "Wer zahlt was", note: "Ruhestandsjahre ab " + r.retireYear + ", in heutiger Kaufkraft. Reihenfolge: " + incTxt(I) + ", dann ETF/Anlagen, dann Bitcoin. Rot: was fehlt." + (r.totals.loan > 0 ? (I.loanMode === "payoff" ? " Im ersten Jahr kommt die Ablösung deiner Kredite dazu." : " Laufende Kreditraten sind im Bedarf enthalten.") : "") + (rr.some(function (x) { return x.surplus > 0; }) ? " Übersteigen die Einkünfte den Bedarf, fließt der Rest ins Depot." : ""), config: {
           type: "bar", data: { labels: yrs, datasets: ds },
           options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: function (v) { return F.short(v); } } } }, plugins: { tooltip: { callbacks: { label: money } } } }
         } },

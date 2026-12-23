@@ -253,7 +253,7 @@
         g.push(fld(it, "value", money("Marktwert (optional)"))); g.push(monthFld(it, "date", "Marktwert vom"));
         note = +it.value > 0 ? "Gerechnet ab deinem Marktwert" + (it.date ? " vom " + mTxt(it.date) : "") + " mit der Wertänderung pro Jahr. Ohne Marktwert rechnet Stackwise ab Kaufpreis und Kaufdatum." :
           "Gerechnet ab Kaufpreis" + (it.buyDate ? " und Kaufdatum" : " (ohne Kaufdatum ohne Wertänderung)") + " mit der Wertänderung pro Jahr. Kennst du einen aktuellen Marktwert, etwa aus einem Gutachten, trag ihn ein, dann rechnet Stackwise ab dort.";
-        note += " Mieteinnahmen trägst du ohne Nebenkosten und nach laufenden Ausgaben ein. Haushaltsplan und FIRE-Rechner zählen sie ab dem Ruhestand. Eine Kreditrate zieh hier nicht ab, laufende Kredite rechnen beide selbst mit.";
+        note += " Wohnst du selbst darin, lass die Miete leer. Mieteinnahmen trägst du ohne Nebenkosten und nach laufenden Ausgaben ein. Haushaltsplan und FIRE-Rechner zählen sie ab dem Ruhestand. Eine Kreditrate zieh hier nicht ab, laufende Kredite rechnen beide selbst mit.";
       }
       if (it.type === "kredit") {
         g.push(fld(it, "balance", money("Restschuld"))); g.push(monthFld(it, "date", "Restschuld vom"));
@@ -517,7 +517,7 @@
       if (X.span) box.appendChild(h("p", { class: "vm-warn" }, [P.yearly(rows, "low", T) < 1 ? "Der Median ist ein sehr optimistisches Kursmodell. Bitcoin kann auch unter das untere Band fallen." : "Die Kursmodelle sind sehr optimistisch: Schon das untere Band heißt, dass Bitcoin bis dahin im Schnitt um " + pc(P.yearly(rows, "low", T)) + " im Jahr steigt, der Median um " + pc(P.yearly(rows, "mid", T)) + ". Plane eher mit dem gleichbleibenden Kurs. Bitcoin kann auch fallen."]));
       var plans = V().forCalc(D, T, toEur).etfSave, n = [];
       n.push((plans ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
-      n.push("Nicht enthalten sind anderes Sparen, Mieteinnahmen und Steuern beim Verkauf. Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
+      n.push("Nicht enthalten sind anderes Sparen" + (D.items.some(function (x) { return x.type === "immobilie" && +x.rent > 0; }) ? ", Mieteinnahmen" : "") + " und Steuern beim Verkauf. Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
       n.push("Die Inflation ist nicht abgezogen: Bei 2\u00a0% im Jahr sind " + show(100000) + " dann noch so viel wert wie heute " + show(100000 / Math.pow(1.02, o.years)) + ".");
       box.appendChild(h("p", { class: "mut sm" }, [n.join(" ")]));
       return box;

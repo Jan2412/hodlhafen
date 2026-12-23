@@ -36,7 +36,7 @@
     },
     sentence: function (I) {
       // ETF und Miete stehen im Satz, sobald etwas davon eingetragen ist
-      var more = usesEtf(I) || +I.rent > 0 ? [" Dazu kommen ", { f: "etf" }, " in ETFs, ", { f: "etfSave" }, " ETF-Sparrate im Monat und ab dem Ausstieg ", { f: "rent" }, " Miete im Monat."] : [];
+      var more = usesEtf(I) || +I.rent > 0 ? [" Dazu kommen ", { f: "etf" }, " in ETFs" + (+I.rent > 0 ? ", " : " und "), { f: "etfSave" }, " ETF-Sparrate im Monat"].concat(+I.rent > 0 ? [" und ab dem Ausstieg ", { f: "rent" }, " Miete im Monat."] : ["."]) : [];
       if (isRate(I)) return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und will mit ", { f: "retireAge" }, " in Rente. Dann brauche ich ", { f: "needMonthly" }, " netto im Monat, geplant bis ", { f: "endAge" }, "."].concat(more);
       return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und spare jeden Monat ", { f: "saveRate" }, " in Bitcoin. Wenn ich aufhöre, brauche ich ", { f: "needMonthly" }, " netto im Monat, geplant bis ", { f: "endAge" }, "."].concat(more);
     },

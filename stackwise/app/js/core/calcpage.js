@@ -282,7 +282,7 @@
       var saves = L.interest > 1 ? "Ablösen spart " + f.money(L.interest) + " Zinsen. " : "", name = { run: "Weiterzahlen", payoff: "Ablösen" };
       p([saves + (!lo || m.win === lo.win ? (m.win ? "Für den Plan ist " + name[m.win] + " besser" + (lo ? ", auch wenn der Kurs nur am unteren Band liegt." : ".") : "Am Ergebnis des Plans ändert sich kaum etwas.") :
         "Es hängt vom Bitcoin-Kurs ab: Mit deinem Kursmodell " + (m.win ? "ist " + name[m.win] + " besser" : "macht es kaum einen Unterschied") + ", am unteren Band " + (lo.win ? "ist " + name[lo.win] + " besser" : "macht es kaum einen Unterschied") + ".")]);
-      var notes = ["Die Rate gilt als nicht im Bedarf enthalten und nicht von der Miete abgezogen, sonst zählt sie doppelt. Bis zum " + W + " zahlst du sie aus deinem laufenden Einkommen."];
+      var notes = ["Die Rate darf nicht schon in deinem Bedarf stecken" + (+I.rent > 0 ? " oder von der Miete abgezogen sein" : "") + ", sonst zählt sie doppelt. Bis zum " + W + " zahlst du sie aus deinem laufenden Einkommen."];
       if (L.list.some(function (x) { return !x.it.fixEnd || x.it.fixEnd >= X + "-01"; })) notes.push("Läuft die Zinsbindung beim Ablösen noch, kann die Bank eine Vorfälligkeitsentschädigung verlangen. Sie fehlt in diesem Vergleich.");
       var old = L.list.filter(function (x) { return x.it.fixEnd && x.it.nextRate == null && (!x.last || x.last > x.it.fixEnd); }).map(function (x) { return x.it.name; });
       if (old.length) notes.push("Nach der Zinsbindung rechnet Stackwise hier mit dem bisherigen Zins weiter (" + old.join(", ") + "). Einen anderen trägst du im Gesamtvermögen ein.");
@@ -302,7 +302,7 @@
       var row = [], vm = [], v = BN.holding.values();
       fields.forEach(function (g) { g.items.forEach(function (x) {
         if (!x.mine || ids.indexOf(x.id) < 0) return;
-        if (x.id !== "btc" && v[x.id] != null && BN.holding.same(x.id, S.I[x.id], v[x.id])) { vm.push(BN.holding.LABELS[x.id]); return; }
+        if (x.id !== "btc" && v[x.id] != null && BN.holding.same(x.id, S.I[x.id], v[x.id])) { if (v[x.id] > 0) vm.push(BN.holding.LABELS[x.id]); return; }
         var mb = BN.ui.mineBtn(x, S.I, set, v); if (mb) row.push(mb);
       }); });
       if (vm.length) row.splice(1, 0, h("small", { class: "mine on" }, ["✓ " + vm.join(", ").replace(/, ([^,]*)$/, " und $1") + " aus ", h("a", { href: "#vermoegen" }, ["Gesamtvermögen"])]));
