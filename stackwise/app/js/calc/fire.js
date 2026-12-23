@@ -18,7 +18,7 @@
     calcMode: "rate",                // 'rate' = benötigte Sparrate bei festem Rentenalter | 'exit' = frühester Ausstieg bei fester Sparrate
     age: 40, btc: 0, retireAge: 60, needMonthly: 3000, endAge: 80,
     saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "retire",
-    tax: "DE", taxRate: 26, costBasis: 30000, startTaxFree: true,
+    tax: "DE", taxRate: 26, costBasis: 0, startTaxFree: true, atAlt: false,   // costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
     etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
     bufferYears: 0, safety: 1, floorCheck: false,
     exitMode: "auto", exitYear: null,
@@ -27,6 +27,14 @@
     events: [],          // [{type:'expense'|'income'|'parttime', year, to, amount}]
     custom: null, crashes: null
   };
+
+  /* Bis 1.33.0 war ein Einstandskurs von 30.000 als Beispiel eingetragen, und in Österreich galt der Bestand ohne Rückfrage als steuerfreier Altbestand.
+     Eingaben von damals erkennt man am fehlenden atAlt. */
+  function upgrade(inp) {
+    if (!inp || "atAlt" in inp) return inp;
+    var I = Object.assign({}, inp, { atAlt: false }); if (+I.costBasis === 30000) I.costBasis = 0;
+    return I;
+  }
 
   // Ist ein Los (Kaufjahr ly) beim Verkauf im Jahr y steuerpflichtig?
   function taxable(country, ly, y) {
@@ -44,7 +52,7 @@
     var cy = BN.model.currentYear(), country = I.tax, rate = country === "CH" ? 0 : (+I.taxRate || 0) / 100;
     var infl = (+I.inflation || 0) / 100, inc = (+I.saveIncrease || 0) / 100, ev = I.events || [];
     // Lose (FIFO)
-    var lotY = [I.startTaxFree && (country === "DE" || country === "AT") ? -Infinity : cy], lotB = [+I.btc || 0], lotC = [+I.costBasis || 0], head = 0;
+    var lotY = [(country === "DE" && I.startTaxFree) || (country === "AT" && I.atAlt) ? -Infinity : cy], lotB = [+I.btc || 0], lotC = [+I.costBasis || 0], head = 0;
     var brokeYear = null, shortTotal = 0, tot = { saved: 0, savedEtf: 0, net: 0, tax: 0, income: 0, expense: 0, loan: 0 };
     var hasLoan = !!BN.kredit && BN.kredit.active(I), loanF = I.loanF || 1;   // loanF = Sicherheitsfaktor bei der Suche
     // ETF-Depot: der heutige Wert gilt als Einstand, Steuer fällt nur auf künftige Gewinne an
@@ -138,7 +146,7 @@
   // Suche des frühesten tragfähigen Ausstiegsjahrs (ohne Crash/Override → bleibt im Stress-Test fest)
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
-    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree,
+    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree, I.atAlt,
       I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
@@ -221,5 +229,5 @@
     return searchRate(I, X, y0, n, fx, (I.crashes || []).concat([{ year: X, depth: 0.75, recovery: 4 }]));
   }
 
-  BN.calc.fire = { TAX: TAX, etfRate: etfRate, DEFAULTS: DEFAULTS, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
+  BN.calc.fire = { TAX: TAX, etfRate: etfRate, DEFAULTS: DEFAULTS, upgrade: upgrade, run: run, crashRate: crashRate, simulate: simulate, taxable: taxable, _cache: cache };
 })(typeof window !== "undefined" ? window : globalThis);

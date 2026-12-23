@@ -48,6 +48,28 @@ near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.P
   ok(alle({ rate: 0 }).paths.every(x => x.final === 0), "Altersvorsorge ohne Geld bleibt bei 0");
 }
 
+{ // Laufendes Jahr: es zählen nur Raten, die noch kommen; Bitcoin rechnet wie der DCA-Plan
+  const cmp = o => BN.analysis.compare(Object.assign({ paths: ["btc", "etf"] }, o)), t = m.D.today, cy = m.currentYear();
+  for (const model of ["cycle", "median", "floor"]) near(cmp({ model }).btc.final, BN.calc.dca.run({ rate: 500, years: 20, model }).valueEnd, 1e-9, "Vergleich im Dezember = DCA-Plan ab Januar, " + model);
+  const kauf = (r, k, y) => 500 * k / m.price(y, { model: "median" }, "EUR");
+  m.D.today = new Date(Date.UTC(cy, 5, 15)); const juni = cmp({ model: "median", years: 1 }); m.D.today = new Date(Date.UTC(cy, 0, 10)); const jan = cmp({ model: "median", years: 1 }); m.D.today = t;
+  near(juni.btc.rows[0].btc, kauf(juni, 6, cy) + kauf(juni, 6, cy + 1), 1e-9, "Vergleich im Juni: sechs Raten zum heutigen Kurs, sechs im nächsten Jahr");
+  near(jan.btc.rows[0].btc, kauf(jan, 11, cy) + kauf(jan, 1, cy + 1), 1e-9, "Vergleich im Januar: elf Raten im laufenden Jahr");
+  ok(juni.first.year === cy && juni.first.month === 7 && cmp({}).first.year === cy + 1 && cmp({}).first.month === 1 && juni.deposits === 6000, "Vergleich: erste Rate im nächsten Monat", juni.first);
+}
+{ // „Kurs fällt im Korrekturjahr aufs untere Band“ trifft das Band, nie höher als das Modell
+  for (const o of [{ model: "cycle" }, { model: "median" }, { model: "cycle", custom: { factor: 0.8, correction: "floor" } }]) {
+    const y = m.nextCorrectionYear(m.currentYear() + 1), c = Object.assign({}, o, { crashes: [m.floorCrash(y, o)] });
+    near(m.priceUSD(y, c), Math.min(m.fairUSD(m.jan1(y)) * m.PL.floor, m.priceUSD(y, o)), 1e-9, "Absturz aufs untere Band"); near(m.priceUSD(y + 1, c), m.priceUSD(y + 1, o), 1e-9, "danach wieder Modellkurs");
+  }
+}
+{ // FIRE: kein Beispiel beim Einstandskurs, Altbestand nur auf Angabe
+  const FI = BN.calc.fire, X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: m.currentYear() + 1, btc: 5, saveRate: 0, tax: "AT", taxRate: 27.5 }, o)).rows[0];
+  near(X({}).tax, X({}).gross * 0.275, 1e-9, "FIRE: ohne Einstandskurs zählt der ganze Erlös als Gewinn"); ok(X({ atAlt: true }).tax === 0, "FIRE: Altbestand steuerfrei");
+  const alt = FI.upgrade({ costBasis: 30000, btc: 1 }), neu = { costBasis: 30000, atAlt: false };
+  ok(alt.costBasis === 0 && alt.btc === 1 && FI.upgrade({ costBasis: 41000 }).costBasis === 41000 && FI.upgrade(neu) === neu, "FIRE: Beispielwert aus älteren Eingaben fällt weg", alt);
+}
+
 // ---------------------------------------------------------------- Stress-Test: der lange Bärenmarkt beginnt, wo er am meisten schadet
 {
   const cfg = id => ({ id: id, calc: BN.calc[id], stress: { success: r => r.ok, metric: () => "" } });

@@ -152,7 +152,7 @@
     },
     whatif: [
       { id: "floor", label: function (I) { return "Kurs fällt im Korrekturjahr (" + BN.model.nextCorrectionYear(y0(I)) + ") aufs untere Band"; },
-        apply: function (I) { var y = BN.model.nextCorrectionYear(y0(I)), J = Object.assign({}, I); J.crashes = (I.crashes || []).concat([{ year: y, depth: Math.max(0, 1 - BN.model.fairUSD(BN.model.jan1(y)) * BN.model.PL.floor / BN.model.priceUSD(y, { model: I.model, custom: I.custom })), recovery: 1 }]); return J; } },
+        apply: function (I) { return Object.assign({}, I, { crashes: (I.crashes || []).concat([BN.model.floorCrash(BN.model.nextCorrectionYear(y0(I)), { model: I.model, custom: I.custom })]) }); } },
       { id: "need10", label: function (I) { return "Bedarf 10 % höher (" + F.money(I.need * 1.1) + ")"; }, apply: function (I) { return Object.assign({}, I, { need: I.need * 1.1 }); } }
     ],
     events: [

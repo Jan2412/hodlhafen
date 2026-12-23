@@ -93,6 +93,13 @@
     return f;
   }
 
+  /* Crash, bei dem der Kurs im Jahr year genau auf dem unteren Band liegt und im Jahr danach wieder beim Modell. depth gilt zum Vorjahr
+     und kann negativ sein. Liegt das Modell schon tiefer, bleibt dessen Kurs. */
+  function floorCrash(year, opt) {
+    var o = Object.assign({}, opt, { crashes: null }), low = Math.min(fairUSD(jan1(year)) * PL.floor, priceUSD(year, o));
+    return { year: year, depth: 1 - low / priceUSD(year - 1, o), recovery: 1 };
+  }
+
   function price(year, opt, cur) { return priceUSD(year, opt) * fx(cur || (opt && opt.cur) || "EUR"); }
   function fair(year, cur) { return fairUSD(jan1(year)) * fx(cur); }
   function floorPrice(year, cur) { return fair(year, cur) * PL.floor; }
@@ -105,7 +112,7 @@
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
     priceUSD: priceUSD, price: price, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
-    crashFactor: crashFactor, nextCorrectionYear: nextCorrectionYear,
+    crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
     MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }],
     TEMPLATES: {
       zyklus: { label: "Wie Zyklusmodell", custom: { factor: 1 } },

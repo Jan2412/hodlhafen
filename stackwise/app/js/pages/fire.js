@@ -73,8 +73,9 @@
         { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "tax", label: "Steuer-Land", type: "select", options: Object.keys(C.TAX).map(function (k) { return { v: k, l: C.TAX[k].label }; }) },
           { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } },
-          { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH"; } },
-          { id: "startTaxFree", label: I.tax === "AT" ? "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)" : "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE" || I.tax === "AT"; } }
+          { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH" && !(I.tax === "DE" && I.startTaxFree) && !(I.tax === "AT" && I.atAlt); }, help: "Durchschnittlicher Kaufkurs. 0 = unbekannt, dann zählt der ganze Erlös als Gewinn." },
+          { id: "startTaxFree", label: "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE"; } },
+          { id: "atAlt", label: "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)", type: "check", show: function (I) { return I.tax === "AT"; } }
         ] }
       ];
       if (!isRate(I)) g.push({ label: "Ausstiegsjahr", open: false, sub: function (I) { return I.exitMode === "fixed" ? "fest " + I.exitYear : "automatisch (frühestes)"; }, items: [
