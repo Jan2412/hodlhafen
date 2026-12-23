@@ -201,6 +201,11 @@
     if (x.body) return h("details", { class: "lst-row", "data-k": x.key }, [h("summary", {}, kids), h("div", { class: "lst-body" }, x.body)]);
     return h(x.href ? "a" : "button", { class: "lst-row lst-link", href: x.href, type: x.href ? null : "button", onclick: x.onclick }, kids);
   }
+  // Eingeklappter Bereich in einer Liste, z. B. für verkaufte ETF. rows = fertige Zeilen
+  function listArchive(key, title, sub, rows) {
+    return h("details", { class: "lst-row lst-arc", "data-k": key }, [h("summary", {}, [h("span", { class: "lst-dot", style: "background:" + col("grey") }),
+      h("span", { class: "lst-nm" }, [h("b", {}, [title]), h("small", {}, [sub])])])].concat(rows));
+  }
   function listHead(title, total) { return h("div", { class: "lst-gh" }, [h("span", {}, [title]), h("span", {}, [total || ""])]); }
 
   // Tabelle mit Spaltenwahl (gemerkt), editierbaren Zellen
@@ -392,5 +397,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);
