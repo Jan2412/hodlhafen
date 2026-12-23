@@ -537,16 +537,23 @@
         body.appendChild(h("div", { class: "row" }, [go, mc ? h("span", { class: "mut sm" }, [" 10.000 Kursverläufe in " + (mc.ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Sekunden gerechnet."]) : null]));
         if (mc) {
           body.appendChild(h("div", { class: "hero t-" + (mc.rate >= 0.8 ? "good" : mc.rate >= 0.5 ? "warn" : "bad") }, [h("div", { class: "hv" }, [Math.round(mc.rate * 100) + "\u00a0%"]), h("div", { class: "hl" }, [cfg.stress.mcLabel])]));
-          var q = mc.q;
+          var q = mc.q, log = cfg.stress.logScale, lo = null, ran = false, at = function (a) { return a; };
+          if (log) {   // 0 € gibt es auf der logarithmischen Skala nicht: aufgebrauchte Verläufe laufen am unteren Rand weiter, statt abzubrechen
+            var all = [].concat(q[0], q[2], q[4], cfg.stress.value(plan), mc.good, mc.bad).filter(function (v) { return v > 0; });
+            var most = Math.max.apply(null, all), least = Math.min.apply(null, all);
+            lo = Math.pow(10, Math.floor(Math.log10(Math.max(least, most / 1e4)) + 1e-9));
+            at = function (a) { return a.map(function (v) { if (v == null) return v; if (v <= 0) ran = true; return Math.max(v, lo); }); };
+          }
           var bandCfg = { type: "line", data: { labels: years, datasets: [
-            { label: "90 %", data: q[4], borderColor: "transparent", backgroundColor: "rgba(47,158,68,.18)", pointRadius: 0, fill: "+1" },
-            { label: "10 bis 90 % der Verläufe", data: q[0], borderColor: "transparent", backgroundColor: "rgba(47,158,68,.18)", pointRadius: 0, fill: false },
-            { label: "Mitte (Median)", data: q[2], borderColor: BN.ui.col("good"), pointRadius: 0, borderWidth: 2 },
-            { label: "dein Plan (Kursmodell)", data: cfg.stress.value(plan), borderColor: BN.ui.col("btc"), pointRadius: 0, borderWidth: 2 },
-            { label: "ein guter Verlauf", data: mc.good, borderColor: BN.ui.col("blue"), borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5 },
-            { label: "ein schlechter Verlauf", data: mc.bad, borderColor: BN.ui.col("bad"), borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5 }
-          ] }, options: { plugins: { legend: { labels: { filter: function (it) { return it.text !== "90 %"; } } } }, scales: { x: {}, y: { type: cfg.stress.logScale ? "logarithmic" : "linear", ticks: { callback: function (v) { return cfg.stress.axis ? cfg.stress.axis(v) : BN.fmt.short(v); } } } } } };
+            { label: "90 %", data: at(q[4]), borderColor: "transparent", backgroundColor: "rgba(47,158,68,.18)", pointRadius: 0, fill: "+1" },
+            { label: "10 bis 90 % der Verläufe", data: at(q[0]), borderColor: "transparent", backgroundColor: "rgba(47,158,68,.18)", pointRadius: 0, fill: false },
+            { label: "Mitte (Median)", data: at(q[2]), borderColor: BN.ui.col("good"), pointRadius: 0, borderWidth: 2 },
+            { label: "dein Plan (Kursmodell)", data: at(cfg.stress.value(plan)), borderColor: BN.ui.col("btc"), pointRadius: 0, borderWidth: 2 },
+            { label: "ein guter Verlauf", data: at(mc.good), borderColor: BN.ui.col("blue"), borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5 },
+            { label: "ein schlechter Verlauf", data: at(mc.bad), borderColor: BN.ui.col("bad"), borderDash: [4, 4], pointRadius: 0, borderWidth: 1.5 }
+          ] }, options: { plugins: { legend: { labels: { filter: function (it) { return it.text !== "90 %"; } } } }, scales: { x: {}, y: { type: log ? "logarithmic" : "linear", min: log ? lo : undefined, ticks: { callback: function (v) { if (log && !/^[13]/.test(v.toExponential())) return ""; return cfg.stress.axis ? cfg.stress.axis(v) : BN.fmt.short(v); } } } } } };
           body.appendChild(BN.ui.chart(bandCfg, 300));
+          if (ran) body.appendChild(h("p", { class: "mut sm" }, ["Läuft eine Linie oder die Fläche am unteren Rand entlang, ist das Geld in diesen Verläufen aufgebraucht."]));
           var fy = 0, ly = years.length - 1, fmtv = cfg.stress.fmt || function (v) { return BN.fmt.money(v); };
           body.appendChild(BN.ui.kpis([
             { label: "Wert " + years[fy] + ", schlechte 10 %", value: fmtv(q[0][fy]) }, { label: "Wert " + years[fy] + ", Mitte", value: fmtv(q[2][fy]) }, { label: "Wert " + years[fy] + ", gute 10 %", value: fmtv(q[4][fy]) },
@@ -621,7 +628,7 @@
     cmpCss();
     var SC = cfg.scenario || null, F = BN.fmt, colors = ["btc", "blue", "teal", "violet"];
     var saved = BN.store.get("cmp:" + cfg.id, null) || [];
-    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: current(cfg, v.I) }); }));
+    var V = [{ name: "Dein Plan", I: Object.assign({}, S.I) }].concat(saved.filter(function (v) { return v && v.I; }).slice(0, 3).map(function (v) { return Object.assign({}, v, { I: Object.assign({}, S.I, current(cfg, v.I)) }); }));   // Angaben, die ein älteres Szenario noch nicht kennt, sind wie im eigenen Plan
     var tab = startTab || (V.length > 1 ? "duel" : SC ? "best" : "duel"), L = 0, R = Math.min(1, V.length - 1), editing = null, goalId = null, mixShare = 0.5;
     var body = h("div");
     var cur = function (I) { return Object.assign({}, I, { cur: BN.state.cur }); };
@@ -635,7 +642,11 @@
       if (V.length >= 4) { BN.ui.toast("Höchstens 3 Szenarien. Entferne zuerst eines."); return; }
       V.push({ name: name, I: I, desc: desc || null }); save(); L = 0; R = V.length - 1; editing = null; tab = "duel"; draw();
     }
-    function same(a, b) { return a === b || (a != null && b != null && Math.abs(a - b) <= Math.max(1e-9, Math.abs(a) * 0.005)); }
+    function same(a, b) {
+      var year = function (v) { return v % 1 === 0 && v >= 1900 && v <= 2300; };
+      if (year(a) && year(b)) return a === b;   // ein Jahr Unterschied zählt, auch wenn es weniger als 0,5 % sind
+      return a === b || (a != null && b != null && Math.abs(a - b) <= Math.max(1e-9, Math.abs(a) * 0.005));
+    }
 
     function draw() {
       BN.ui.clearCharts(); body.innerHTML = "";

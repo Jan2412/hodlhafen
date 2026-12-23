@@ -122,7 +122,7 @@
         atRet, income, end
       ];
       return [
-        { label: "Ausstieg", value: r.exitYear + " (mit " + r.exitAge + ")", sub: ys <= 0 ? "sofort" : "noch " + ys + (ys === 1 ? " Jahr" : " Jahre") + " sparen, gesamt " + F.money(r.totals.saved), tone: r.auto && !r.found ? "bad" : null },
+        { label: "Ausstieg", value: r.exitYear + " (mit " + r.exitAge + ")", sub: ys <= 0 ? "sofort" : "noch " + ys + (ys === 1 ? " Jahr" : " Jahre") + " sparen, gesamt " + F.money(r.totals.saved + r.totals.savedEtf), tone: r.auto && !r.found ? "bad" : null },
         atRet, income, end
       ];
     },
@@ -161,7 +161,12 @@
           { group: "Lebenserwartung", label: "Lebenserwartung " + (I.endAge - 5) + " statt " + I.endAge, I: { endAge: Math.max(+I.age + 1, I.endAge - 5) } }
         ];
         if (isRate(I)) out.splice(1, 0, { group: "Rentenalter", label: "Rente mit " + (+I.retireAge + 2) + " statt " + I.retireAge, I: { retireAge: +I.retireAge + 2 } }, { group: "Rentenalter", label: "Rente mit " + (I.retireAge - 2) + " statt " + I.retireAge, I: { retireAge: Math.max(+I.age + 1, I.retireAge - 2) } });
-        else out.splice(1, 0, { group: "Sparrate", label: "Sparrate " + F.money(Math.round(I.saveRate * 1.25)) + " statt " + F.money(I.saveRate), I: { saveRate: Math.round(I.saveRate * 1.25) } }, { group: "Sparrate", label: "Sparrate " + F.money(Math.round(I.saveRate * 0.75)) + " statt " + F.money(I.saveRate), I: { saveRate: Math.round(I.saveRate * 0.75) } });
+        else {
+          var rate = function (key, name, f) { var to = Math.round(I[key] * f), o = {}; o[key] = to; return { group: name, label: name + " " + F.money(to) + " statt " + F.money(I[key]), I: o }; }, more = [];
+          if (+I.saveRate > 0) more.push(rate("saveRate", "Sparrate", 1.25), rate("saveRate", "Sparrate", 0.75));
+          if (+I.etfSave > 0) more.push(rate("etfSave", "ETF-Sparrate", 1.25), rate("etfSave", "ETF-Sparrate", 0.75));
+          out.splice.apply(out, [1, 0].concat(more));
+        }
         return out;
       }
     },
@@ -183,13 +188,14 @@
             { label: "Ausstieg " + X, data: mark, borderColor: ui.col("debt"), backgroundColor: ui.col("debt"), pointStyle: "triangle", pointRadius: 9, pointHoverRadius: 11, showLine: false }
           ].concat(r.bufferNeed > 0 ? [{ label: "Puffer-Ziel", data: buf, borderColor: ui.col("grey"), backgroundColor: ui.col("grey"), pointRadius: 6, showLine: false }] : []) }, options: { scales: { x: {}, y: yAx }, plugins: { tooltip: { filter: function (c) { return c.parsed.y != null; }, callbacks: { label: money } } } }
         } },
-        { label: "Entnahmen", note: "Je Jahr: Sparbetrag (blau) vor dem Ausstieg, danach Netto-Entnahme (grün) und Steuer (rot). Rot schraffiert: Lücke, die nicht mehr gedeckt ist.", config: {
+        { label: "Entnahmen", note: "Je Jahr: Sparbetrag (" + (r.totals.savedEtf > 0 ? "Bitcoin blau, ETFs türkis" : "blau") + ") vor dem Ausstieg, danach Netto-Entnahme (grün) und Steuer (rot). Rot schraffiert: Lücke, die nicht mehr gedeckt ist.", config: {
           type: "bar", data: { labels: years, datasets: [
-            { label: "Gespart", data: r.rows.map(function (x) { return x.saved; }), backgroundColor: ui.col("blue"), stack: "s" },
+            r.totals.saved > 0 || !(r.totals.savedEtf > 0) ? { label: r.totals.savedEtf > 0 ? "Gespart in Bitcoin" : "Gespart", data: r.rows.map(function (x) { return x.saved; }), backgroundColor: ui.col("blue"), stack: "w" } : null,
+            r.totals.savedEtf > 0 ? { label: "Gespart in ETFs", data: r.rows.map(function (x) { return x.savedEtf; }), backgroundColor: ui.col("teal"), stack: "w" } : null,
             { label: "Netto entnommen", data: r.rows.map(function (x) { return x.net; }), backgroundColor: ui.col("good"), stack: "w" },
             { label: "Steuer", data: r.rows.map(function (x) { return x.tax; }), backgroundColor: ui.col("bad"), stack: "w" },
             { label: "Lücke", data: r.rows.map(function (x) { return x.short; }), backgroundColor: "rgba(214,51,108,.25)", borderColor: ui.col("bad"), borderWidth: 1, stack: "w" }
-          ] }, options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: function (v) { return F.short(v); } } } }, plugins: { tooltip: { callbacks: { label: money } } } }
+          ].filter(Boolean) }, options: { scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: function (v) { return F.short(v); } } } }, plugins: { tooltip: { callbacks: { label: money } } } }
         } }
       ];
     },
@@ -199,7 +205,8 @@
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (x.year === r.exitYear ? " · Ausstieg" : I.model === "cycle" ? " · " + x.phase : ""); } },
         { id: "age", label: "Alter", fmt: function (x) { return String(x.age); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); } },
-        { id: "saved", label: "Gespart", fmt: function (x) { return x.saved ? F.money(x.saved) : "–"; } },
+        { id: "saved", label: r.totals.savedEtf > 0 ? "Gespart Bitcoin" : "Gespart", fmt: function (x) { return x.saved ? F.money(x.saved) : "–"; } }
+      ].concat(r.totals.savedEtf > 0 ? [{ id: "savedEtf", label: "Gespart ETF", fmt: function (x) { return x.savedEtf ? F.money(x.savedEtf) : "–"; } }] : [], [
         { id: "need", label: "Bedarf", fmt: function (x) { return x.need ? F.money(x.need) : "–"; }, def: false },
         { id: "loan", label: "davon Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
         { id: "target", label: "Entnahme netto (Soll)", fmt: function (x) { return x.target ? F.money(x.target) : "–"; }, def: false },
@@ -213,7 +220,7 @@
         { id: "btc", label: "BTC", fmt: function (x) { return F.num(x.btc, 4); } },
         { id: "etfValue", label: "ETF-Wert", fmt: function (x) { return x.etfValue ? F.money(x.etfValue) : "–"; }, def: usesEtf(I) },
         { id: "value", label: "Wert", fmt: function (x) { return F.money(x.value); } }
-      ];
+      ]);
     },
     whatif: [
       { id: "floor", label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },

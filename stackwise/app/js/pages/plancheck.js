@@ -248,7 +248,7 @@
       }
       var cfg = { type: "line", data: { labels: labels.map(mShort), datasets: sets }, options: {
         plugins: { tooltip: { callbacks: { label: function (c) { return c.parsed.y == null ? null : c.dataset.label + ": " + F().num(c.parsed.y, 6) + " BTC"; } } } },
-        scales: { x: { ticks: { maxTicksLimit: 10, autoSkip: true } }, y: { ticks: { callback: function (v) { return F().num(v, v < 1 ? 3 : 2); } }, title: { display: true, text: "BTC" } } } } };
+        scales: { x: { ticks: { maxTicksLimit: 10, autoSkip: true } }, y: { ticks: { callback: function (v, i, ts) { return F().num(v, BN.kaeufe.tickDec(ts)); } }, title: { display: true, text: "BTC" } } } } };
       return h("section", { class: "card" }, [h("h2", {}, ["Plan und Wirklichkeit"]), BN.ui.chart(cfg, 300),
         h("p", { class: "mut sm" }, ["Gestrichelt: Soll-Bestand laut Plan" + (T.end > now ? " (weiter bis " + mLong(end) + " gezeigt)" : "") + ". Durchgezogen: dein Bestand am Monatsende." + (ctx.source !== "manual" ? " Dreiecke markieren Monate mit Käufen (grün) und Verkäufen (rot)." : "")])]);
     }

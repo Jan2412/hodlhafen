@@ -295,6 +295,8 @@
     if (!names && cfg.type !== "doughnut" && !Object.keys(o.scales).some(function (k) { return k.charAt(0) === "x"; })) o.scales.x = {};
     var flat = !names ? { maxRotation: 0, autoSkipPadding: 14 } : {};   // Jahre und Daten nicht schräg stellen, lieber weniger zeigen
     Object.keys(o.scales).forEach(function (k) { var s = o.scales[k]; s.ticks = Object.assign({ color: ink }, k.charAt(0) === "x" ? flat : {}, s.ticks || {}); s.grid = Object.assign({ color: grid }, s.grid || {}); });
+    // geglättete Linien gehen nie über ihre Punkte hinaus, sonst entstünden Bögen, die es in den Zahlen nicht gibt
+    (cfg.data && cfg.data.datasets || []).forEach(function (d) { if (d.tension) d.cubicInterpolationMode = "monotone"; });
     setTimeout(function () { if (cv.isConnected) charts.push(new root.Chart(cv, cfg)); }, 0);
     return box;
   }
