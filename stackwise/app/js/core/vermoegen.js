@@ -67,7 +67,7 @@
     var ks = Object.keys(pts).sort(), ms = ks.map(function (d) { return Date.parse(d); }); if (!ks.length) return null;
     var first = tx.reduce(function (a, x) { return x.date < a ? x.date : a; }, t);
     return {
-      est: !!h.ref || first.slice(0, 7) < from.slice(0, 7), at: function (day) {
+      est: !!h.ref || (!!h.early && first < h.early.to) || first.slice(0, 7) < from.slice(0, 7), at: function (day) {
         if (day <= ks[0]) return pts[ks[0]];
         var hi = ks.findIndex(function (d) { return d >= day; }); if (hi < 0) return pts[ks[ks.length - 1]];
         var a = pts[ks[hi - 1]], b = pts[ks[hi]]; return a + (b - a) * (Date.parse(day) - ms[hi - 1]) / (ms[hi] - ms[hi - 1]);
@@ -106,14 +106,14 @@
     return { price: x[1], date: x[0] > date ? x[0] : date, est: false };
   }
   /* Antwort von api/quote-history an den Posten hängen: p = Monatsschlusskurse, y = {jahr: {d: erster Handelstag, a: Kurs dort, z: letzter Kurs}},
-     d = Ausschüttungen je Stück. Geschätzte Sparplan-Käufe rechnet es nach, sobald echte Kurse da sind. Rückgabe: {days, changed} */
+     d = Ausschüttungen je Stück, early = {ref, to}: vor dem Tag to sind es Ersatzkurse des Fonds ref. Geschätzte Sparplan-Käufe rechnet es nach, sobald echte Kurse da sind. Rückgabe: {days, changed} */
   function applyHist(it, q, today, fxToEur) {
     var ks = Object.keys(q.prices || {}).sort(), p = {}, y = {};
     ks.forEach(function (d) { var v = q.prices[d], k = d.slice(0, 4); p[d.slice(0, 7)] = v; if (!y[k]) y[k] = { d: d, a: v }; y[k].z = v; });
-    it.hist = Object.assign({}, it.hist, { month: ym(today), ref: q.ref || null, p: p, y: y, d: q.dividends || {} });
-    var days = { cur: q.cur, ref: q.ref || null, list: ks.map(function (d) { return [d, q.prices[d]]; }) }, n = 0;
+    it.hist = Object.assign({}, it.hist, { month: ym(today), ref: q.ref || null, early: q.early || null, p: p, y: y, d: q.dividends || {} });
+    var own = (q.early && q.early.to) || "", days = { cur: q.cur, ref: q.ref || null, own: own, list: ks.map(function (d) { return [d, q.prices[d]]; }) }, n = 0;
     if (ks.length && !q.ref) (it.txs || []).forEach(function (t) {
-      if (!t.est || !t.plan || t.type === "sell" || !(+t.fiat > 0)) return;
+      if (!t.est || !t.plan || t.type === "sell" || !(+t.fiat > 0) || t.date < own) return;
       var r = dayPrice(days.list, t.date), fx = fxToEur ? fxToEur(q.cur || "EUR") : 1; if (!r || r.est || !(fx > 0)) return;
       t.units = Math.round(t.fiat / (r.price * fx) * 1e4) / 1e4; t.est = false; n++;
     });

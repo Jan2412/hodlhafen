@@ -51,12 +51,15 @@ JH = r'''
 const vm = require("vm"), fs = require("fs"), c = { console, Math, Date, JSON, Object }; c.window = c; vm.createContext(c);
 vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), c); const x = JSON.parse(fs.readFileSync(0, "utf8")), T = new Date("2026-12-22T10:00:00Z");
 console.log(JSON.stringify(x.qs.map(q => { const its = JSON.parse(JSON.stringify(x.items)); return [its.map(i => c.BN.vermoegen.applyHist(i, q, T, k => k === "USD" ? 0.9 : 1).changed), its]; })));'''
-QS = [HQ, dict(HQ, ref="EUNL.DE"), dict(HQ, prices={})]
+QS = [HQ, dict(HQ, ref="EUNL.DE"), dict(HQ, prices={}), dict(HQ, early={"ref": "WLD.PA", "to": "2026-02-03"})]
 out = subprocess.run(["node", "-e", JH, os.path.join(here, "..", "app", "js", "core", "vermoegen.js")], input=json.dumps({"qs": QS, "items": HI}), capture_output=True, text=True)
 mine = []
 for q in QS:
     its = copy.deepcopy(HI); mine.append([[VM.apply_hist(i, q, dt.date(2026, 12, 22), lambda c: 0.9 if c == "USD" else 1.0) for i in its], its])
-ok(out.returncode == 0 and json.loads(out.stdout) == mine and mine[0][0] == [2, 0], "Vergleich: frühere Kurse wie in der App", (out.stderr[-300:], out.stdout[:900], mine[0]))
+ok(out.returncode == 0 and json.loads(out.stdout) == mine and mine[0][0] == [2, 0] and mine[3][0] == [1, 0], "Vergleich: frühere Kurse wie in der App", (out.stderr[-300:], out.stdout[:900], mine[0]))
+
+DAYS = [["2023-01-02", 60.0], ["2023-04-21", 80.0]]
+ok([VM.price_on({}, DAYS, d, dt.date(2026, 12, 22), lambda c: 1.0, "2023-04-21")["est"] for d in ("2023-01-02", "2023-04-21")] == [True, False], "Sparplan: Kauf zu Ersatzkursen gilt als geschätzt")
 
 # ---------------- Lauf im Hintergrund
 prices = {"2026-10-14": 9.0, "2026-10-15": 10.0, "2026-11-13": 19.0, "2026-11-16": 20.0, "2026-12-14": 24.0}

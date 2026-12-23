@@ -34,7 +34,7 @@
 
   // Erster und letzter Kurs eines Jahres in EUR, oder null
   function yearPrices(it, year, today, fx) {
-    var hist = it.hist || {}, y = (hist.y || {})[year], p = hist.p || {}, now = +iso(today).slice(0, 4), a = 0, est = !!hist.ref;
+    var hist = it.hist || {}, y = (hist.y || {})[year], p = hist.p || {}, now = +iso(today).slice(0, 4), a = 0, est = !!hist.ref || (!!hist.early && !!y && y.d < hist.early.to);
     if (y && y.d <= year + "-01-10") a = y.a; else if (p[(year - 1) + "-12"] > 0) { a = p[(year - 1) + "-12"]; est = true; }
     var z = year === now ? +it.lastPrice || (y && y.z) || 0 : (y && y.z) || p[year + "-12"] || 0;
     return a > 0 && z > 0 ? { a: a * fx, z: z * fx, est: est } : null;

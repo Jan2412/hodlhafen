@@ -1,3 +1,9 @@
+## 1.28.1
+
+- Frühere Kurse für fünf weitere ETFs von Amundi: Core MSCI Emerging Markets Swap, Core MSCI World Swap, MSCI Emerging Markets SRI Climate Paris Aligned, MSCI World SRI Climate Net Zero Ambition PAB und Prime Global. Verlauf, Rendite und ETF-Steuer rechnen dort jetzt mit echten Kursen statt mit den Preisen deiner Käufe. Dazu kommen die Ausschüttungen aus den Kursdaten, soweit du keine eigenen eingetragen hast.
+- Bei den ersten beiden reichen die Kurse nur bis Frühjahr 2023 zurück. Davor dient ein anderer ETF auf denselben Index als Ersatz, und Stackwise kennzeichnet das als Schätzung.
+- Auch andere Fonds finden häufiger frühere Kurse, weil Stackwise Notierungen ohne Verlauf jetzt nur noch als letzte Wahl nimmt.
+
 ## 1.28.0
 
 - Neue Seite „Notfallordner“ unter „Mein Vermögen“: Damit finden deine Angehörigen im Ernstfall Konten, Depots, Bitcoin, Dokumente und Ansprechpartner. Deine Wallets und die Posten aus dem Gesamtvermögen stehen schon drin, du ergänzt, wo alles liegt.
