@@ -256,6 +256,8 @@
     }
     function subline(it, v) {
       if (it.type === "konto" || it.type === "sonstiges") return it.date ? "Stand " + mTxt(it.date) : "";
+      var off = it.type === "etf" ? V().soldOn(it, new Date(), toEur) : null;
+      if (off) return "Verkauft am " + dTxt(off);
       if (V().hasTx(it)) {
         var g = V().etfGain(it, new Date(), toEur);
         return uTxt(g.units) + " Stück" + (it.lastPrice ? " × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") : it.quoteError ? " · ⚠ " + it.quoteError : " zum letzten gebuchten Preis") + (g.cost > 0 && !(g.base > 0) ? " · " + (g.gain >= 0 ? "+" : "−") + F().num(Math.abs(g.gain / g.cost * 100), 1) + "\u00a0%" : "") + (it.plan ? " · Sparplan" : "");
@@ -384,7 +386,11 @@
           s.target != null ? h("div", { class: "lst-act" }, [h("button", { class: "lnk", onclick: function () { D.target = null; save(); } }, ["Ziel entfernen"])]) : null])]));
       var of = function (t) { return items.filter(function (x) { return x.type === t; }); }, val = function (x) { return V().value(x, new Date(), toEur); };
       var tot = function (arr) { return arr.reduce(function (a, x) { return a + val(x); }, 0); };
-      [["konto", "Konten und Bargeld"], ["etf", "Depots"]].forEach(function (g) { var a = of(g[0]); if (a.length) { add(g[1], tot(a)); a.forEach(function (x) { list.appendChild(row(x)); }); } });
+      [["konto", "Konten und Bargeld"], ["etf", "Depots"]].forEach(function (g) { var a = of(g[0]); if (!a.length) return;
+        var p = V().splitSold(a, new Date(), toEur);
+        add(g[1], tot(a)); p.held.forEach(function (x) { list.appendChild(row(x)); });
+        if (p.sold.length) list.appendChild(BN.ui.listArchive("vm:sold", "Verkaufte ETFs", p.sold.length + " im Archiv", p.sold.map(function (x) { return row(x); })));
+      });
       var props = of("immobilie"), linked = {};
       if (props.length) {
         add("Immobilien", tot(props));

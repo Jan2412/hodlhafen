@@ -100,7 +100,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .lst-dot{width:10px;height:10px;border-radius:50%;flex:none}
 .lst-nm{flex:1;min-width:0}.lst-nm b{display:block;font-weight:600;overflow-wrap:anywhere}.lst-nm small{display:block;color:var(--mut);font-size:13px}
 .lst-v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.lst-v.neg{color:var(--bad)}.lst-v.pos{color:var(--good)}.lst-v small{display:block;font-weight:400;color:var(--mut)}
-.lst-sub>summary{padding-left:36px}.lst-eq{display:flex;justify-content:space-between;gap:12px;padding:6px 14px 10px 36px;font-size:14px;color:var(--mut)}.lst-eq span:last-child{white-space:nowrap}
+.lst-sub>summary{padding-left:36px}.lst-arc>.lst-row>summary{padding-left:36px}.lst-eq{display:flex;justify-content:space-between;gap:12px;padding:6px 14px 10px 36px;font-size:14px;color:var(--mut)}.lst-eq span:last-child{white-space:nowrap}
 .lst-body{padding:4px 14px 14px;background:var(--bg2)}.lst-note{font-size:13px;color:var(--mut);margin:10px 0 0}
 .lst-act{display:flex;gap:14px;justify-content:flex-end;margin-top:10px}.lst-act .del{color:var(--bad)}
 .lst-total{display:flex;justify-content:space-between;padding:12px 14px;border-top:2px solid var(--line);font-weight:700}
@@ -184,7 +184,7 @@ table.cmp td{white-space:normal}
 @media(max-width:900px){.toast,#offline-banner{bottom:74px!important}}
 @media(max-width:600px){.lead{font-size:15.5px}.page{padding-top:14px}.card{padding:14px;margin:12px 0}.ask{padding:10px 14px}.nowbar{margin:14px -14px 0;padding:8px 14px}.kpi{padding:10px 12px}.kpi b{font-size:20px;overflow-wrap:anywhere}
  .kpi:last-child:nth-child(odd){grid-column:1/-1}.hero{padding:16px}.lst-row>summary,.lst-link{padding:10px 12px;gap:10px}
- .lst-sub>summary{padding-left:28px}.spot small{display:none}#top{gap:8px;padding:8px 12px}.planbar .btn{flex:1 1 auto}}
+ .lst-sub>summary,.lst-arc>.lst-row>summary{padding-left:28px}.spot small{display:none}#top{gap:8px;padding:8px 12px}.planbar .btn{flex:1 1 auto}}
 input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;min-height:32px;padding:0;border:0;width:100%}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}

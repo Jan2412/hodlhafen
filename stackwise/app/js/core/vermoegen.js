@@ -113,6 +113,18 @@
     var units = lots.reduce(function (a, l) { return a + l.n; }, 0), cost = lots.reduce(function (a, l) { return a + l.c; }, 0), val = now.units > 0 ? now.value * Math.min(1, units / now.units) : 0;
     return { units: now.units, base: base, value: now.value, booked: units, cost: cost, gain: val - cost, realized: realized };
   }
+  // Komplett verkaufter ETF: Tag des letzten Verkaufs, sonst null. Reste unter 0,001 Stück sind Rundung. Betrifft nur die Darstellung, gerechnet wird mit allen Buchungen.
+  function soldOn(it, today, fxToEur) {
+    var t = isoDay(today), last = hasTx(it) ? sorted(it).filter(function (x) { return x.date <= t; }).pop() : null;
+    return last && last.type === "sell" && etfAt(it, t, today, fxToEur).units < 0.001 ? last.date : null;
+  }
+  // ETF in gehaltene und verkaufte trennen, zuletzt verkaufte zuerst. get(x) liefert den Posten zu einem Listeneintrag
+  function splitSold(list, today, fxToEur, get) {
+    var held = [], sold = [];
+    list.forEach(function (x) { var d = soldOn(get ? get(x) : x, today, fxToEur); if (d) sold.push({ x: x, d: d }); else held.push(x); });
+    sold.sort(function (a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+    return { held: held, sold: sold.map(function (s) { return s.x; }) };
+  }
   /* Fällige Käufe eines Sparplans. it.plan = {id, amount, day, start: 'YYYY-MM', end, last}; last = letzter eingetragener Monat, damit
      gelöschte Käufe nicht wiederkommen. priceOn(datum) → {price (EUR), date, est} oder null */
   function planDue(it, today, priceOn) {
@@ -265,5 +277,5 @@
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);
