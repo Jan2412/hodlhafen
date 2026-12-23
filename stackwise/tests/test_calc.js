@@ -394,6 +394,12 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(VM.value(more, T, () => 1) === 10400, "ETF: nachgetragener alter Kauf ändert den Bestand heute nicht");
   const only = { id: "e", type: "etf", lastPrice: 100, txs: [{ date: "2026-01-02", type: "buy", units: 10, fiat: 500 }, { date: "2026-02-02", type: "buy", units: 10, fiat: 800 }, { date: "2026-03-02", type: "sell", units: 15, fiat: 1500 }] };
   const eg = VM.etfGain(only, T); ok(eg.units === 5 && eg.cost === 400 && eg.gain === 100 && eg.realized === 600 && eg.base === 0, "ETF: Einstand und Gewinn, älteste zuerst verkauft", eg);
+  const out = (id, d, n) => ({ id, type: "etf", units: 0, lastPrice: 100, txs: [{ date: "2026-01-02", type: "buy", units: 10, fiat: 500 }, { date: d, type: "sell", units: n, fiat: 900 }] });
+  const s1 = out("a", "2026-03-02", 10), s2 = out("b", "2026-05-04", 9.9996), s3 = out("c", "2026-04-01", 9);
+  ok(VM.soldOn(s1, T) === "2026-03-02" && VM.soldOn(s2, T) === "2026-05-04" && VM.soldOn(s3, T) === null && VM.soldOn({ type: "etf", units: 0, value: 0 }, T) === null, "ETF: komplett verkauft erkannt, Teilverkauf und leerer Posten nicht");
+  const back = Object.assign({}, s1, { txs: s1.txs.concat({ date: "2026-06-01", type: "buy", units: 1, fiat: 90 }) });
+  ok(VM.soldOn(back, T) === null && VM.soldOn(out("d", "2027-01-04", 10), T) === null, "ETF: nach neuem Kauf oder vor dem Verkaufstag nicht im Archiv");
+  const sp = VM.splitSold([s1, s3, s2, F1], T, () => 1); ok(sp.held.map(x => x.id).join() === "c,e" && sp.sold.map(x => x.id).join() === "b,a", "ETF: Archiv, zuletzt verkaufte zuerst", sp);
   ok(VM.etfGain(F1, T, () => 1).cost === 1600 && Math.abs(VM.etfGain(F1, T, () => 1).gain - 1800) < 1e-6, "ETF: Gewinn nur für gebuchte Stücke", VM.etfGain(F1, T, () => 1));
   ok(VM.value(Object.assign({}, only, { lastPrice: null }), T) === 5 * 100, "ETF: ohne Kurs zählt der letzte gebuchte Preis");
   ok(VM.etfAt(Object.assign({}, only, { lastCur: "USD" }), "2026-12-21", T, () => 0.5).value === 250, "ETF: Kurs in Dollar");

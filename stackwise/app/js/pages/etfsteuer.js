@@ -102,10 +102,10 @@
       return a;
     }
     function fundsCard(C) {
-      var cy = C.now.year, list = h("div", { class: "lst" });
-      C.positions.forEach(function (p) {
+      var cy = C.now.year, list = h("div", { class: "lst" }), parts = V().splitSold(C.positions, new Date(), toEur, function (p) { return p.it; });
+      var line = function (p) {
         var it = p.it, nm = it.name || "ETF";
-        if (!p.ok) { list.appendChild(BN.ui.listRow({ href: "#vermoegen", color: "grey", title: nm, sub: p.reason === "currency" ? "Diese Währung kann Stackwise nicht umrechnen" : "Stückzahl oder Käufe fehlen, unter „Gesamtvermögen“ eintragen", value: "–" })); return; }
+        if (!p.ok) return BN.ui.listRow({ href: "#vermoegen", color: "grey", title: nm, sub: p.reason === "currency" ? "Diese Währung kann Stackwise nicht umrechnen" : "Stückzahl oder Käufe fehlen, unter „Gesamtvermögen“ eintragen", value: "–" });
         var y = p.years[cy] || {}, notes = why(p), set = function (k, v) { it[k] = v; save(); };
         var kind = h("select", { id: "et-k-" + it.id, onchange: function () { set("fund", kind.value); } }, Object.keys(E().FUNDS).map(function (k) { return h("option", { value: k, selected: k === p.fund }, [E().FUNDS[k].label + " · " + pct(E().FUNDS[k].free, 0) + " frei"]); }));
         var f = [fld("Fondsart", kind, it.fund ? null : "angenommen, steht im Factsheet des Fonds")];
@@ -115,7 +115,8 @@
           f.push(fld("Stück ohne Buchung: gekauft am", bd, "bei mehreren Käufen ein mittleres Datum"), fld("Kaufpreis je Stück in €", bp, "Durchschnitt aus deiner Depotübersicht"));
         }
         var rows = Object.keys(p.years).map(Number).filter(function (k) { var o = p.years[k]; return k >= 2018 && (o.vp || o.dist || o.gain || o.noPrice || o.start); }).sort(function (a, b) { return b - a; });
-        list.appendChild(BN.ui.listRow({ color: "teal", key: "et:" + it.id, title: nm, sub: uTxt(p.units) + " Stück · " + E().FUNDS[p.fund].label + (it.fund ? "" : " (angenommen)") + (notes.length ? " · teils geschätzt" : ""),
+        var off = V().soldOn(it, new Date(), toEur);
+        return BN.ui.listRow({ color: "teal", key: "et:" + it.id, title: nm, sub: (off ? "Verkauft am " + dTxt(off) : uTxt(p.units) + " Stück") + " · " + E().FUNDS[p.fund].label + (it.fund ? "" : " (angenommen)") + (notes.length ? " · teils geschätzt" : ""),
           value: y.noPrice || y.noBase ? "–" : ca(y.est, eur(y.vp || 0)), note: "Vorabpauschale " + cy, body: [
             h("div", { class: "et-form" }, f),
             notes.length ? h("div", { class: "note" }, notes.map(function (t) { return h("p", { class: "sm" }, [t]); })) : null,
@@ -127,8 +128,10 @@
               }))])]) : null,
             dists(p),
             h("div", { class: "lst-act" }, [h("a", { class: "lnk", href: "#vermoegen" }, ["Käufe im Gesamtvermögen →"])])
-          ] }));
-      });
+          ] });
+      };
+      parts.held.forEach(function (p) { list.appendChild(line(p)); });
+      if (parts.sold.length) list.appendChild(BN.ui.listArchive("et:sold", "Verkaufte ETFs", parts.sold.length + " im Archiv", parts.sold.map(line)));
       return h("section", { class: "card" }, [h("h2", {}, ["Deine ETF"]), h("p", { class: "mut sm" }, ["Tippe auf einen ETF für Fondsart, Ausschüttungen und die Rechnung je Jahr. Die Vorabpauschale steht hier vor Teilfreistellung und Pauschbetrag."]), list]);
     }
     function dists(p) {
