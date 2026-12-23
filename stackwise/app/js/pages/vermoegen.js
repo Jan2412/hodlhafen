@@ -103,7 +103,7 @@
     // Kurs in EUR an einem Tag; ohne frühere Kurse der heutige, als geschätzt markiert
     function priceOn(it, date) {
       var D0 = DAYS[it.isin], q = D0 && V().dayPrice(D0.list, date);
-      if (q) return { price: q.price * toEur(D0.cur), date: q.date, est: q.est || !!D0.ref };
+      if (q) return { price: q.price * toEur(D0.cur), date: q.date, est: q.est || !!D0.ref || q.date < D0.own };
       return +it.lastPrice > 0 ? { price: +it.lastPrice * toEur(it.lastCur || "EUR"), date: date, est: date !== todayIso() } : null;
     }
     function pinStand(it) { if (!it.date || it.date.length === 7) it.date = V().standDay(it, new Date()); }
@@ -128,7 +128,7 @@
     }
     function histNote(it) {
       var hs = it.hist && Object.keys(it.hist.p || {}).length;
-      return !hs ? "Frühere Kurse liegen nicht vor. Verlauf und Rendite rechnen mit den Preisen deiner Käufe." : it.hist.ref ? "Zu diesem Fonds gibt es keine früheren Kurse. Ersatzweise dient der Verlauf eines anderen MSCI-World-ETF (" + it.hist.ref + "), das ist eine Schätzung." : "Frühere Monate rechnen mit den damaligen Kursen.";
+      return !hs ? "Frühere Kurse liegen nicht vor. Verlauf und Rendite rechnen mit den Preisen deiner Käufe." : it.hist.ref ? "Zu diesem Fonds gibt es keine früheren Kurse. Ersatzweise dient der Verlauf eines anderen MSCI-World-ETF (" + it.hist.ref + "), das ist eine Schätzung." : it.hist.early ? "Frühere Monate rechnen mit den damaligen Kursen. Vor dem " + dTxt(it.hist.early.to) + " gibt es für diesen Fonds keine, dort dient ersatzweise ein anderer ETF auf denselben Index (" + it.hist.early.ref + ")." : "Frühere Monate rechnen mit den damaligen Kursen.";
     }
     function planTxt(it) { var p = it.plan; return "Sparplan: € " + F().num(p.amount, 0) + " am " + p.day + ". jeden Monats, seit " + mTxt(p.start) + (p.end ? " bis " + mTxt(p.end) : ""); }
 
@@ -361,7 +361,7 @@
         { w: ["Inflation"], t: "Inflation", d: "Verbraucherpreisindex des Statistischen Bundesamts, für denselben Zeitraum wie die Rendite. Veröffentlicht bis " + mTxt(R.cpiMonth()) + ", spätere Monate sind mit der Teuerung der zwölf Monate davor fortgeschrieben." }])));
       var n = [];
       if (short) n.push("Bei weniger als einem Jahr gelten IZF, Inflation und Realrendite für den Zeitraum und sind nicht aufs Jahr hochgerechnet.");
-      if (g.est) n.push("Für ETFs ohne frühere Kurse zählen die Preise deiner Käufe, dazwischen ist geschätzt. Der Gewinn und der IZF über „Gesamt“ sind davon nicht betroffen, kürzere Zeiträume und die TWROR schon.");
+      if (g.est) n.push("Für ETFs ohne frühere Kurse zählen die Kurse eines anderen ETF auf denselben Index oder die Preise deiner Käufe, das ist geschätzt. Der Gewinn und der IZF über „Gesamt“ sind davon nicht betroffen, kürzere Zeiträume und die TWROR schon.");
       if (g.noCost) n.push("ETF-Bestand ohne Buchung zählt erst ab der ersten Buchung, weil sein Kaufpreis fehlt.");
       if (g.rows.some(function (x) { return x.k === "btc"; }) && !BTCEUR.p && (BTCEUR.failed || !BN.server || !BN.server.on)) n.push("Frühere Bitcoin-Kurse sind mit dem heutigen Wechselkurs in Euro umgerechnet.");
       if (g.rows.some(function (x) { return x.k === "immobilie"; })) n.push("Bei Immobilien zählt nur dein geschätzter Objektwert, ohne Miete, Kredit und Nebenkosten.");
@@ -405,7 +405,7 @@
         if (has(function (x) { return x.type === "kredit" && !has(function (p) { return p.type === "immobilie" && p.id === x.linkTo; }); })) fix.push("Kredite ohne Immobilie");
         if (b.src === "manual" && b.btc > 0) fix.push("dein Bitcoin-Bestand");
         var calc = [b.src === "ledger" ? "Bitcoin aus deinen Käufen und dem damaligen Kurs" : null, has(function (x) { return x.type === "immobilie"; }) ? "Immobilien aus Kaufdatum, Wertänderung und Tilgung" : null,
-          txd.length ? "Depots aus deren Buchungen und " + (txd.every(function (x) { return x.hist && Object.keys(x.hist.p || {}).length; }) ? txd.some(function (x) { return x.hist.ref; }) ? "teils geschätzten Kursen" : "damaligem Kurs" : "damaligem Kurs oder, wo er fehlt, den Preisen deiner Käufe") : null].filter(Boolean);
+          txd.length ? "Depots aus deren Buchungen und " + (txd.every(function (x) { return x.hist && Object.keys(x.hist.p || {}).length; }) ? txd.some(function (x) { return x.hist.ref || x.hist.early; }) ? "teils geschätzten Kursen" : "damaligem Kurs" : "damaligem Kurs oder, wo er fehlt, den Preisen deiner Käufe") : null].filter(Boolean);
         card.appendChild(h("p", { class: "mut sm" }, ["Gestrichelt ist zurückgerechnet" + (calc.length ? ": " + calc.join(", ") : "") + "." +
           (fix.length ? " Für " + fix.join(", ").replace(/, ([^,]*)$/, " und $1") + " gibt es keine früheren Werte, sie zählen dort mit dem ältesten bekannten Stand." : "") +
           " Ab jetzt merkt sich Stackwise jeden Monat" + (BN.server && BN.server.on ? ", auch ohne dass du die App öffnest." : ", in dem du diese Seite öffnest.")]));

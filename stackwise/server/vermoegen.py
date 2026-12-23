@@ -146,16 +146,16 @@ def hist_fresh(it, today):
 
 def apply_hist(it, h, today, to_eur):
     """Frühere Kurse an den Posten hängen, wie applyHist in der App: Monatsschlusskurse p, erster und letzter Kurs je Jahr y,
-    Ausschüttungen je Stück d. Geschätzte Sparplan-Käufe rechnet es mit echten Kursen nach. Rückgabe: Anzahl nachgerechneter Käufe."""
+    Ausschüttungen je Stück d. early = {ref, to}: vor dem Tag to sind es Ersatzkurse des Fonds ref. Geschätzte Sparplan-Käufe rechnet es mit echten Kursen nach. Rückgabe: Anzahl nachgerechneter Käufe."""
     p, ks, years, n = h["prices"], sorted(h["prices"]), {}, 0
     for d in ks:
         years.setdefault(d[:4], {"d": d, "a": p[d]})["z"] = p[d]
-    it["hist"] = dict(it.get("hist") or {}, month=ym(today), ref=h.get("ref"), p={d[:7]: p[d] for d in ks}, y=years, d=h.get("dividends") or {})
-    fx = to_eur(h.get("cur") or "EUR")
+    it["hist"] = dict(it.get("hist") or {}, month=ym(today), ref=h.get("ref"), early=h.get("early"), p={d[:7]: p[d] for d in ks}, y=years, d=h.get("dividends") or {})
+    fx, own = to_eur(h.get("cur") or "EUR"), (h.get("early") or {}).get("to") or ""
     if not ks or h.get("ref") or not fx > 0:
         return 0
     for t in it.get("txs") or []:
-        if not t.get("est") or not t.get("plan") or t.get("type") == "sell" or not num(t.get("fiat")) > 0 or t["date"] < ks[0]:
+        if not t.get("est") or not t.get("plan") or t.get("type") == "sell" or not num(t.get("fiat")) > 0 or t["date"] < max(ks[0], own):
             continue
         day = next((d for d in ks if d >= t["date"]), ks[-1])
         t["units"], t["est"], n = js_round(num(t["fiat"]) / (p[day] * fx), 4), False, n + 1
@@ -163,8 +163,9 @@ def apply_hist(it, h, today, to_eur):
 
 
 # ---------------------------------------------------------------- Sparplan
-def price_on(it, days, date, today, to_eur):
+def price_on(it, days, date, today, to_eur, own=None):
     """Kurs in EUR für einen Kauftag: Schlusskurs des Tages oder des nächsten Handelstags. days = [[datum, kurs], …].
+    Vor dem Tag own sind es Ersatzkurse, der Kauf gilt dann als geschätzt.
     None heißt: noch warten. Der Kurs von heute zählt nicht, er kann sich bis Börsenschluss ändern."""
     fx = to_eur(it.get("lastCur") or "EUR")
     if not days:
@@ -174,7 +175,7 @@ def price_on(it, days, date, today, to_eur):
         return {"price": days[0][1] * fx, "date": date, "est": True}
     for d, p in days:
         if date <= d < today.isoformat():
-            return {"price": p * fx, "date": d, "est": False}
+            return {"price": p * fx, "date": d, "est": d < (own or "")}
     if (today - dt.date.fromisoformat(date)).days >= WAIT_DAYS:
         return {"price": days[-1][1] * fx, "date": max(date, days[-1][0]), "est": False}
     return None

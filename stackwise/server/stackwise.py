@@ -30,7 +30,7 @@ except Exception:  # pragma: no cover
 
 import vermoegen as VM
 
-VERSION = "1.28.0"
+VERSION = "1.28.1"
 
 
 def env(name, default=""):
@@ -625,15 +625,29 @@ EUR_SUFFIX = (".DE", ".F", ".MU", ".SG", ".DU", ".HM", ".BE", ".AS", ".PA", ".MI
 
 # Fonds, deren ISIN Yahoo nur mit einer Notierung ohne Verlauf verbindet: hier das Kürzel mit Kursen und Ausschüttungen
 ALIAS = {"IE000CNSFAR2": "MWOE.DE",   # Amundi Core MSCI World UCITS ETF Dist
+         "LU2573966905": "AE5A.DE",   # Amundi Core MSCI Emerging Markets Swap UCITS ETF Dist
+         "LU2572257124": "AHYQ.DE",   # Amundi Core MSCI World Swap UCITS ETF Dist
+         "LU1861138961": "EMSRI.PA",   # Amundi MSCI Emerging Markets SRI Climate Paris Aligned (Acc)
+         "IE000Y77LGG9": "XAMB.DE",   # Amundi MSCI World SRI Climate Net Zero Ambition PAB (Acc)
+         "IE000QIF5N15": "MWOL.DE",   # Amundi Prime Global UCITS ETF Dist
          "BTC-EUR": "BTC-EUR"}   # Bitcoin in Euro, für Verlauf und Rendite mit damaligem Wechselkurs
+
+
+# Fonds, die 2023 einen älteren Fonds auf denselben Index übernommen haben. Dessen Kurse kennt Yahoo nicht mehr. Für die Zeit davor
+# dient ein ausschüttender Fonds auf denselben Index, umgerechnet auf den ersten eigenen Kurs.
+EARLIER = {"LU2572257124": "WLD.PA",   # Amundi MSCI World Swap II UCITS ETF Dist, seit 2008
+           "LU2573966905": "AEMD.DE"}   # Amundi Core MSCI Emerging Markets UCITS ETF Dist, seit 2018
 
 
 def pick_symbol(quotes):
     qs = [q for q in quotes if q.get("symbol")]
-    for suf in EUR_SUFFIX + (".SW", ".L"):
-        for q in qs:
-            if q["symbol"].endswith(suf):
-                return q
+    # Kürzel aus ISIN und .SG (Stuttgart) haben bei Yahoo keinen Verlauf, sie kommen erst nach den übrigen Notierungen in Euro dran
+    bare = [q for q in qs if ISIN_RE.match(q["symbol"].split(".")[0])]
+    for some, sufs in (([q for q in qs if q not in bare], EUR_SUFFIX), (bare, EUR_SUFFIX), (qs, (".SW", ".L"))):
+        for suf in sufs:
+            for q in some:
+                if q["symbol"].endswith(suf):
+                    return q
     return qs[0] if qs else None
 
 
@@ -722,7 +736,20 @@ def quote_history(q):
         if w:
             k = now["price"] / w[max(w)]
             p, ref = {m: round(v * k, 4) for m, v in w.items()}, WORLD_REF
-    out = {"symbol": now["symbol"], "cur": now["cur"], "ref": ref, "prices": p if len(p) > 1 else {}, "dividends": d}
+    early, sym = None, EARLIER.get(now["q"])
+    if sym and len(p) > 1 and not ref:
+        first = min(p)
+        try:
+            w = daily_closes(sym)[0]
+        except Exception as e:  # die eigenen Kurse gelten trotzdem
+            log("Ersatzkurse", sym, "nicht abrufbar:", e)
+            w = {}
+        at = max((m for m in w if m <= first), default=None)
+        if at:
+            k = p[first] / w[at]
+            p = dict({m: round(v * k, 4) for m, v in w.items() if m < first}, **p)
+            early = {"ref": sym, "to": first}
+    out = {"symbol": now["symbol"], "cur": now["cur"], "ref": ref, "early": early, "prices": p if len(p) > 1 else {}, "dividends": d}
     QHIST[now["q"]] = (time.time(), out)
     return out
 
@@ -789,7 +816,7 @@ def refresh_wealth(now=None):
                 VM.apply_hist(it, h, today, to_eur)
             if h or not it.get("isin"):  # ohne Kurse nicht buchen, sondern später nachholen
                 days = [[d, h["prices"][d]] for d in sorted(h["prices"])] if h else []
-                booked += VM.book_plan(it, today, lambda d: VM.price_on(it, days, d, today, to_eur))
+                booked += VM.book_plan(it, today, lambda d: VM.price_on(it, days, d, today, to_eur, ((h or {}).get("early") or {}).get("to")))
         spot = (MARKET.get("spot") or {}).get("EUR") if time.time() - (MARKET.get("spotTime") or 0) < 86400 else None  # keinen alten Kurs festhalten
         btc = btc_held(store)
         s = VM.summary(data, btc * spot, now, to_eur) if spot and btc is not None else None

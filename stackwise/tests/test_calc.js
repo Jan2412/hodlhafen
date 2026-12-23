@@ -377,6 +377,8 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(c.at("2020-01-01") === 100 && c.at("2025-12-22") === 150 && c.at("2026-12-22") === 200 && c.at("2025-06-22") > 120 && c.at("2025-06-22") < 130 && c.est, "ETF-Kurse: ohne frühere Kurse aus den Käufen", c.at("2025-06-22"));
   const c2 = V.etfCurve(Object.assign({}, it, { hist: { p: { "2025-01": 90, "2025-12": 140 }, y: { 2025: { d: "2025-01-02", a: 80, z: 140 } } } }), T, 1);
   ok(c2.at("2024-12-22") === 100 && c2.at("2025-01-02") === 80 && c2.at("2025-12-31") === 140, "ETF-Kurse: echte Kurse gehen vor", [c2.at("2024-12-22"), c2.at("2025-12-22")]);
+  const c3 = to => V.etfCurve(Object.assign({}, it, { hist: { early: { ref: "WLD.PA", to }, p: { "2024-11": 95, "2025-12": 140 } } }), T, 1).est;
+  ok(c3("2025-04-21") && !c3("2024-12-01"), "ETF-Kurse: Käufe vor dem ersten eigenen Kurs sind geschätzt");
   // Verlauf mit ETF-Linie
   const D = { items: [it, { id: "f", type: "etf", value: 500 }], history: {} }; V.remember(D, V.summary(D, 0, T, one), T);
   const s = V.series(D, { price: () => 1, fx: one }, T), last = s[s.length - 1];
@@ -450,6 +452,8 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(eq(E.sale([today], {}, T, null, { a: { units: 1000 } }).gain, 20000), "ETF-Verkauf: am Stand-Tag kein doppelter Bestand");
   ok(!E.position({ id: "x", type: "etf", value: 5000 }, T).ok && E.position(A({ hist: null }), T).years[2026].noPrice, "ETF-Steuer: ohne Stück oder Kurse keine Rechnung");
   ok(E.compute([A({ hist: Object.assign({}, hist, { ref: "EUNL.DE" }) })], {}, T).next.est, "ETF-Steuer: Ersatzkurse machen die Rechnung zur Schätzung");
+  const early = to => E.position(A({ hist: Object.assign({}, hist, { early: { ref: "WLD.PA", to } }) }), T).years[2026].est;
+  ok(early("2026-04-21") && !early("2025-04-21"), "ETF-Steuer: Ersatzkurse nur vor dem ersten eigenen Kurs geschätzt");
   // Echte Kurse ersetzen geschätzte Sparplan-Käufe, eigene Buchungen bleiben
   const j = { type: "etf", hist: { month: "2026-12", ref: "EUNL.DE", p: {} }, txs: [{ date: "2026-02-02", type: "buy", units: 9, fiat: 100, est: true, plan: "p" }, { date: "2026-02-02", type: "buy", units: 7, fiat: 100, est: true }, { date: "2026-02-02", type: "buy", units: 8, fiat: 100, plan: "p" }] };
   ok(!V.histFresh(j, T), "Kurse: alter Stand ohne Jahreskurse wird neu geholt");

@@ -90,6 +90,8 @@
     function why(p) {
       var it = p.it, a = [], ref = it.hist && it.hist.ref;
       if (ref) a.push("Zu diesem Fonds gibt es keine früheren Kurse. Die Rechnung nutzt ersatzweise den Verlauf eines anderen MSCI-World-ETF (" + ref + ").");
+      var early = it.hist && it.hist.early;
+      if (early && (it.txs || []).some(function (t) { return t.date < early.to; })) a.push("Vor dem " + dTxt(early.to) + " gibt es zu diesem Fonds keine Kurse. Die Vorabpauschalen bis " + early.to.slice(0, 4) + " nutzen ersatzweise den Verlauf eines anderen ETF auf denselben Index (" + early.ref + ").");
       var n = (it.txs || []).filter(function (t) { return t.est; }).length;
       if (n) a.push(n + (n === 1 ? " Buchung hat" : " Buchungen haben") + " geschätzte Stückzahlen oder Beträge. Mit den Werten aus deiner Abrechnung wird die Rechnung genau.");
       if (p.base > 0 && !it.baseDate) a.push("Für " + uTxt(p.base) + " Stück ohne Buchung fehlt das Kaufdatum. Sie zählen als ganzjährig gehalten, die Vorabpauschale ist damit eher zu hoch.");

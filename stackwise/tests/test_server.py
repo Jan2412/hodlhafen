@@ -226,6 +226,16 @@ S.yahoo = lambda url: {"chart": {"result": [{"meta": {"gmtoffset": 3600, "regula
     "events": {"dividends": {"1770710400": {"amount": 0.175416, "date": 1770710400}}}}]}}
 hq = S.quote_history("IE000CNSFAR2")
 ok(hq["ref"] is None and hq["symbol"] == "MWOE.DE" and hq["prices"]["2025-12-01"] == 15.0 and hq["dividends"] == {"2026-02-10": 0.175416}, "Kurs: Amundi MSCI World mit eigenem Verlauf und Ausschüttungen", hq)
+ok(S.pick_symbol([{"symbol": "IE000QIF5N15.SG"}, {"symbol": "ETFGLO.MI"}])["symbol"] == "ETFGLO.MI" and S.pick_symbol([{"symbol": "IE000QIF5N15.SG"}])["symbol"] == "IE000QIF5N15.SG", "Kurs: Stuttgart ohne Verlauf nur als letzte Wahl")
+def _early(url):
+    if "WLD.PA" in url and _early.down: raise OSError("offline")
+    t, c = ([1672700400, 1682028000, 1682287200], [300.0, 400.0, 410.0]) if "WLD.PA" in url else ([1682028000, 1682287200], [80.0, 81.0])
+    return {"chart": {"result": [{"meta": {"gmtoffset": 3600, "regularMarketPrice": 81.0, "currency": "EUR"}, "timestamp": t, "indicators": {"quote": [{"close": c}]}}]}}
+_early.down = False; S.yahoo = _early
+hq = S.quote_history("LU2572257124")
+ok(hq["symbol"] == "AHYQ.DE" and hq["ref"] is None and hq["early"] == {"ref": "WLD.PA", "to": "2023-04-20"} and hq["prices"] == {"2023-01-03": 60.0, "2023-04-20": 80.0, "2023-04-23": 81.0}, "Kurs: vor dem ersten eigenen Kurs dient ein anderer Fonds", hq)
+_early.down = True; S.QHIST.clear(); hq = S.quote_history("LU2572257124")
+ok(hq["early"] is None and len(hq["prices"]) == 2, "Kurs: ohne Ersatzfonds bleiben die eigenen Kurse", hq)
 ok(not S.WORLD_RE.search("iShares MSCI World Small Cap UCITS ETF") and S.WORLD_RE.search("Xtrackers MSCI World UCITS ETF 1C"), "Kurs: nur der normale MSCI World")
 S.yahoo = _y
 st = {e: (v, a) for e, v, a in S.ha_states({"ha:snapshot": {"btc": 1.0, "cost": 1}, "ha:vermoegen": {"assets": 100000, "debt": 50000, "target": 30}}, dt.date(2026, 12, 21))}
