@@ -75,7 +75,7 @@
 
     function draw() {
       BN.ui.clearCharts(); el.innerHTML = "";
-      el.appendChild(head("Tools / Kursrechner", "Kursrechner", "Was wäre dein Geld heute wert, wo liegt der Fair Value an einem Datum, und wann könnte ein Bitcoin einen bestimmten Preis kosten?",
+      el.appendChild(head("Rechner / Kursrechner", "Kursrechner", "Was wäre dein Geld heute wert, wo liegt der Fair Value an einem Datum, und wann könnte ein Bitcoin einen bestimmten Preis kosten?",
         "<p><b>Vergangenheit:</b> echte Kurse aus der Historie (Werte etwa halbmonatlich, dazwischen log-linear verbunden), in USD; andere Währungen mit dem heutigen Wechselkurs.</p>" +
         "<p><b>Zukunft:</b> 4-Jahres-Zyklusmodell (Werte am 1. Januar, dazwischen log-linear verbunden; im laufenden Jahr ab heutigem Kurs).</p>" +
         "<p><b>Fair Value:</b> log10(P) = −16,180 + 5,592 · log10(Tage seit 1.1.2009); unteres Band " + BN.model.floorTxt() + ", oberes Band 4×.</p>" +
@@ -245,7 +245,7 @@
       el.innerHTML = "";
       var txs = L ? L.store.ownTxs() : [];
       var src = BN.store.get("breakeven:src", txs.length ? "ledger" : "own");
-      el.appendChild(head("Tools / Break-even", "Break-even", "Ab welchem Kurs bist du mit deinen Käufen im Plus – inklusive Gebühren?",
+      el.appendChild(head("Rechner / Break-even", "Break-even", "Ab welchem Kurs bist du mit deinen Käufen im Plus – inklusive Gebühren?",
         "<p><b>Break-even</b> = Gesamtkosten ÷ Menge. Gesamtkosten = Σ (Menge × Kaufkurs) + Gebühren.</p><p><b>Bitcoin-Käufe:</b> Einstand der noch vorhandenen Posten nach FIFO; bezahlte Beträge enthalten dort schon die Gebühren. Verkäufe verringern Menge und Einstand.</p><p><b>Preisleiter:</b> logarithmische Skala – gleiche Abstände bedeuten gleiche prozentuale Sprünge.</p>"));
       el.appendChild(h("div", { class: "row" }, [BN.ui.tabs([{ id: "ledger", label: "Bitcoin-Käufe" }, { id: "own", label: "Eigene Positionen" }], function (v) { BN.store.set("breakeven:src", v); draw(); }, src)]));
       var spot = BN.model.spot(cur()), res;
@@ -374,7 +374,7 @@
     function draw() {
       BN.ui.clearCharts(); el.innerHTML = "";
       var c = cur(), price = BN.model.spot(c), T = TC();
-      el.appendChild(head("Tools / Sats-Rechner", "Sats-Rechner", "Rechne zwischen " + c + ", Satoshis und Bitcoin um. 1 Bitcoin = 100.000.000 Sats.",
+      el.appendChild(head("Rechner / Sats-Rechner", "Sats-Rechner", "Rechne zwischen " + c + ", Satoshis und Bitcoin um. 1 Bitcoin = 100.000.000 Sats.",
         "<p>Umrechnung mit dem Kurs heute (" + esc(money(price)) + " je BTC" + (BN.model.D.live ? ", live" : ", Snapshot") + "). Sats = BTC × 100.000.000.</p>"));
       var last = BN.store.get("sats:last", { from: "fiat", value: 100 });
       var box = h("section", { class: "card" }, [h("h2", {}, ["Umrechnen"])]);
@@ -444,8 +444,9 @@
   }
 
   /* ================= Alle Tools ================= */
-  var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
-  var ORDER = ["assistent", "dca", "fire", "bbd", "entnahme", "haushalt", "vermoegen", "kaeufe", "steuer", "plancheck", "etfsteuer", "notfall", "news", "chart", "powerlaw", "indikatoren", "vergleich", "welt", "kursrechner", "breakeven", "sats", "tools"];
+  var GROUPS = ["Mein Vermögen", "Rechner", "Analyse"];
+  var ORDER = ["vermoegen", "anlageplan", "kaeufe", "plancheck", "steuer", "etfsteuer", "notfall", "assistent", "dca", "smartdca", "fire", "entnahme", "bbd", "haushalt", "vergleich", "kursrechner", "breakeven", "sats", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "welt"];
+  var OLD = { dca: "DCA-Plan", plancheck: "Plan-Check", assistent: "Plan-Assistent" };   // Namen bis 1.35, die Suche findet sie weiter
   var DESC = {
     assistent: "Ein paar Fragen – dann der passende Rechner, schon ausgefüllt.",
     dca: "Regelmäßig kaufen: Was wird aus deiner Sparrate?",
@@ -455,7 +456,8 @@
     haushalt: "Bitcoin, Renten, ETF, Miete und Partner in einem Ruhestandsplan.",
     kaeufe: "Alle Käufe, Verkäufe und Wallets an einem Ort – mit CSV-Import.",
     steuer: "Was ist schon steuerfrei, was kostet ein Verkauf heute?",
-    plancheck: "Liegst du mit deinem Bestand im Plan?",
+    anlageplan: "Wie viel jeden Monat in welchen Topf geht, dazu Aufgaben und Notizen.",
+    plancheck: "Liegt dein Bitcoin-Bestand dort, wo dein gespeicherter Plan ihn vorsieht?",
     news: "Kursbewegung, Kontext und eine sachliche Einordnung.",
     chart: "Kursverlauf mit Power-Law-Korridor, Durchschnitten und Halvings.",
     powerlaw: "Das Power-Law-Modell: Korridor, Zonen, Zeitreise und 10.000 Pfade.",
@@ -486,7 +488,7 @@
       groups.forEach(function (g) {
         var ids = Object.keys(P).filter(function (id) { var d = P[id]; return d.group === g && d.nav !== false && id !== "tools"; })
           .sort(function (a, b) { var x = ORDER.indexOf(a), y = ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); })
-          .filter(function (id) { var d = P[id], t = (d.title + " " + (DESC[id] || d.lead || "") + " " + g).toLowerCase(); return !term || t.indexOf(term) >= 0; });
+          .filter(function (id) { var d = P[id], t = (d.title + " " + (DESC[id] || d.lead || "") + " " + g + " " + (OLD[id] || "")).toLowerCase(); return !term || t.indexOf(term) >= 0; });
         if (!ids.length) return;
         n += ids.length;
         wrap.appendChild(h("section", { class: "lst" }, [BN.ui.listHead(g)].concat(ids.map(function (id) {
@@ -499,8 +501,8 @@
     list();
   }
 
-  BN.page("kursrechner", { title: "Kursrechner", group: "Tools", render: kursrechner });
-  BN.page("breakeven", { title: "Break-even", group: "Tools", render: breakeven });
-  BN.page("sats", { title: "Sats-Rechner", group: "Tools", render: sats });
-  BN.page("tools", { title: "Alle Seiten", group: "Tools", render: alleTools });
+  BN.page("kursrechner", { title: "Kursrechner", group: "Rechner", render: kursrechner });
+  BN.page("breakeven", { title: "Break-even", group: "Rechner", render: breakeven });
+  BN.page("sats", { title: "Sats-Rechner", group: "Rechner", render: sats });
+  BN.page("tools", { title: "Alle Seiten", group: "Rechner", render: alleTools });
 })(typeof window !== "undefined" ? window : globalThis);

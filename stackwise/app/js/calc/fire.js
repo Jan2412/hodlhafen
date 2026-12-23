@@ -103,7 +103,7 @@
       var netW = 0, bought = 0;
       if (!retired) {
         save = 12 * (part != null ? part : (+I.saveRate || 0) * Math.pow(1 + inc, k));
-        bought = buy(save, P, y);   // Sparrate des Jahres zum Kurs am 1.1. (wie im DCA-Plan)
+        bought = buy(save, P, y);   // Sparrate des Jahres zum Kurs am 1.1. (wie im Sparplan-Rechner)
         tot.saved += save;
         saveEtf = part != null ? 0 : etfSave * Math.pow(1 + inc, k);   // in Teilzeit zählt nur die dort eingetragene Rate
         etf += saveEtf; etfBas += saveEtf; tot.savedEtf += saveEtf;

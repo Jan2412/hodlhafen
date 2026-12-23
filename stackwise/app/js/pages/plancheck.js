@@ -1,4 +1,4 @@
-/* Plan-Check: Liegt dein Bitcoin-Bestand im Plan? Soll aus gespeichertem Plan (BN.plantarget), Ist aus Bitcoin-Käufe oder Monatseinträgen. */
+/* Soll-Ist-Vergleich: Liegt dein Bitcoin-Bestand im Plan? Soll aus gespeichertem Plan (BN.plantarget), Ist aus Bitcoin-Käufe oder Monatseinträgen. */
 (function (root) {
   var BN = root.BN = root.BN || {};
   if (!BN.page || typeof document === "undefined") return;
@@ -68,8 +68,8 @@
       if (example && !txs.length) { txs = P().demo.txs(); inventedIst = true; }
 
       if (example) el.appendChild(h("div", { class: "pc-demo", role: "note" }, [h("b", {}, ["Beispiel mit erfundenen Werten"]),
-        "Du hast noch keinen Plan gespeichert. Hier siehst du einen ausgedachten Sparplan (150 € im Monat ab Januar 2023, 0,05 BTC Startbestand)" + (inventedIst ? " und erfundene Käufe." : " im Vergleich mit deinen Buchungen.") + " Speichere in einem Rechner deinen eigenen Plan, dann prüft der Plan-Check ihn hier.",
-        h("div", { class: "chips" }, [h("a", { class: "chip", href: "#dca" }, ["DCA-Plan anlegen"]), h("a", { class: "chip", href: "#fire" }, ["FIRE-Rechner"]), h("a", { class: "chip", href: "#haushalt" }, ["Haushaltsplan"])])]));
+        "Du hast noch keinen Plan gespeichert. Hier siehst du einen ausgedachten Sparplan (150 € im Monat ab Januar 2023, 0,05 BTC Startbestand)" + (inventedIst ? " und erfundene Käufe." : " im Vergleich mit deinen Buchungen.") + " Speichere in einem Rechner deinen eigenen Plan, dann prüft der Soll-Ist-Vergleich ihn hier.",
+        h("div", { class: "chips" }, [h("a", { class: "chip", href: "#dca" }, ["Sparplan anlegen"]), h("a", { class: "chip", href: "#fire" }, ["FIRE-Rechner"]), h("a", { class: "chip", href: "#haushalt" }, ["Haushaltsplan"])])]));
 
       // Auswahl
       var T = P().target(plan, { start: startOv || undefined });
@@ -86,9 +86,9 @@
         var defStart = P().defaultStart(plan);
         if (!startOv && plan.type === "dca") {
           var I = plan.inputs || {}, own = P().ym(+(I.startYear || BN.model.currentYear() + 1), (+I.startMonth || 1) - 1);
-          if (own > P().todayKey()) el.appendChild(h("p", { class: "note" }, ["Dein Plan beginnt erst im " + mLong(own) + ". Damit du ihn schon prüfen kannst, rechnet der Plan-Check ab " + mLong(defStart) + " (Monat der Speicherung). Den Start kannst du oben ändern."]));
-        } else if (!startOv && P().WITHDRAW[plan.type]) el.appendChild(h("p", { class: "mut sm" }, ["Entnahme- und BBD-Pläne rechnen mit ihrem eigenen Bestand (" + btcF(T.startBtc) + "). Der Plan-Check startet im Monat der Speicherung (" + mLong(defStart) + ") mit diesem Bestand und rechnet deine Käufe und Verkäufe seit dann dazu. So siehst du, ob du mehr entnimmst als geplant."]));
-        else if (!startOv && plan.type !== "dca") el.appendChild(h("p", { class: "mut sm" }, ["FIRE- und Haushaltspläne rechnen ab heute. Der Plan-Check setzt den Start deshalb auf den Monat, in dem du den Plan gespeichert hast (" + mLong(defStart) + "), mit dem Bestand aus dem Plan als Ausgangspunkt."]));
+          if (own > P().todayKey()) el.appendChild(h("p", { class: "note" }, ["Dein Plan beginnt erst im " + mLong(own) + ". Damit du ihn schon prüfen kannst, rechnet der Soll-Ist-Vergleich ab " + mLong(defStart) + " (Monat der Speicherung). Den Start kannst du oben ändern."]));
+        } else if (!startOv && P().WITHDRAW[plan.type]) el.appendChild(h("p", { class: "mut sm" }, ["Entnahme- und BBD-Pläne rechnen mit ihrem eigenen Bestand (" + btcF(T.startBtc) + "). Der Soll-Ist-Vergleich startet im Monat der Speicherung (" + mLong(defStart) + ") mit diesem Bestand und rechnet deine Käufe und Verkäufe seit dann dazu. So siehst du, ob du mehr entnimmst als geplant."]));
+        else if (!startOv && plan.type !== "dca") el.appendChild(h("p", { class: "mut sm" }, ["FIRE- und Haushaltspläne rechnen ab heute. Der Soll-Ist-Vergleich setzt den Start deshalb auf den Monat, in dem du den Plan gespeichert hast (" + mLong(defStart) + "), mit dem Bestand aus dem Plan als Ausgangspunkt."]));
       }
       if (T.warn) el.appendChild(h("p", { class: "note" }, [T.warn]));
       if (T.note) { el.appendChild(h("p", { class: "note" }, [T.note])); el.appendChild(disc()); return; }
@@ -98,7 +98,7 @@
       if (source === "manual") actual = P().actualFromEntries(BN.store.get("plancheck:entries", []));
       else {
         if (!txs.length) {
-          el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch keine Buchungen"]), h("p", {}, ["Für den Ist-Bestand braucht der Plan-Check deine Käufe aus „Bitcoin-Käufe“ – oder du trägst einmal im Monat deinen Bestand ein."]),
+          el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch keine Buchungen"]), h("p", {}, ["Für den Ist-Bestand braucht der Soll-Ist-Vergleich deine Käufe aus „Bitcoin-Käufe“ – oder du trägst einmal im Monat deinen Bestand ein."]),
             h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#kaeufe" }, ["Zu den Bitcoin-Käufen"]),
               h("button", { class: "btn", onclick: function () { BN.store.set("plancheck:source", "manual"); draw(); } }, ["Monatlich eintragen"]),
               h("button", { class: "btn", onclick: function () { P().demo.load(); BN.ui.toast("Beispieldaten geladen"); draw(); } }, ["Beispieldaten laden"])])]));
@@ -128,11 +128,11 @@
 
     function head() {
       return h("header", { class: "phead" }, [
-        h("div", { class: "crumb" }, ["Mein Vermögen / Plan-Check"]),
-        h("h1", {}, ["Plan-Check", null]),
+        h("div", { class: "crumb" }, ["Mein Vermögen / Soll-Ist-Vergleich"]),
+        h("h1", {}, ["Soll-Ist-Vergleich", null]),
         h("p", { class: "lead" }, ["Hältst du deinen Plan ein? Vergleiche deinen echten Bestand Monat für Monat mit dem, was dein gespeicherter Plan vorsieht."]),
-        h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Plan-Check"]), h("div", { html:
-          "<p><b>Soll:</b> Startbestand des Plans plus jeden Monat Sparrate geteilt durch den Kurs. Beim DCA-Plan rechnet der Plan-Check genau wie der DCA-Rechner (vergangene Monate mit echtem Kurs am Monatsanfang, künftige mit dem Modellkurs des Jahres). Bei FIRE- und Haushaltsplänen zählt die Bitcoin-Ansparphase bis zum Ausstieg bzw. Ruhestand, mit der Sparrate aus dem Plan und denselben Kursen.</p>" +
+        h("details", { class: "help" }, [h("summary", {}, ["So rechnet der Soll-Ist-Vergleich"]), h("div", { html:
+          "<p><b>Soll:</b> Startbestand des Plans plus jeden Monat Sparrate geteilt durch den Kurs. Beim Sparplan rechnet der Soll-Ist-Vergleich genau wie der Sparplan-Rechner (vergangene Monate mit echtem Kurs am Monatsanfang, künftige mit dem Modellkurs des Jahres). Bei FIRE- und Haushaltsplänen zählt die Bitcoin-Ansparphase bis zum Ausstieg bzw. Ruhestand, mit der Sparrate aus dem Plan und denselben Kursen.</p>" +
           "<p><b>Ist:</b> dein Bestand am Monatsende aus deinen <a href=\"#kaeufe\">Bitcoin-Käufen</a> – oder Werte, die du selbst einträgst.</p>" +
           "<p><b>Sparrate eingehalten:</b> Ein Monat zählt, wenn du mindestens 95 % der geplanten Rate investiert hast (bei Einträgen ohne Betrag: mindestens 90 % der geplanten Bitcoin-Menge).</p>" })])
       ]);
@@ -317,7 +317,7 @@
         var rs = reasons(ctx, pt.month);
         body.appendChild(h("ul", {}, rs.map(function (r) { return h("li", {}, [r]); })));
         body.appendChild(h("p", { class: "disc" }, ["Rechenhilfe, keine Anlageberatung. Erstellt am " + new Date().toLocaleDateString("de-DE") + "."]));
-        body._text = ["Plan-Check – Monatsbericht " + mLong(pt.month), "Plan: " + ctx.plan.name + (ctx.example ? " (Beispiel)" : "")].concat(lines.map(function (l) { return l[0] + ": " + l[1]; })).concat(["", "Einordnung:"]).concat(rs.map(function (r) { return "- " + r; })).join("\n");
+        body._text = ["Soll-Ist-Vergleich – Monatsbericht " + mLong(pt.month), "Plan: " + ctx.plan.name + (ctx.example ? " (Beispiel)" : "")].concat(lines.map(function (l) { return l[0] + ": " + l[1]; })).concat(["", "Einordnung:"]).concat(rs.map(function (r) { return "- " + r; })).join("\n");
       }
       fill();
       BN.ui.modal("Monatsbericht", body, { wide: true, buttons: [
@@ -329,5 +329,5 @@
     draw();
   }
 
-  BN.page("plancheck", { title: "Plan-Check", group: "Mein Vermögen", pro: true, render: render });
+  BN.page("plancheck", { title: "Soll-Ist-Vergleich", group: "Mein Vermögen", pro: true, render: render });
 })(typeof window !== "undefined" ? window : globalThis);

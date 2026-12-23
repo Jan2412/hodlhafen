@@ -10,8 +10,8 @@
     "@media(max-width:600px){.ap-r{grid-template-columns:1fr 1fr}.ap-r .lnk{text-align:right}}",
     ".ap-line{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}.lst-gh+.ap-line,.ap-line:first-child{border-top:0}.ap-line .lst-nm{flex:1;min-width:0}",
     ".ap-t{display:flex;align-items:flex-start;border-top:1px solid var(--line)}.ap-t:first-child{border-top:0}.ap-t>label{padding:14px 0 14px 14px;cursor:pointer}.ap-t>label input{width:20px;height:20px;min-height:0;margin:0;display:block}.ap-t>.lst-row{flex:1;min-width:0;border-top:0}",
-    ".ap-rv{padding:10px 0;border-top:1px solid var(--line)}.ap-rv:first-child{border-top:0}.ap-rv .ap-line{padding:0;border:0;align-items:flex-start}.ap-rv .lst-dot{margin-top:7px}.ap-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0 22px}.ap-in input{width:110px}.ap-in label{font-size:13px;color:var(--mut)}",
-    ".ap small.late{color:var(--bad)}.ap-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}"
+    ".ap-rv{padding:10px 0;border-top:1px solid var(--line)}.ap-rv:first-child{border-top:0}.ap-rv .ap-line{padding:0;border:0;align-items:flex-start}.ap-rv .lst-dot{margin-top:7px}.ap-in{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 0 22px}.ap-in input{width:110px}.ap-mv{margin:6px 0 0 22px}.ap-now .ap-mv,.ap-now .ap-in{margin-left:0}.ap-d{margin-top:14px}.ap-d>summary{cursor:pointer}.ap-in label{font-size:13px;color:var(--mut)}",
+    ".ap .lst-total span:last-child{white-space:nowrap}.ap small.late{color:var(--bad)}.ap-note{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("ap-css")) return; var s = document.createElement("style"); s.id = "ap-css"; s.textContent = CSS; document.head.appendChild(s); }
   var MON = ["Jan", "Feb", "März", "Apr", "Mai", "Juni", "Juli", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -19,7 +19,7 @@
   function dTxt(d) { return d.split("-").reverse().join("."); }
   function span(x) { return !x.to ? "ab " + mTxt(x.from) : x.to === x.from ? mTxt(x.from) : (x.from.slice(0, 4) === x.to.slice(0, 4) ? MON[+x.from.slice(5, 7) - 1] : mTxt(x.from)) + "–" + mTxt(x.to); }
   var COL = { anlegen: "teal", ruecklage: "blue", ausgabe: "violet", kredit: "debt" };
-  var opened = null, picked = null;   // neu angelegter Eintrag; gewählter Zeitraum (sein erster Monat)
+  var opened = null;   // neu angelegter Eintrag
 
   function render(el) {
     injectCss(); el.classList.add("ap");
@@ -66,30 +66,33 @@
       return h("div", {}, kids);
     }
 
-    function monthCard(T) {
-      var ps = A.periods(D, T), card = h("section", { class: "card" }, [h("h2", {}, ["Was geht wohin?"])]);
-      if (!ps.length) card.appendChild(h("p", { class: "mut sm" }, ["Sobald ein Topf einen Betrag hat, siehst du hier die Aufteilung für jeden Zeitraum."]));
-      else {
-        var p = ps.find(function (x) { return x.from === picked; }) || ps[0];
-        if (ps.length > 1) card.appendChild(BN.ui.input({ id: "ap-per", type: "seg", label: "Zeitraum", options: ps.map(function (x) { return { v: x.from, l: span(x) }; }) }, { "ap-per": p.from }, function (k, v) { picked = v; draw(); }));
-        var list = h("div", { class: "lst", style: "margin-top:12px" }, [BN.ui.listHead(ps.length > 1 ? "Jeden Monat" : "Jeden Monat " + span(p))]);
-        p.rows.filter(function (r) { return r.amount > 0; }).forEach(function (r) {
-          list.appendChild(h("div", { class: "ap-line" }, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[r.pot.use]) }), h("span", { class: "lst-nm" }, [h("b", {}, [r.pot.name || "Topf"]), h("small", {}, [A.USES[r.pot.use]])]), h("span", { class: "lst-v" }, [show(r.amount)])]));
+    function budgetText(p) {
+      var d = p.budget - p.total, head = "Geplant sind " + show(p.total) + " im Monat";
+      return h("p", { class: d < -0.5 ? "c-bad" : "" }, [Math.abs(d) < 0.5 ? head + ", genau dein Budget." : d > 0 ? head + ". Von deinem Budget von " + show(p.budget) + " bleiben " + show(d) + " übrig." : head + ", das sind " + show(-d) + " mehr als dein Budget von " + show(p.budget) + "."]);
+    }
+    // Zeiträume mit anderer Aufteilung: was sich gegenüber dem Zeitraum davor ändert, aufgeklappt alle Töpfe
+    function laterList(ps, before) {
+      if (!ps.length) return null;
+      var rows = ps.map(function (p, i) {
+        var prev = i ? ps[i - 1] : before, diff = [];
+        p.rows.forEach(function (r) {
+          var o = prev ? prev.rows.find(function (x) { return x.pot === r.pot; }).amount : 0, n = r.pot.name || "Topf"; if (Math.abs(o - r.amount) < 0.005) return;
+          diff.push(!(o > 0) ? n + " neu mit " + show(r.amount) : !(r.amount > 0) ? n + " fällt weg" : n + " " + show(r.amount) + " statt " + show(o));
         });
-        list.appendChild(h("div", { class: "lst-total" }, [h("span", {}, ["Zusammen im Monat"]), h("span", {}, [show(p.total)])]));
-        card.appendChild(list);
-        if (p.budget > 0) {
-          var d = p.budget - p.total;
-          card.appendChild(h("p", { class: d < -0.5 ? "c-bad" : "" }, [Math.abs(d) < 0.5 ? "Das passt genau zu deinem Budget von " + show(p.budget) + "." : d > 0 ? "Von deinem Budget von " + show(p.budget) + " bleiben " + show(d) + " im Monat übrig." : "Das sind " + show(-d) + " im Monat mehr als dein Budget von " + show(p.budget) + "."]));
-        }
-      }
-      card.appendChild(h("details", { "data-k": "ap:budget" }, [h("summary", {}, [h("b", {}, ["Monatsbudget"]), h("span", { class: "mut" }, [D.budget.length ? "" : " (optional)"])]), h("p", { class: "mut sm" }, ["Was du im Monat zurücklegen kannst. Stackwise vergleicht es mit der Summe deiner Töpfe."]), rateRows("budget", D.budget, "Budget")]));
-      return card;
+        if (prev && prev.budget !== p.budget && p.budget > 0) diff.push("Budget " + show(p.budget));
+        if (p.budget > 0 && p.total - p.budget > 0.5) diff.push(show(p.total - p.budget) + " über dem Budget");
+        var body = p.rows.filter(function (r) { return r.amount > 0; }).map(function (r) {
+          return h("div", { class: "ap-line" }, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[r.pot.use]) }), h("span", { class: "lst-nm" }, [h("b", {}, [r.pot.name || "Topf"])]), h("span", { class: "lst-v" }, [show(r.amount)])]);
+        });
+        if (p.budget > 0) body.push(budgetText(p));
+        return BN.ui.listRow({ key: "ap:per-" + p.from, title: span(p), sub: diff.join(" · "), value: show(p.total), note: "im Monat", body: body });
+      });
+      return h("div", { class: "lst", style: "margin-top:12px" }, [BN.ui.listArchive("ap:later", "Spätere Änderungen", (ps.length === 1 ? "" : ps.length + " Zeiträume, der nächste ") + span(ps[0]) + " mit " + show(ps[0].total) + " im Monat", rows)]);
     }
 
-    /* Abgleich: geplant und wirklich eingezahlt, Monat für Monat. Abweichungen stehen neutral da, sie sind kein Fehler */
-    function reviewRow(r, m, running) {
-      var p = r.pot, sub = [], d = r.have == null ? 0 : r.have - r.plan, k = "f-ap-hand-" + p.id + "-" + m;
+    /* Abgleich: geplant und wirklich eingezahlt. Abweichungen stehen neutral da, sie sind kein Fehler */
+    function reviewText(r, running) {
+      var sub = [], d = r.have == null ? 0 : r.have - r.plan;
       if (r.have != null) {
         if (!(r.plan > 0)) { if (r.have > 0) sub.push("nicht eingeplant"); }
         else if (Math.abs(d) < 0.5) sub.push("wie geplant");
@@ -100,50 +103,67 @@
         else if (r.auto > 0) sub.push((r.auto < r.have - 0.005 ? show(r.auto) + " davon" : "") + (r.auto < r.have - 0.005 ? " " : "") + "vom Sparplan eingetragen, " + (r.seen ? "von dir geprüft" : "bei der Bank noch nicht geprüft"));
         else if (r.src === "buchung") sub.push(r.have > 0 ? "laut deinen Buchungen" : "kein Kauf gebucht");
       } else sub.push(r.why === "offen" ? (running ? "Der Sparplan-Kauf ist noch nicht eingetragen" : "Der Sparplan-Kauf fehlt noch, meist weil kein Kurs abrufbar war") : r.why === "link" ? "Nicht verknüpft, Stackwise kennt die Einzahlung nicht" : r.why === "geteilt" ? "Mehrere Töpfe liegen im selben Posten, die Aufteilung kennt Stackwise nicht"
-        : r.why === "buchung" ? "Kein Kauf gebucht" : "Einzahlung noch nicht bekannt");
+        : r.why === "buchung" ? (running ? "Noch kein Kauf gebucht" : "Kein Kauf gebucht") : "Einzahlung noch nicht bekannt");
       if (r.sold > 0) sub.push(show(r.sold) + " verkauft");
-      var box = h("div", { class: "ap-rv" }, [h("div", { class: "ap-line" }, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[p.use]) }), h("span", { class: "lst-nm" }, [h("b", {}, [p.name || "Topf"]), h("small", {}, [sub.join(" · ")])]),
-        h("span", { class: "lst-v" }, [r.have == null ? "offen" : show(r.have), h("small", {}, ["geplant " + show(r.plan)])])])]);
-      if (r.move && !r.move.sure && r.src !== "hand") box.appendChild(h("p", { class: "mut sm", style: "margin:6px 0 0 22px" }, ["Vom " + dTxt(r.move.from) + " bis " + dTxt(r.move.to) + " ist der Kontostand ohne Zinsen um " + show(Math.abs(r.move.amount)) + (r.move.amount < 0 ? " gesunken." : " gestiegen.")]));
+      return sub.join(" · ");
+    }
+    // Kontobewegung und Feld für die eigene Angabe, wenn Stackwise die Einzahlung nicht kennt
+    function reviewInput(r, m) {
+      var p = r.pot, out = [], k = "f-ap-hand-" + p.id + "-" + m;
+      if (r.move && !r.move.sure && r.src !== "hand") out.push(h("p", { class: "mut sm ap-mv" }, ["Vom " + dTxt(r.move.from) + " bis " + dTxt(r.move.to) + " ist der Kontostand ohne Zinsen um " + show(Math.abs(r.move.amount)) + (r.move.amount < 0 ? " gesunken." : " gestiegen.")]));
       if (r.src === "hand" || (r.have == null && r.why !== "offen")) {
         var put = function (v) { if (v == null) delete p.hand[m]; else p.hand[m] = v; save(); };
         var inp = h("input", { id: k, inputmode: "decimal", value: r.src === "hand" ? (+p.hand[m]).toLocaleString("de-DE", { maximumFractionDigits: 2 }) : "", onchange: function () {
           var n = inp.value.trim() === "" ? null : BN.ui.parseNum(inp.value, "money"); if (n != null && !(n >= 0)) { BN.ui.toast("Trag einen Betrag ab 0 € ein."); return; } put(n); } });
-        box.appendChild(h("div", { class: "ap-in" }, [h("label", { for: k }, ["Eingezahlt in €"]), inp, r.src === "hand" ? h("button", { class: "lnk", onclick: function () { put(null); } }, ["Angabe entfernen"]) : h("button", { class: "btn", onclick: function () { put(r.plan); } }, ["Wie geplant"])]));
+        out.push(h("div", { class: "ap-in" }, [h("label", { for: k }, ["Eingezahlt in €"]), inp, r.src === "hand" ? h("button", { class: "lnk", onclick: function () { put(null); } }, ["Angabe entfernen"]) : h("button", { class: "btn", onclick: function () { put(r.plan); } }, ["Wie geplant"])]));
       }
-      return box;
+      return out;
     }
-    function reviewCard(T, vm) {
-      var start = A.planned(D), ms = A.reviewMonths(D, T); if (!start) return null;
-      var card = h("section", { class: "card" }, [h("h2", {}, ["Monatlicher Abgleich"])]);
-      if (!ms.length) { card.appendChild(h("p", { class: "mut sm" }, ["Dein Plan beginnt im " + mTxt(start) + ". Ab dann vergleicht Stackwise hier jeden Monat, was geplant war und was wirklich in die Töpfe ging."])); return card; }
-      var all = ms.map(function (m) { return A.review(D, vm.items, m, T); }).filter(function (x) { return x.rows.length || x.extras.length; }).reverse(), past = all.filter(function (x) { return !x.running; });
-      var sum = function (k) { return past.reduce(function (a, x) { return a + x[k]; }, 0); }, miss = sum("missing"), d = sum("have") - sum("known");
-      if (past.length) card.appendChild(h("p", {}, [sum("known") > 0 || sum("have") > 0 ? "Bis Ende " + mTxt(past[0].m) + " sind " + show(sum("have")) + " in deine Töpfe gegangen, geplant waren " + show(sum("known")) + (Math.abs(d) < 0.5 ? "." : ". Das sind " + show(Math.abs(d)) + (d > 0 ? " mehr." : " weniger.")) : "",
-        miss ? (sum("known") > 0 || sum("have") > 0 ? " Nicht mitgezählt: " : "Noch keine Summe möglich: ") + (miss === 1 ? "eine Einzahlung, die Stackwise nicht kennt." : miss + " Einzahlungen, die Stackwise nicht kennt.") : ""]));
+    function reviewRow(r, m) {
+      return h("div", { class: "ap-rv" }, [h("div", { class: "ap-line" }, [h("span", { class: "lst-dot", style: "background:" + BN.ui.col(COL[r.pot.use]) }), h("span", { class: "lst-nm" }, [h("b", {}, [r.pot.name || "Topf"]), h("small", {}, [reviewText(r, false)])]),
+        h("span", { class: "lst-v" }, [r.have == null ? "offen" : show(r.have), h("small", {}, ["geplant " + show(r.plan)])])])].concat(reviewInput(r, m)));
+    }
+    // Was zum ganzen Monat gehört: Sondertilgungen beim Kredit und Sparplan-Käufe zum Bestätigen
+    function reviewRest(x) {
+      var out = x.extras.map(function (e) { return h("p", { class: "sm" }, ["Beim Kredit „" + (e.loan.name || "Kredit") + "“ ist in diesem Monat eine Sondertilgung von " + show(e.amount) + " eingetragen. Ob sie überwiesen wurde, weiß Stackwise nicht."]); });
+      if (x.check) out.push(h("div", { class: "row" }, [h("button", { class: "btn", onclick: function () { x.rows.forEach(function (r) { if (r.auto > 0) r.pot.seen[x.m] = r.auto; }); save(); } }, ["Sparplan-Käufe stimmen mit der Bank überein"])]),
+        h("p", { class: "mut sm" }, ["Lief ein Kauf anders, ändere oder lösche ihn im ", h("a", { href: "#vermoegen" }, ["Gesamtvermögen"]), " beim ETF unter „Buchungen“."]));
+      return out;
+    }
+    // Abgeschlossene Monate; der laufende steht oben bei den Töpfen
+    function pastCard(T, vm) {
+      var past = A.reviewMonths(D, T).map(function (m) { return A.review(D, vm.items, m, T); }).filter(function (x) { return !x.running && (x.rows.length || x.extras.length); }).reverse(), SHOW = 3;
+      if (!past.length) return null;
+      var sum = function (k) { return past.reduce(function (a, x) { return a + x[k]; }, 0); }, miss = sum("missing"), d = sum("have") - sum("known"), any = sum("known") > 0 || sum("have") > 0;
       var line = function (x) {
         var same = x.rows.filter(function (r) { return r.plan > 0 && r.have != null && Math.abs(r.have - r.plan) < 0.5; }).length, n = x.rows.filter(function (r) { return r.plan > 0; }).length, sub = [];
-        if (x.running) sub.push("läuft noch");
         if (n) sub.push(same + " von " + n + (n === 1 ? " Topf" : " Töpfen") + " wie geplant");
-        if (x.missing && !x.running) sub.push(x.missing + " offen");
-        if (x.check && !x.running) sub.push("Sparplan noch nicht geprüft");
-        var body = x.rows.map(function (r) { return reviewRow(r, x.m, x.running); });
-        x.extras.forEach(function (e) { body.push(h("p", { class: "sm" }, ["Beim Kredit „" + (e.loan.name || "Kredit") + "“ ist in diesem Monat eine Sondertilgung von " + show(e.amount) + " eingetragen. Ob sie überwiesen wurde, weiß Stackwise nicht."])); });
-        if (x.check) body.push(h("div", { class: "row" }, [h("button", { class: "btn", onclick: function () { x.rows.forEach(function (r) { if (r.auto > 0) r.pot.seen[x.m] = r.auto; }); save(); } }, ["Sparplan-Käufe stimmen mit der Bank überein"])]),
-          h("p", { class: "mut sm" }, ["Lief ein Kauf anders, ändere oder lösche ihn im ", h("a", { href: "#vermoegen" }, ["Gesamtvermögen"]), " beim ETF unter „Buchungen“."]));
-        return BN.ui.listRow({ key: "ap:rv-" + x.m, title: mTxt(x.m), sub: sub.join(" · "), value: show(x.have), note: "von " + show(x.plan), body: body });
+        if (x.missing) sub.push(x.missing + " offen");
+        if (x.check) sub.push("Sparplan noch nicht geprüft");
+        return BN.ui.listRow({ key: "ap:rv-" + x.m, title: mTxt(x.m), sub: sub.join(" · "), value: show(x.have), note: "von " + show(x.plan), body: x.rows.map(function (r) { return reviewRow(r, x.m); }).concat(reviewRest(x)) });
       };
-      if (all.length) card.appendChild(h("div", { class: "lst" }, all.slice(0, 12).map(line).concat(all.length > 12 ? [BN.ui.listArchive("ap:rv-old", "Frühere Monate", all.length - 12 === 1 ? "1 Monat" : all.length - 12 + " Monate", all.slice(12).map(line))] : [])));
-      card.appendChild(h("p", { class: "mut sm" }, ["Es zählt nur, was du einzahlst, ohne Kursgewinne und Zinsen. ETF-Käufe kommen aus den Buchungen im Gesamtvermögen, Einzahlungen auf Konten aus den Kontoständen, die du dort einträgst. Passt der Kontostand nicht eindeutig, fragt Stackwise hier nach."]));
-      return card;
+      return h("section", { class: "card" }, [h("h2", {}, ["Frühere Monate"]),
+        h("p", {}, [any ? "Bis Ende " + mTxt(past[0].m) + " sind " + show(sum("have")) + " in deine Töpfe gegangen, geplant waren " + show(sum("known")) + (Math.abs(d) < 0.5 ? "." : ". Das sind " + show(Math.abs(d)) + (d > 0 ? " mehr." : " weniger.")) : "",
+          miss ? (any ? " Nicht mitgezählt: " : "Noch keine Summe möglich: ") + (miss === 1 ? "eine Einzahlung, die Stackwise nicht kennt." : miss + " Einzahlungen, die Stackwise nicht kennt.") : ""]),
+        h("div", { class: "lst" }, past.slice(0, SHOW).map(line).concat(past.length > SHOW ? [BN.ui.listArchive("ap:rv-old", "Noch frühere Monate", past.length - SHOW === 1 ? "1 Monat" : past.length - SHOW + " Monate", past.slice(SHOW).map(line))] : []))]);
     }
 
-    function potRow(p, T, vm) {
-      var S = A.status(p, vm.items, T, V.toEur), it = S.it, now = T.toISOString().slice(0, 7), r = A.rate(p, now), nx = A.rates(p).find(function (x) { return x.from > now; }), k = "p-" + p.id, body = [], sub = [A.USES[p.use]], part = null;
-      if (r > 0) sub.push(show(r) + " im Monat"); else if (nx) sub.push(show(+nx.amount) + " im Monat ab " + mTxt(nx.from));
+    /* Eine Zeile je Topf: rechts der laufende Monat (x = Abgleich) oder, solange der Plan noch nicht läuft, der geplante Betrag aus dem Zeitraum per */
+    function potRow(p, T, vm, x, per) {
+      var S = A.status(p, vm.items, T, V.toEur), it = S.it, now = T.toISOString().slice(0, 7), nx = A.rates(p).find(function (x) { return x.from > now; }), k = "p-" + p.id, body = [], part = null;
+      var cur = x ? x.rows.find(function (y) { return y.pot === p; }) : null, plan = per ? per.rows.find(function (y) { return y.pot === p; }).amount : 0, sub = [], stand = [], value = "–", note = null;
+      if (cur) { sub.push(reviewText(cur, true)); value = cur.have == null ? "offen" : show(cur.have); note = cur.plan > 0 ? "von " + show(cur.plan) : null; }
+      else {
+        if (p.name !== A.USES[p.use]) sub.push(A.USES[p.use]);
+        if (!x && plan > 0) { value = show(plan); note = "im Monat"; }
+        else if (nx) sub.push(show(+nx.amount) + " im Monat ab " + mTxt(nx.from));
+        else sub.push(A.first(p) ? "keine Beträge mehr geplant" : "noch kein Betrag");
+      }
+      if (S.have != null) stand.push("Stand " + show(S.have));
       var goal = S.due ? S.due.amount : S.goal;
       if (goal > 0 && S.have != null) part = Math.min(1, S.have / goal);
-      if (S.due) sub.push(show(S.due.amount) + " am " + dTxt(S.due.date)); else if (S.goal > 0) sub.push("Ziel " + show(S.goal));
+      if (S.due) stand.push(show(S.due.amount) + " am " + dTxt(S.due.date)); else if (S.goal > 0) stand.push("Ziel " + show(S.goal));
+      var ask = cur ? reviewInput(cur, x.m) : []; if (ask.length) body.push(h("h3", {}, ["Einzahlung im " + mTxt(x.m)]), h("div", { class: "ap-now" }, ask), h("h3", {}, ["Topf"]));
       body.push(h("div", { class: "grid" }, [
         fld(k + "-name", p, "name", { type: "text", label: "Name" }),
         fld(k + "-use", p, "use", { type: "select", label: "Wofür?", options: Object.keys(A.USES).map(function (u) { return { v: u, l: A.USES[u] }; }) }),
@@ -185,16 +205,32 @@
         }
       }
       body.push(h("div", { class: "grid" }, [fld(k + "-note", p, "note", { type: "area", rows: 2, label: "Notiz (optional)" })]));
-      var x = row(k, { color: COL[p.use], title: p.name || "Neuer Topf", sub: sub.join(" · "), value: S.have != null ? show(S.have) : "" }, body, function () { D.pots = D.pots.filter(function (y) { return y !== p; }); save(); });
-      if (part != null) x.querySelector(".lst-nm").appendChild(h("span", { class: "ap-bar", role: "img", "aria-label": Math.round(part * 100) + " Prozent des Ziels" }, [h("i", { style: "width:" + part * 100 + "%" })]));
-      return x;
+      var out = row(k, { color: COL[p.use], title: p.name || "Neuer Topf", sub: sub.join(" · "), value: value, note: note }, body, function () { D.pots = D.pots.filter(function (y) { return y !== p; }); save(); });
+      var nm = out.querySelector(".lst-nm"); if (stand.length) nm.appendChild(h("small", {}, [stand.join(" · ")]));
+      if (part != null) nm.appendChild(h("span", { class: "ap-bar", role: "img", "aria-label": Math.round(part * 100) + " Prozent des Ziels" }, [h("i", { style: "width:" + part * 100 + "%" })]));
+      return out;
     }
+    // Alle Töpfe in einer Liste, mit dem laufenden Monat. Beginnt der Plan erst später, stehen dort die ersten geplanten Beträge
     function potsCard(T, vm) {
-      return h("section", { class: "card" }, [h("h2", {}, ["Deine Töpfe"]),
-        h("p", { class: "mut sm" }, ["Tippe auf einen Topf, um ihn zu ändern. Stand, Sparplan und Sondertilgungen kommen aus dem Gesamtvermögen, du trägst sie nur dort ein."]),
-        D.pots.length ? h("div", { class: "lst" }, D.pots.map(function (p) { return potRow(p, T, vm); })) : null,
-        adder("+ Topf", D.pots, "p-", function () { return { name: "", use: "anlegen", item: "", isin: "", loan: "", goal: 0, note: "", rates: [] }; }),
-        D.pots.length ? h("p", { class: "mut sm" }, ["FIRE-Rechner und Haushaltsplan zählen als ETF nur Töpfe zum langfristigen Anlegen. Geld für Sondertilgungen oder spätere Ausgaben lassen sie weg, einen Notgroschen im ETF zählen sie zu den Konten."]) : null]);
+      var now = T.toISOString().slice(0, 7), ps = A.periods(D, T), start = A.planned(D), on = !!start && start <= now, x = on ? A.review(D, vm.items, now, T) : null;
+      var per = ps[0] && (!on || ps[0].from <= now) ? ps[0] : null, card = h("section", { class: "card" }, [h("h2", {}, [on ? mTxt(now) : per ? "Ab " + mTxt(per.from) : "Deine Töpfe"])]);
+      card.appendChild(h("p", { class: "mut sm" }, [!D.pots.length ? "Leg einen Topf an, zum Beispiel für den Notgroschen oder einen ETF-Sparplan, und trag ein, wie viel im Monat hineingeht." :
+        (on ? "Was diesen Monat schon in deinen Töpfen ist. " : per ? "Dein Plan beginnt im " + mTxt(per.from) + ". Ab dann siehst du hier auch, was wirklich in die Töpfe ging. " : "") + "Tippe auf einen Topf, um ihn zu ändern" + (on ? " oder eine Einzahlung einzutragen." : ".")]));
+      if (D.pots.length) {
+        var list = h("div", { class: "lst" }, D.pots.map(function (p) { return potRow(p, T, vm, x, per); }));
+        if (x || per) list.appendChild(h("div", { class: "lst-total" }, [h("span", {}, [x ? "Zusammen" : "Zusammen im Monat"]), h("span", {}, [x ? show(x.have) + (x.plan > 0 ? " von " + show(x.plan) : "") : show(per.total)])]));
+        card.appendChild(list);
+      }
+      if (per && per.budget > 0) card.appendChild(budgetText(per));
+      if (x) reviewRest(x).forEach(function (e) { card.appendChild(e); });
+      card.appendChild(adder("+ Topf", D.pots, "p-", function () { return { name: "", use: "anlegen", item: "", isin: "", loan: "", goal: 0, note: "", rates: [], hand: {}, seen: {} }; }));
+      var later = laterList(per ? ps.slice(1) : ps, per); if (later) card.appendChild(later);
+      card.appendChild(h("details", { "data-k": "ap:budget", class: "ap-d" }, [h("summary", {}, [h("b", {}, ["Monatsbudget"]), h("span", { class: "mut" }, [D.budget.length ? "" : " (optional)"])]), h("p", { class: "mut sm" }, ["Was du im Monat zurücklegen kannst. Stackwise vergleicht es mit der Summe deiner Töpfe."]), rateRows("budget", D.budget, "Budget")]));
+      if (D.pots.length) card.appendChild(h("details", { "data-k": "ap:how", class: "ap-d" }, [h("summary", {}, [h("b", {}, ["So zählt Stackwise"])]),
+        h("p", { class: "mut sm" }, ["Stand, Sparplan und Sondertilgungen kommen aus dem Gesamtvermögen, du trägst sie nur dort ein."]),
+        h("p", { class: "mut sm" }, ["Bei den Einzahlungen zählt nur, was du einzahlst, ohne Kursgewinne und Zinsen. ETF-Käufe kommen aus den Buchungen im Gesamtvermögen, Einzahlungen auf Konten aus den Kontoständen, die du dort einträgst. Passt der Kontostand nicht eindeutig, steht der Topf auf „offen“, und du trägst den Betrag hier ein."]),
+        h("p", { class: "mut sm" }, ["FIRE-Rechner und Haushaltsplan zählen als ETF nur Töpfe zum langfristigen Anlegen. Geld für Sondertilgungen oder spätere Ausgaben lassen sie weg, einen Notgroschen im ETF zählen sie zu den Konten."])]));
+      return card;
     }
 
     function taskRow(x, T) {
@@ -228,7 +264,7 @@
       if (!el.isConnected) return;
       var T = new Date(), vm = V.data(), y = root.scrollY; el.innerHTML = "";
       el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Vermögen / Mein Plan"]), h("h1", {}, ["Mein Plan"]), h("p", { class: "lead" }, ["Wie viel jeden Monat in welchen Topf geht, wie weit du bist und was noch zu tun ist."])]));
-      [monthCard(T), reviewCard(T, vm), potsCard(T, vm), tasksCard(T), notesCard()].forEach(function (x) { if (x) el.appendChild(x); });
+      [potsCard(T, vm), tasksCard(T), pastCard(T, vm), notesCard()].forEach(function (x) { if (x) el.appendChild(x); });
       el.appendChild(h("p", { class: "disc" }, ["Rechenhilfe, keine Anlage-, Steuer- oder Rechtsberatung."]));
       root.scrollTo(0, y);
     }

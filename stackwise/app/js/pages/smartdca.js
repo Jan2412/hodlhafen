@@ -17,7 +17,7 @@
       var I = inputs(), r = C().run(I), cur = I.cur, cy = BN.model.currentYear();
       var sy = +I.start.slice(0, 4), sm = +I.start.slice(5, 7);
       el.innerHTML = "";
-      el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Strategien / Sparplan nach Bewertung"]), h("h1", {}, ["Sparplan nach Bewertung"]),
+      el.appendChild(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Rechner / Sparplan nach Bewertung"]), h("h1", {}, ["Sparplan nach Bewertung"]),
         h("p", { class: "lead" }, ["Hätte es sich gelohnt, unter dem Fair Value mehr zu kaufen und darüber weniger? Ein Rückblick mit echten Kursen."]),
         h("details", { class: "help" }, [h("summary", {}, ["So wird gerechnet"]), h("div", { html:
           "<p>Beide Pläne bekommen jeden Monat denselben Betrag. Der <b>feste Sparplan</b> kauft immer für den ganzen Betrag. Der <b>Bewertungsplan</b> kauft am Monatsersten für Betrag × Gewicht. Das Gewicht hängt vom Kurs im Verhältnis zum Power-Law-Fair-Value ab: Unter dem Fair Value ist es größer als 1, darüber kleiner.</p>" +
@@ -75,5 +75,5 @@
     draw();
   }
 
-  BN.page("smartdca", { title: "Sparplan nach Bewertung", group: "Strategien", render: render });
+  BN.page("smartdca", { title: "Sparplan nach Bewertung", group: "Rechner", render: render });
 })(typeof window !== "undefined" ? window : globalThis);

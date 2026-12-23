@@ -171,7 +171,7 @@
     ];
     return { txs: txs, wallets: wallets };
   };
-  /* Beispieldaten – EINZIGE Quelle für alle Seiten (Bitcoin-Käufe, Steuerplaner, Plan-Check).
+  /* Beispieldaten – EINZIGE Quelle für alle Seiten (Bitcoin-Käufe, Steuerplaner, Soll-Ist-Vergleich).
      Erkennung: ID beginnt mit "demo-" (Buchungen und Wallets); ältere Stände zusätzlich source:'demo' bzw. demo:true. */
   K.isDemo = function (x) { return !!x && (String(x.id).indexOf("demo-") === 0 || x.source === "demo" || x.demo === true); };
   K.stripDemo = function (txs, wallets) {
@@ -308,7 +308,7 @@
       el.appendChild(h("header", { class: "phead" }, [
         h("div", { class: "crumb" }, ["Mein Vermögen / Bitcoin-Käufe"]),
         h("h1", {}, ["Bitcoin-Käufe", null]),
-        h("p", { class: "lead" }, ["Alle Käufe, Verkäufe und Umbuchungen an einem Ort – daraus rechnen auch Steuerplaner und Plan-Check."])
+        h("p", { class: "lead" }, ["Alle Käufe, Verkäufe und Umbuchungen an einem Ort – daraus rechnen auch Steuerplaner und Soll-Ist-Vergleich."])
       ]));
       if (!has) { el.appendChild(empty()); el.appendChild(privacy()); return; }
       el.appendChild(h("div", { class: "ihead" }, [

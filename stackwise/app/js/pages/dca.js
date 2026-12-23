@@ -1,4 +1,4 @@
-/* DCA-Plan – Seitenkonfiguration */
+/* Sparplan-Rechner (DCA) – Seitenkonfiguration */
 (function () {
   var F = BN.fmt, C = BN.calc.dca;
   var mName = function (mo) { return C.MONTHS[(mo - 1) % 12]; };
@@ -10,7 +10,7 @@
   var sum = function (I) { return (+I.rate || 0) + (+I.etfSave || 0); };
 
   BN.calcPage({
-    id: "dca", title: "DCA-Plan", group: "Strategien",
+    id: "dca", title: "Sparplan-Rechner", planName: "Sparplan", group: "Rechner",
     lead: "Jeden Monat einen festen Betrag in Bitcoin und, wenn du magst, parallel in ETFs. Sieh, wie viel du am Ende hättest.",
     help: "<p>Beim Sparplan (Dollar-Cost-Averaging) kaufst du jeden Monat für denselben Betrag. Ist der Kurs niedrig, bekommst du mehr Bitcoin, ist er hoch, weniger. So glättest du den Einstiegskurs.</p>" +
       "<p>Liegt der Start in der Vergangenheit, rechnet der Plan mit echten historischen Kursen (Monatsanfang). Für die Zukunft gilt für alle Käufe eines Jahres der Modellkurs dieses Jahres (1. Januar); der Wert am Ende ist dein Bestand mal Kurs des letzten Planjahres. Ein Startbestand in BTC zählt mit seinem Wert zum Start als Einsatz, ein Einmalbetrag wird im ersten Monat gekauft.</p>" +

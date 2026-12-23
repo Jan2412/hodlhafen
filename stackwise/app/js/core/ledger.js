@@ -296,7 +296,7 @@
     });
   }
 
-  /* Bestand je Monat (für Plan-Check, Charts): [{month:'YYYY-MM', btc, invested}] */
+  /* Bestand je Monat (für Soll-Ist-Vergleich, Charts): [{month:'YYYY-MM', btc, invested}] */
   function monthly(txs, from, to, cur) {
     var list = txs.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     if (!list.length && !from) return [];

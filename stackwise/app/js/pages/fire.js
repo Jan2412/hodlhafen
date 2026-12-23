@@ -12,7 +12,7 @@
   var endTxt = function (r, I) { return r.ok ? "Dein Geld reicht bis " + I.endAge + " (" + r.endYear + "), am Ende bleiben " + F.money(r.endValue) + (r.bufferOk ? "." : " – weniger als der gewünschte Puffer von " + F.money(r.bufferNeed) + ".") : "Das Geld " + lasts(r) + "."; };
 
   BN.calcPage({
-    id: "fire", title: "FIRE-Rechner", group: "Strategien",
+    id: "fire", title: "FIRE-Rechner", group: "Rechner",
     lead: "Wie viel musst du sparen, um mit Bitcoin in Rente zu gehen – oder ab wann kannst du aufhören? ETF und Miete rechnest du auf Wunsch mit.",
     help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt.</p>" +
       "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +

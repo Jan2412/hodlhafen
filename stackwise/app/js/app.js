@@ -1,21 +1,36 @@
 /* App-Gerüst: Seitenregister, Navigation, Routing, Startseite, Meine Daten */
 (function (root) {
   var BN = root.BN = root.BN || {};
-  var pages = {}, order = [];
-  BN.page = function (id, def) { pages[id] = def; order.push(id); };
+  var pages = {};
+  BN.page = function (id, def) { pages[id] = def; };
   BN.pages = pages;
 
-  var GROUPS = ["Strategien", "Mein Vermögen", "Analyse", "Tools"];
-  var PREF = ["dca", "fire", "bbd", "entnahme", "haushalt", "smartdca", "assistent", "vermoegen", "anlageplan", "kaeufe", "steuer", "plancheck", "etfsteuer", "notfall", "chart", "powerlaw", "indikatoren", "netzwerk", "news", "vergleich", "welt", "kursrechner", "breakeven", "sats"];
-  var HIDE = { tools: 1 };   // „Alle Tools“ steht unten als Link, nicht in der Gruppe
+  /* Menü: je Gruppe die Seiten der Reihe nach. Verwandte Seiten teilen sich einen Eintrag { title, tabs } und haben oben einen Umschalter.
+     Was hier fehlt, steht unter „Alle Seiten“. */
+  var MENU = {
+    "Mein Vermögen": ["vermoegen", "anlageplan", "kaeufe", "plancheck", { title: "Steuern", tabs: [["steuer", "Bitcoin"], ["etfsteuer", "ETF"]] }, "notfall"],
+    "Rechner": [{ title: "Sparplan-Rechner", tabs: [["dca", "Fester Betrag"], ["smartdca", "Nach Bewertung"]] }, "fire", "entnahme", "bbd", "haushalt", "vergleich",
+      { title: "Kurs & Sats", tabs: [["kursrechner", "Kurs"], ["breakeven", "Break-even"], ["sats", "Sats"]] }],
+    "Analyse": ["chart", "powerlaw", "indikatoren", "netzwerk", "news", "welt"]
+  };
+  var GROUPS = Object.keys(MENU);
+  // Eintrag mit Umschalter, zu dem eine Seite gehört, sonst null
+  function family(id) {
+    var out = null;
+    GROUPS.forEach(function (g) { MENU[g].forEach(function (e) { if (e.tabs && e.tabs.some(function (t) { return t[0] === id; })) out = e; }); });
+    return out;
+  }
+  function familyTabs(id) {
+    var f = family(id); if (!f) return null;
+    return h("nav", { class: "fam", "aria-label": f.title }, [h("div", { class: "seg" }, f.tabs.map(function (t) { return h("a", { href: "#" + t[0], class: t[0] === id ? "on" : "", "aria-current": t[0] === id ? "page" : null }, [t[1]]); }))]);
+  }
   var ICONS = {   // schlichte Linien-Symbole je Gruppe
-    "Strategien": "M4 19V9m6 10V5m6 14v-7m4 7H2",
     "Mein Vermögen": "M3 7h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0 2-3h11v3M16 13h1",
     "Analyse": "M3 17l5-6 4 3 7-9M15 5h4v4",
     "Übersicht": "M3 10l8-7 8 7v9h-5v-6H8v6H3z",
     "Vermögen": "M11 3a8 8 0 1 0 8 8h-8zM14 2.5A8 8 0 0 1 19.5 8H14z",
     "Menü": "M4 6h14M4 11h14M4 16h14",
-    "Tools": "M5 4h14v16H5zM8 8h8M8 12h3m2 0h3M8 16h3m2 0h3"
+    "Rechner": "M5 4h14v16H5zM8 8h8M8 12h3m2 0h3M8 16h3m2 0h3"
   };
   function icon(g) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 22 22"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "ngi"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICONS[g] || ""); s.appendChild(p); return s; }
 
@@ -26,16 +41,17 @@
     if (cur === "profis") curGroup = "Analyse";
     var openState = BN.store.get("nav:open", {});
     if (openState["Mein Vermögen"] == null) openState["Mein Vermögen"] = openState["Mein Bitcoin"];   // so hieß die Gruppe bis 1.26
+    if (openState["Rechner"] == null) openState["Rechner"] = openState["Strategien"];   // bis 1.35
     var n = document.getElementById("nav"); n.innerHTML = "";
     n.appendChild(h("a", { href: "#start", class: "brand" }, [h("img", { class: "logo", src: "img/marke.png", alt: "" }), h("span", { class: "wort", role: "img", "aria-label": "Stackwise" })]));
     n.appendChild(h("a", { href: "#start", class: "navhome" + (cur === "start" || !pages[cur] ? " on" : "") }, [icon("Übersicht"), h("span", {}, ["Übersicht"])]));
     GROUPS.forEach(function (g) {
-      var items = order.filter(function (id) { return pages[id].group === g && pages[id].nav !== false && !HIDE[id]; })
-        .sort(function (a, b) { var x = PREF.indexOf(a), y = PREF.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
-      if (!items.length) return;
-      var open = g === curGroup || (openState[g] != null ? openState[g] : g === "Strategien");
-      var list = h("div", { class: "ngitems", id: "ng-" + g.replace(/\W/g, "") }, items.map(function (id) {
-        return h("a", { href: "#" + id, class: id === cur || (id === "indikatoren" && cur === "profis") ? "on" : "" }, [pages[id].title]);
+      var items = MENU[g].map(function (e) {
+        return e.tabs ? { id: e.tabs[0][0], title: e.title, on: e.tabs.some(function (t) { return t[0] === cur; }) } : { id: e, title: pages[e].title, on: e === cur || (e === "indikatoren" && cur === "profis") };
+      });
+      var open = g === curGroup || (openState[g] != null ? openState[g] : g === "Mein Vermögen");
+      var list = h("div", { class: "ngitems", id: "ng-" + g.replace(/\W/g, "") }, items.map(function (x) {
+        return h("a", { href: "#" + x.id, class: x.on ? "on" : "" }, [x.title]);
       }));
       var head = h("button", { type: "button", class: "nghead", "aria-expanded": open ? "true" : "false", "aria-controls": list.id, onclick: function () {
         var st = BN.store.get("nav:open", {}); st[g] = !(head.getAttribute("aria-expanded") === "true"); BN.store.set("nav:open", st);
@@ -115,7 +131,7 @@
     var main = document.getElementById("main"); main.innerHTML = "";
     BN.state.listeners = [];
     nav(); topbar(); dock();
-    var el = h("div", { class: "page p-" + id }); main.appendChild(el);
+    var fam = familyTabs(id), el = h("div", { class: "page p-" + id }); if (fam) main.appendChild(fam); main.appendChild(el);
     try { pages[id].render(el); } catch (e) { el.appendChild(h("pre", { class: "err" }, ["Fehler: " + e.message])); console.error(e); }
     document.title = pages[id].title + " · Stackwise";
     main.focus({ preventScroll: true }); window.scrollTo(0, 0);
@@ -163,7 +179,7 @@
       el.appendChild(h("header", { class: "phead" }, mine ? [h("h1", {}, ["Übersicht"])] : [
         h("h1", {}, ["Wie lange trägt dich dein Bitcoin?"]),
         h("p", { class: "lead" }, ["Plane Sparen, Entnehmen und Beleihen mit dem Power Law, prüfe deinen Plan gegen Crashs und 10.000 simulierte Kursverläufe."]),
-        h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#assistent" }, ["Plan-Assistent starten"]), h("a", { class: "btn", href: "#kaeufe" }, ["Käufe eintragen"])])
+        h("div", { class: "row" }, [h("a", { class: "btn pri", href: "#assistent" }, ["Passenden Rechner finden"]), h("a", { class: "btn", href: "#kaeufe" }, ["Käufe eintragen"])])
       ]));
       if (mine && mine.hero) el.appendChild(h("div", { class: "hero t-" + mine.hero.tone }, [h("div", { class: "hv" }, [mine.hero.value]), h("div", { class: "hl" }, [mine.hero.label]), h("p", {}, mine.hero.text)]));
       el.appendChild(h("div", { class: "lst-cols" }, (mine ? mine.lists : []).concat([
@@ -172,12 +188,12 @@
           R({ href: "#powerlaw", color: "blue", title: "Fair Value", sub: "Power Law · unteres Band " + F.money(fair * m.PL.floor), value: F.money(fair) }),
           R({ href: "#indikatoren", color: pos < 0.8 ? "good" : pos < 1.5 ? "grey" : "bad", title: "Zone: " + zone, sub: "Kurs im Verhältnis zum Fair Value", value: F.num(pos, 2) + "×" })]),
         h("div", { class: "lst" }, [H("Rechner")].concat([
-          ["dca", "DCA-Plan", "Was wird aus deiner Sparrate?"],
+          ["dca", "Sparplan-Rechner", "Was wird aus deiner Sparrate?"],
           ["fire", "FIRE-Rechner", "Ab wann kannst du aufhören zu arbeiten?"],
           ["entnahme", "Entnahmeplan", "Wie lange reicht dein Bitcoin?"],
           ["bbd", "Buy. Borrow. Die.", "Beleihen statt verkaufen."],
           ["haushalt", "Haushaltsplan", "Bitcoin, Rente, ETF und Partner zusammen."],
-          ["assistent", "Plan-Assistent", "Ein paar Fragen, dann der passende Rechner."]
+          ["assistent", "Passenden Rechner finden", "Ein paar Fragen, dann öffnet er sich ausgefüllt."]
         ].map(function (x) { return R({ href: "#" + x[0], title: x[1], sub: x[2] }); })))
       ])));
     }

@@ -12,7 +12,7 @@
   function reachN(r) { return r.reachYear == null ? r.startYear - 1 : r.reachYear; }
 
   BN.calcPage({
-    id: "entnahme", title: "Entnahmeplan", group: "Strategien",
+    id: "entnahme", title: "Entnahmeplan", group: "Rechner",
     lead: "Von Bitcoin leben: Jedes Jahr verkaufst du so viel, wie du nach Steuern brauchst. Wie lange reicht dein Bestand?",
     help: "<p>Am 1. Januar jedes Jahres verkauft der Plan so viel Bitcoin, dass nach Steuern genau dein Netto-Bedarf übrig bleibt. Den Bedarf gibst du in heutiger Kaufkraft an, er steigt jedes Jahr mit der Inflation. Unter „Inflation“ kannst du das ändern oder abschalten. Steigt der Kurs, reicht ein kleinerer Teil deines Bestands – fällt er, musst du mehr verkaufen.</p>" +
       "<p><b>Steuern (vereinfacht):</b> Deutschland – Gewinne aus Bitcoin, die du länger als ein Jahr hältst, sind steuerfrei. Bei kürzerer Haltedauer gilt die Freigrenze von 1.000 € Gewinn pro Jahr: Liegt der Gewinn darunter, ist er frei, erreicht er sie, wird der <i>ganze</i> Gewinn versteuert. Weil der Plan am 1.1. verkauft, gilt ein Kauf als über ein Jahr alt, wenn das Kaufjahr mindestens zwei Jahre vor dem Verkaufsjahr liegt. Ohne Angaben zum Kauf geht der Plan davon aus, dass dein Bestand schon länger als ein Jahr liegt. " +

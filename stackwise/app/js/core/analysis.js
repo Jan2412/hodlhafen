@@ -174,7 +174,7 @@
     }
     return rows;
   }
-  /* Bitcoin wie DCA-Plan: Monatskäufe zum Modellkurs des Jahres (1.1.), im laufenden Jahr zum heutigen Kurs. Die erste Rate kommt im nächsten Monat,
+  /* Bitcoin wie Sparplan-Rechner: Monatskäufe zum Modellkurs des Jahres (1.1.), im laufenden Jahr zum heutigen Kurs. Die erste Rate kommt im nächsten Monat,
      so zählen nur Monate, die wirklich noch kommen. Planjahr k endet nach 12·k Raten im Jahr cy + k und wird zu dessen Kurs am 1.1. bewertet. */
   function btcPath(rate, years, opt, cur, start) {
     var m = M(), cy = m.currentYear(), mo0 = m.D.today.getUTCMonth() + 1, P = BN.calc.dca.monthPricer(opt, cy, cy + years + 1, m.fx(cur));
