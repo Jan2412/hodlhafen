@@ -217,16 +217,19 @@
         S.flush(); return new Promise(function (r) { setTimeout(r, 250); }).then(saved);
       }
       var full = S.on && S.info && S.info.fullBackup ? saved().then(function () { return S.req("GET", "api/export"); }) : Promise.resolve({ store: localAll() });
-      return full.then(function (f) { return JSON.stringify(Object.assign(JSON.parse(BN.plans.exportAll()), { version: 2 }, f)); });
+      return full.then(function (f) {   // mit dem Schlüssel des Notfallordners, sonst wäre er auf einem neuen Gerät verloren
+        return (BN.tresor && f.store && f.store.notfall ? BN.tresor.keysFor(f.store.notfall) : Promise.resolve(null)).then(function (k) { return JSON.stringify(Object.assign(JSON.parse(BN.plans.exportAll()), { version: 2 }, f, k ? { notfallKeys: k } : {})); });
+      });
     },
     // „Ersetzen“: vollständige Sicherungen stellen alles wieder her (Rückgabe true: Seite neu laden), ältere Dateien wie bisher
     replaceAll: function (text) {
       var S = BN.server, j;
       try { j = JSON.parse(text); } catch (e) { return Promise.reject(new Error("Keine gültige Sicherungsdatei")); }
       if (!j || !j.store || typeof j.store !== "object" || Array.isArray(j.store)) return new Promise(function (r) { BN.plans.importAll(text, "replace"); r(false); });
-      if (S.on) return S.req("POST", "api/import", { store: j.store, events: j.events, headlines: j.headlines }).then(function () { BN.store.clearLocal(); return true; });
-      BN.store.clearLocal(); Object.keys(j.store).forEach(function (k) { setLocal(k, j.store[k]); });
-      return Promise.resolve(true);
+      if (S.on) return S.req("POST", "api/import", { store: j.store, events: j.events, headlines: j.headlines, notfallKeys: j.notfallKeys }).then(function () { BN.store.clearLocal(); return true; });
+      return (BN.tresor && j.notfallKeys ? BN.tresor.load(false, j.notfallKeys) : Promise.resolve()).then(function () {
+        BN.store.clearLocal(); Object.keys(j.store).forEach(function (k) { setLocal(k, j.store[k]); }); return true;
+      });
     },
     importAll: function (text, mode) {   // mode: 'merge' (Standard: Buchungen ergänzen) | 'replace'
       var j = JSON.parse(text);
@@ -265,7 +268,8 @@
             target: cv.target != null ? cv.target : j.vermoegen.target, btcManual: +cv.btcManual || j.vermoegen.btcManual || 0 }));
         }
       }
-      if (j.notfall && typeof j.notfall === "object") BN.store.set("notfall", mode === "replace" || !BN.store.get("notfall", null) ? j.notfall : BN.notfall.merge(BN.store.get("notfall", null), j.notfall));
+      // Notfallordner: verschlüsselt, lässt sich nicht zusammenführen. Erst den Schlüssel übernehmen, dann den Inhalt
+      if (j.notfall && BN.tresor && BN.tresor.isBox(j.notfall) && (mode === "replace" || !BN.store.get("notfall", null))) BN.tresor.load(false, j.notfallKeys).then(function () { BN.store.set("notfall", j.notfall); }, function () { BN.ui.toast("Der Notfallordner konnte nicht übernommen werden."); });
       return all.length;
     }
   };

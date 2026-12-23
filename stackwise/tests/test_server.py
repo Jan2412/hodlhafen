@@ -283,6 +283,23 @@ for bad in ({}, None, {"store": {}}, {"store": []}, {"store": {"a/b": 1}}, {"sto
     except ValueError: pass
 ok(S.store_all() == full["store"], "Vollsicherung: ungültige Datei ändert nichts")
 
+# Schlüssel des Notfallordners
+kf = S.path(S.NOTFALL_KEYS); K2 = "QUFB" * 10 + "QUE="
+ok(S.notfall_keys() == {"current": None, "keys": {}} and not os.path.exists(kf), "Schlüssel: Abfrage legt keinen an")
+r1 = S.notfall_keys(create=True); r2 = S.notfall_keys(create=True)
+ok(r1 == r2 and len(r1["keys"]) == 1 and os.stat(kf).st_mode & 0o777 == 0o600, "Schlüssel: einmal angelegt, nur für den Dienst lesbar", r1)
+r3 = S.notfall_keys({"alt1": K2, r1["current"]: K2})
+ok(r3["current"] == r1["current"] and r3["keys"][r1["current"]] == r1["keys"][r1["current"]] and r3["keys"]["alt1"] == K2, "Schlüssel: ergänzt, nie überschrieben")
+for bad in ({"alt2": "kurz"}, {"../x": K2}, {"alt2": 5}, [1]):
+    try: S.notfall_keys(bad); ok(False, "Schlüssel: ungültiger abgelehnt", bad)
+    except ValueError: pass
+S.full_import(dict(full, notfallKeys={"neu1": K2})); ok("neu1" in S.notfall_keys()["keys"], "Schlüssel: kommt mit der Vollsicherung an")
+ok(not any(r1["keys"][r1["current"]] in json.dumps(x) for x in (S.store_all(), S.full_export())), "Schlüssel: steht nicht im Datenstand")
+open(kf, "w").write("{kaputt")
+try: S.notfall_keys(create=True); ok(False, "Schlüssel: beschädigte Datei nicht ersetzt")
+except ValueError: ok(open(kf).read() == "{kaputt", "Schlüssel: beschädigte Datei bleibt")
+os.remove(kf)
+
 # Zugriff: als Add-on nur über Ingress, auch wenn das Supervisor-Token fehlt
 h = S.Handler.__new__(S.Handler); h.client_address = ("172.30.33.5", 1)
 opt, had = S.path("options.json"), os.path.exists(S.path("options.json"))

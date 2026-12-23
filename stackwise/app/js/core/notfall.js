@@ -1,5 +1,5 @@
 /* Notfallordner – Logik ohne DOM: was Angehörige im Ernstfall wissen müssen, was noch fehlt, und der Ausdruck als PDF.
-   Gespeichert unter „notfall“:
+   Gespeichert unter „notfall“, verschlüsselt (tresor.js). Inhalt:
    { person: {name, birth, address}, letter, contacts: [{id, role, name, phone, note}], docs: {testament: {place, none}},
      assets: {postenId: {where, ref, place, note}}, wallets: {walletId: {device, backup, byHand, helper, note}},
      contracts: [{id, kind, name, ref, place}], digital: {pwmanager, email, phone, other}, amounts, checked: 'YYYY-MM-DD' }
@@ -151,16 +151,5 @@
     }
     return P.build(r.title);
   }
-  // „Ergänzen“ aus einer Sicherung: Vorhandenes bleibt, Fehlendes kommt dazu
-  function merge(own, add) {
-    var a = clean(own), b = clean(add), out = Object.assign({}, b, a);
-    ["person", "docs", "digital", "assets", "wallets"].forEach(function (k) {
-      out[k] = Object.assign({}, a[k]);
-      Object.keys(b[k]).forEach(function (x) { if (!has(out[k][x]) || (typeof out[k][x] === "object" && !filled(out[k][x]))) out[k][x] = b[k][x]; });
-    });
-    ["contacts", "contracts"].forEach(function (k) { var ids = {}; a[k].forEach(function (x) { ids[x.id] = 1; }); out[k] = a[k].concat(b[k].filter(function (x) { return !ids[x.id]; })); });
-    if (!has(a.letter)) out.letter = b.letter;
-    return out;
-  }
-  BN.notfall = { DOCS: DOCS, ROLES: ROLES, CONTRACTS: CONTRACTS, DIGITAL: DIGITAL, clean: clean, secret: secret, wallets: wallets, gaps: gaps, stale: stale, report: report, pdf: pdf, merge: merge, dTxt: dTxt };
+  BN.notfall = { DOCS: DOCS, ROLES: ROLES, CONTRACTS: CONTRACTS, DIGITAL: DIGITAL, clean: clean, secret: secret, wallets: wallets, gaps: gaps, stale: stale, report: report, pdf: pdf, dTxt: dTxt };
 })(typeof window !== "undefined" ? window : globalThis);

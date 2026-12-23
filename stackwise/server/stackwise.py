@@ -4,6 +4,7 @@
 Liefert die App aus, speichert die Daten im Add-on-Ordner /data und holt Live-Marktdaten.
 Nur Python-Standardbibliothek.
 """
+import base64
 import datetime as dt
 import email.utils
 import html
@@ -12,6 +13,7 @@ import json
 import math
 import os
 import re
+import secrets
 import socketserver
 import threading
 import time
@@ -513,6 +515,50 @@ ARCHIVE = {"events": ("live_events.json", 5000, "time", event_key),
            "headlines": ("live_headlines.json", 3000, "date", lambda h: h["link"])}
 
 
+# Schlüssel des Notfallordners. Die App verschlüsselt ihn, hier liegt nur der Schlüssel: getrennt vom Datenstand und seinen Tagessicherungen,
+# aber im selben Ordner, damit eine Home-Assistant-Sicherung vollständig bleibt. Schlüssel werden nie überschrieben oder gelöscht.
+NOTFALL_KEYS = "notfall-schluessel.json"
+KID_RE = re.compile(r"^[A-Za-z0-9]{4,32}$")
+
+
+def notfall_ring():
+    """Eine beschädigte Datei ist ein Fehler und kein leerer Schlüsselbund, sonst würde ein neuer Schlüssel sie ersetzen."""
+    try:
+        with open(path(NOTFALL_KEYS), "r", encoding="utf-8") as f:
+            r = json.load(f)
+        if r["keys"][r["current"]]:
+            return r
+    except FileNotFoundError:
+        return {"current": None, "keys": {}}
+    except (ValueError, KeyError, TypeError):
+        pass
+    raise ValueError("Schlüsseldatei beschädigt")
+
+
+def notfall_keys(add=None, create=False):
+    add = add or {}
+    if not isinstance(add, dict):
+        raise ValueError("Ungültiger Schlüssel")
+    for kid, k in add.items():
+        try:
+            good = bool(KID_RE.match(kid)) and len(base64.b64decode(k, validate=True)) == 32
+        except (TypeError, ValueError):
+            good = False
+        if not good:
+            raise ValueError("Ungültiger Schlüssel")
+    with LOCK:
+        r = notfall_ring()
+        new = {kid: k for kid, k in add.items() if kid not in r["keys"]}
+        if create and not r["current"] and not new:
+            new = {secrets.token_hex(6): base64.b64encode(secrets.token_bytes(32)).decode()}
+        if new:
+            r["keys"].update(new)
+            r["current"] = r["current"] or next(iter(new))
+            save_json(NOTFALL_KEYS, r, sync=True)
+            os.chmod(path(NOTFALL_KEYS), 0o600)
+        return r
+
+
 def full_export():
     with LOCK:
         return dict({k: load_json(a[0], []) for k, a in ARCHIVE.items()}, store=store_all())
@@ -535,6 +581,8 @@ def full_import(data):
         except (TypeError, KeyError, AttributeError):
             raise ValueError("Das News-Archiv in der Datei ist beschädigt")
     with LOCK:
+        if data.get("notfallKeys"):
+            notfall_keys(data["notfallKeys"])
         keep_current()
         save_json("store.json", store, sync=True)
     for name, rows in new.items():
@@ -1458,6 +1506,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 r = backup_restore(str(b.get("name", "")))
                 threading.Thread(target=ha_publish, daemon=True).start()
                 return self.send_json(r)
+            if p == "/api/notfall-key" and method == "POST":
+                b = self.body(65536) or {}
+                return self.send_json(notfall_keys(b.get("keys"), b.get("create") is True))
             if p == "/api/export" and method == "GET":
                 return self.send_json(full_export())
             if p == "/api/import" and method == "POST":

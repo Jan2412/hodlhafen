@@ -10,7 +10,7 @@ Nach außen gehen nur Abfragen von Marktdaten (CoinGecko, Binance, blockchain.co
 
 ## Notfallordner
 
-Unter „Mein Vermögen → Notfallordner“ hältst du fest, wo deine Angehörigen im Ernstfall alles finden, und speicherst es als PDF. Der Ordner liegt unverschlüsselt im Datenordner und in den Sicherungen. Trag deshalb nie Seed-Wörter, Passwörter oder PINs ein, sondern nur, wo sie liegen. Den Ort der Wörter kannst du auch erst auf dem Ausdruck von Hand ergänzen. Bewahre Ausdruck und PDF sicher auf und sag einer Vertrauensperson, wo sie sind.
+Unter „Mein Vermögen → Notfallordner“ hältst du fest, wo deine Angehörigen im Ernstfall alles finden, und speicherst es als PDF. Im Datenstand und in den Tagessicherungen steht der Ordner nur verschlüsselt. Der Schlüssel liegt in einer eigenen Datei im selben Datenordner, deshalb fragt Stackwise nach keinem Passwort. Das hat Grenzen: Wer den ganzen Datenordner oder eine unverschlüsselte Home-Assistant-Sicherung hat, kann den Ordner lesen, ebenso jeder mit Zugang zu Stackwise in deinem Home Assistant. Auch die Datei aus „Meine Daten → Als Datei sichern“ enthält den Schlüssel, sonst wäre der Ordner auf einem neuen Gerät verloren. Das PDF ist nicht verschlüsselt. Trag deshalb nie Seed-Wörter, Passwörter oder PINs ein, sondern nur, wo sie liegen. Den Ort der Wörter kannst du auch erst auf dem Ausdruck von Hand ergänzen. Bewahre Ausdruck und PDF sicher auf und sag einer Vertrauensperson, wo sie sind.
 
 ## Was läuft im Hintergrund?
 

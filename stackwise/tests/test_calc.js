@@ -508,8 +508,6 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(line("Bitcoin", "Wiederherstellung")[1] === null && line("Wichtige Dokumente", "Vorsorgevollmacht")[1] === "Gibt es nicht.", "Ausdruck: Linie für Handschrift, fehlendes Dokument benannt");
   ok(!/WERT|MENGE/.test(txt) && /WERT.*|MENGE/.test(JSON.stringify(N.report(Object.assign({}, full, { amounts: true }), cx(full)))), "Beträge nur auf Wunsch");
   ok(!N.stale({ checked: "2026-01-01" }, "2026-12-23") && N.stale({ checked: "2025-12-01" }, "2026-12-23"), "nach einem Jahr wieder prüfen");
-  const m2 = N.merge(full, { person: { name: "X", birth: "1980-01-01" }, contacts: [{ id: "1", name: "alt" }, { id: "2", name: "neu" }], docs: { testament: { place: "anders" }, bank: { place: "Bank" } } });
-  ok(m2.person.name === "Erika Muster" && m2.person.birth === "1980-01-01" && m2.contacts.map(c => c.name).join() === "Max,neu" && m2.docs.testament.place === "Notar" && m2.docs.bank.place === "Bank", "Ergänzen behält Eigenes", m2);
 
   const str = u => Array.from(u, c => String.fromCharCode(c)).join(""), p = str(N.pdf(r)), P = BN.pdf;
   ok(p.startsWith("%PDF-1.4") && p.endsWith("%%EOF\n") && p.includes("(Notfallordner von Erika Muster)"), "PDF: Kopf, Titel, Ende");

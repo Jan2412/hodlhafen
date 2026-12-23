@@ -22,7 +22,7 @@ Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle R
 - **Bitcoin-Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV
 - **ETF-Steuer:** Vorabpauschale, Teilfreistellung, Ausschüttungen und Sparerpauschbetrag (auch gemeinsam), Steuer je Jahr und Verkauf durchspielen
-- **Notfallordner:** Kontakte, Dokumente, Verträge und wo Konten, Depots und Wallets zu finden sind, als PDF für Angehörige; ohne Seed-Wörter, Passwörter und PINs
+- **Notfallordner:** Kontakte, Dokumente, Verträge und wo Konten, Depots und Wallets zu finden sind, verschlüsselt gespeichert, als PDF für Angehörige; ohne Seed-Wörter, Passwörter und PINs
 - **Plan-Check:** vergleicht deinen gespeicherten Plan (DCA, FIRE, Haushalt, Entnahme, Buy-Borrow-Die) mit dem tatsächlichen Bestand und zeigt, was die Abweichung für dein Ziel bedeutet
 
 ### Home Assistant

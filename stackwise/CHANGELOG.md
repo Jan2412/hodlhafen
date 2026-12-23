@@ -2,6 +2,7 @@
 
 - Neue Seite „Notfallordner“ unter „Mein Vermögen“: Damit finden deine Angehörigen im Ernstfall Konten, Depots, Bitcoin, Dokumente und Ansprechpartner. Deine Wallets und die Posten aus dem Gesamtvermögen stehen schon drin, du ergänzt, wo alles liegt.
 - Der Ordner lässt sich als PDF speichern. Für fehlende Angaben stehen darin Linien zum Ausfüllen von Hand. Beträge kommen nur auf Wunsch hinein.
+- Stackwise speichert den Ordner verschlüsselt. Der Schlüssel liegt getrennt im Datenordner des Add-ons, ein Passwort brauchst du nicht. Das PDF ist nicht verschlüsselt.
 - Seed-Wörter, private Schlüssel, PINs und Passwörter gehören nicht in den Ordner. Erkennt Stackwise so etwas bei der Eingabe, speichert es den Text nicht.
 
 ## 1.27.0

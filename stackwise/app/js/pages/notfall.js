@@ -1,4 +1,4 @@
-/* Notfallordner: Angaben für Angehörige, Vorschau und PDF. */
+/* Notfallordner: Angaben für Angehörige, Vorschau und PDF. Der Inhalt wird verschlüsselt gespeichert (core/tresor.js). */
 (function (root) {
   var BN = root.BN = root.BN || {};
   if (!BN.page || typeof document === "undefined") return;
@@ -12,10 +12,35 @@
   function injectCss() { if (document.getElementById("nf-css")) return; var s = document.createElement("style"); s.id = "nf-css"; s.textContent = CSS; document.head.appendChild(s); }
   var opened = null;   // neu angelegter Eintrag, der nach dem Zeichnen offen ist
 
+  function box() { return BN.store.get("notfall", null); }
+  function head(kids) {
+    return h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Vermögen / Notfallordner"]), h("h1", {}, ["Notfallordner"]),
+      h("p", { class: "lead" }, ["Damit deine Angehörigen im Ernstfall wissen, was es gibt, wo es liegt und wen sie fragen können."]), kids ? h("div", { class: "row" }, kids) : null]);
+  }
   function render(el) {
-    injectCss();
-    var N = BN.notfall, V = BN.vermoegen, F = BN.fmt, D = N.clean(BN.store.get("notfall", null)), confirmDel = null;
-    function save() { BN.store.set("notfall", D); draw(); }
+    injectCss(); el.classList.add("nf");
+    var b = box(), T = BN.tresor;
+    if (b ? T.isBox(b) && T.has(b.kid) : T.ready()) { show(el, b); return; }
+    el.appendChild(head()); el.appendChild(h("p", { class: "mut" }, ["Ordner wird geöffnet …"]));
+    // Gibt es schon einen Ordner, nie einen neuen Schlüssel anlegen: Der passende fehlt dann nur gerade
+    T.load(!b).then(function () { if (el.isConnected) show(el, box()); }, function (e) { if (el.isConnected) broken(el, "Der Schlüssel zum Notfallordner ist gerade nicht erreichbar (" + e.message + "). Lade die Seite später neu, deine Angaben sind noch da."); });
+  }
+  function show(el, b) {
+    var data = b ? BN.tresor.read(b) : {};
+    if (!data || !BN.tresor.ready()) { broken(el, "Der gespeicherte Notfallordner lässt sich nicht lesen, weil der passende Schlüssel fehlt oder die Daten beschädigt sind. Eine Sicherung, die beides enthält, bringt ihn zurück: „Meine Daten → Ersetzen“ oder eine Home-Assistant-Sicherung.", true); return; }
+    folder(el, data);
+  }
+  function broken(el, text, canDelete) {
+    var sure = false, del = canDelete ? h("button", { class: "lnk", onclick: function () {
+      if (!sure) { sure = true; del.textContent = "Wirklich alles im Notfallordner löschen? Nochmal klicken"; return; }
+      BN.store.del("notfall"); BN.route(true);
+    } }, ["Ordner löschen und neu anfangen"]) : null;
+    el.innerHTML = ""; el.appendChild(head()); el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Ordner nicht lesbar"]), h("p", {}, [text]), del]));
+  }
+
+  function folder(el, data) {
+    var N = BN.notfall, V = BN.vermoegen, F = BN.fmt, D = N.clean(data), confirmDel = null;
+    function save() { BN.store.set("notfall", BN.tresor.seal(D)); draw(); }
     function context() {
       var vm = V.data(), txs = BN.ledger.store.txs(), c = BN.state.cur, order = Object.keys(V.TYPES), today = new Date();
       var money = function (eur) { return F.money(eur * BN.model.fx(c) / BN.model.fx("EUR"), c); };
@@ -81,12 +106,10 @@
     function draw() {
       if (!el.isConnected) return;
       var X = context(), gaps = N.gaps(D, X), old = N.stale(D, X.today), missing = {}; gaps.forEach(function (g) { missing[g.sec + g.key] = 1; });
-      el.innerHTML = ""; el.classList.add("nf");
+      el.innerHTML = "";
       var add = function (e) { el.appendChild(e); };
-      add(h("header", { class: "phead" }, [h("div", { class: "crumb" }, ["Mein Vermögen / Notfallordner"]), h("h1", {}, ["Notfallordner"]),
-        h("p", { class: "lead" }, ["Damit deine Angehörigen im Ernstfall wissen, was es gibt, wo es liegt und wen sie fragen können."]),
-        h("div", { class: "row" }, [h("button", { class: "btn pri", onclick: savePdf }, ["Als PDF speichern"]), h("button", { class: "btn", onclick: preview }, ["Vorschau"])])]));
-      add(h("p", { class: "note" }, [h("b", {}, ["Trag hier nie Seed-Wörter, Passwörter oder PINs ein."]), " Schreib nur auf, wo sie liegen. Der Ordner wird unverschlüsselt gespeichert, auch in der Home-Assistant-Sicherung und im PDF."]));
+      add(head([h("button", { class: "btn pri", onclick: savePdf }, ["Als PDF speichern"]), h("button", { class: "btn", onclick: preview }, ["Vorschau"])]));
+      add(h("p", { class: "note" }, [h("b", {}, ["Trag hier nie Seed-Wörter, Passwörter oder PINs ein."]), " Schreib nur auf, wo sie liegen. Stackwise speichert den Ordner verschlüsselt, das PDF ist es nicht: Lösch die Datei nach dem Ausdrucken oder bewahr sie sicher auf."]));
 
       add(h("section", { class: "card" }, [h("h2", {}, [gaps.length ? "Noch offen (" + gaps.length + ")" : "Alles Wichtige ist eingetragen"]),
         h("p", { class: "mut sm" }, [(gaps.length ? "Du kannst das PDF jederzeit speichern. Für fehlende Angaben stehen darin Linien zum Ausfüllen von Hand. " : "Druck den Ordner aus und sag einer Vertrauensperson, wo er liegt. ") +
