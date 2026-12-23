@@ -325,6 +325,8 @@
   /* Speicher */
   var store = {
     txs: function () { return BN.store ? BN.store.get("purchases", []) : []; },
+    // Ohne geladene Beispielbuchungen (Kennung „demo-“): für Vermögen, Rechner, Sensoren und Notfallordner
+    ownTxs: function () { return this.txs().filter(function (t) { return String(t.id).indexOf("demo-") !== 0 && t.source !== "demo"; }); },
     wallets: function () {
       var w = BN.store ? BN.store.get("wallets", null) : null; if (w && w.length) return w;
       w = [{ id: "w1", name: "Meine Wallet", kind: "hardware", checks: [] }]; if (BN.store) BN.store.set("wallets", w); return w;

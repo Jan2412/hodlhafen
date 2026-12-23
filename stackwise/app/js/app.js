@@ -124,7 +124,7 @@
   // Startseite: eigene Zahlen, Markt und Einstieg in die Rechner
   function mineLists() {   // Zeilen „Mein Vermögen“ und „Meine Pläne“; null, solange nichts eingetragen ist
     var F = BN.fmt, c = BN.state.cur, L = BN.ledger, V = BN.vermoegen, R = BN.ui.listRow, H = BN.ui.listHead;
-    var txs = L.store.txs(), D = V.data(), plans = BN.plans.all(), out = { hero: null, lists: [] }, mine = [];
+    var txs = L.store.ownTxs(), D = V.data(), plans = BN.plans.all(), out = { hero: null, lists: [] }, mine = [];
     if (D.items.length) {
       var info = V.btcInfo(D), w = V.summary(D, info.btc * BN.model.spot("EUR"), new Date(), V.toEur), net = F.money(w.net * BN.model.fx(c) / BN.model.fx("EUR"));
       out.hero = { value: net, label: "Dein Gesamtvermögen heute" + (w.debt > 0 ? ", nach Abzug der Schulden" : ""), tone: w.net < 0 ? "bad" : "neutral",

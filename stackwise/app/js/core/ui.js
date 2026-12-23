@@ -115,12 +115,12 @@
   }
   // Bestand aus „Bitcoin-Käufe“ (alle Wallets) für Bitcoin-Felder der Rechner
   function myBtc() {
-    try { var L = BN.ledger, txs = L && L.store ? L.store.txs() : []; return txs.length ? L.compute(txs).total : 0; } catch (e) { return 0; }
+    try { var L = BN.ledger, txs = L && L.store ? L.store.ownTxs() : []; return txs.length ? L.compute(txs).total : 0; } catch (e) { return 0; }
   }
   // Derselbe Bestand nach Eigentümer { a: ich, b: Partner }, wenn in den Steuerregeln Wallets dem Partner zugeordnet sind; sonst null
   function btcByOwner() {
     try {
-      var L = BN.ledger, txs = L.store.txs(), R = L.rules(L.store.taxRules()); if (!txs.length || !L.isJoint(R)) return null;
+      var L = BN.ledger, txs = L.store.ownTxs(), R = L.rules(L.store.taxRules()); if (!txs.length || !L.isJoint(R)) return null;
       var r = L.compute(txs), split = false, b = 0;
       Object.keys(r.balances).forEach(function (w) { var o = L.ownerOf(R, w); if (o === "a") return; split = true; b += r.balances[w] * (o === "ab" ? 0.5 : 1); });
       return split ? { a: Math.max(0, r.total - b), b: b } : null;
@@ -134,9 +134,10 @@
       if (BN.holding.same(fd.id, I[fd.id], b)) return h("small", { class: "mine on" }, ["✓ aus Gesamtvermögen"]);
       return h("button", { type: "button", class: "mine", title: "Wert aus Gesamtvermögen übernehmen", onclick: function () { onChange(fd.id, b); } }, [name + " übernehmen: " + BN.fmt.money(b)]);
     }
+    var from = myBtc() > 0 ? "deinen Bitcoin-Käufen" : "dem Gesamtvermögen";
     var txt = BN.fmt.num(b, 8).replace(/(,\d*?)0+$/, "$1").replace(/,$/, "") + " BTC";
-    if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, [part ? "✓ Bestand aus den Wallets deines Partners" : "✓ Bestand aus deinen Bitcoin-Käufen"]);
-    return h("button", { type: "button", class: "mine", title: "Bestand aus deinen Bitcoin-Käufen übernehmen", onclick: function () { onChange(fd.id, b); } }, [(part ? "Bestand des Partners übernehmen: " : "Meinen Bestand übernehmen: ") + txt]);
+    if (Math.abs((+I[fd.id] || 0) - b) < 1e-8) return h("small", { class: "mine on" }, [part ? "✓ Bestand aus den Wallets deines Partners" : "✓ Bestand aus " + from]);
+    return h("button", { type: "button", class: "mine", title: "Bestand aus " + from + " übernehmen", onclick: function () { onChange(fd.id, b); } }, [(part ? "Bestand des Partners übernehmen: " : "Meinen Bestand übernehmen: ") + txt]);
   }
   // Erklärung an einem Knopf: Antippen oder Klicken öffnet sie, ein weiterer Klick, Escape oder Scrollen schließt sie
   function tip(cls, kid, name, text, title) {

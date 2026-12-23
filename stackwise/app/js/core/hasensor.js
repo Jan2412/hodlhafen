@@ -3,7 +3,7 @@
 (function (root) {
   var BN = root.BN = root.BN || {};
   function build() {
-    var L = BN.ledger, txs = L.store.txs();
+    var L = BN.ledger, txs = L.store.ownTxs();
     if (!txs.length) return null;
     var R = L.store.taxRules(), res = L.compute(txs, { cur: "EUR" }), by = {};
     L.holdings(res, R).forEach(function (l) { var k = l.freeFrom || ""; by[k] = (by[k] || 0) + l.btc; });

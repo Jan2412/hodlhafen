@@ -42,7 +42,7 @@
     var N = BN.notfall, V = BN.vermoegen, F = BN.fmt, D = N.clean(data), confirmDel = null;
     function save() { BN.store.set("notfall", BN.tresor.seal(D)); draw(); }
     function context() {
-      var vm = V.data(), txs = BN.ledger.store.txs(), c = BN.state.cur, order = Object.keys(V.TYPES), today = new Date();
+      var vm = V.data(), txs = BN.ledger.store.ownTxs(), c = BN.state.cur, order = Object.keys(V.TYPES), today = new Date();
       var money = function (eur) { return F.money(eur * BN.model.fx(c) / BN.model.fx("EUR"), c); };
       return {
         items: vm.items.filter(function (x) { return V.TYPES[x.type] && !V.soldOn(x, new Date(), V.toEur); }).sort(function (a, b) { return order.indexOf(a.type) - order.indexOf(b.type); }),

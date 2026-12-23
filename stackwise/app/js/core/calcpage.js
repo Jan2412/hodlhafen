@@ -86,10 +86,11 @@
       var out = {}, b = BN.ui.myBtc(), V = BN.vermoegen, own = I && I.partner && BN.ui.btcByOwner ? BN.ui.btcByOwner() : null;
       if (own) { out.btc = own.a; out.partnerBtc = own.b; } else if (b > 0) out.btc = b;
       if (!V) return out;
+      if (out.btc == null && +V.data().btcManual > 0) out.btc = b = +V.data().btcManual;   // ohne Buchungen gilt der Bestand von Hand
       var w = V.forCalc(V.data(), new Date(), V.toEur), k = BN.model.fx(BN.state.cur) / BN.model.fx("EUR");
       [["etf", "etf"], ["etfSave", "etfSave"], ["rent", "rent"], ["other", "konto"]].forEach(function (x) { if (w[x[1]] != null) out[x[0]] = Math.round(w[x[1]] * k); });
-      // Wer eigene Daten eingetragen hat, rechnet ohne ETF im Gesamtvermögen auch ohne ETF, nicht mit dem Beispieldepot
-      if (b > 0 || (V.data().items || []).length) ["etf", "etfSave"].forEach(function (f) { if (out[f] == null) out[f] = 0; });
+      // Wer eigene Daten eingetragen hat, rechnet ohne ETF oder Immobilie im Gesamtvermögen auch ohne sie, nicht mit Beispieldepot und Beispielmiete
+      if (b > 0 || (V.data().items || []).length) ["etf", "etfSave", "rent"].forEach(function (f) { if (out[f] == null) out[f] = 0; });
       var ls = BN.kredit ? BN.kredit.forCalc(V.data(), new Date()) : []; if (ls.length) out.loans = ls;   // laufende Kredite, immer in EUR
       return out;
     },

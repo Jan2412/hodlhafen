@@ -26,7 +26,7 @@
   function svg(tag, attrs, kids) { var e = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); (kids || []).forEach(function (c) { e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); }); return e; }
 
   function ledgerBtc() {
-    try { var t = BN.ledger.store.txs(); return t.length ? BN.ledger.compute(t).total : null; } catch (e) { return null; }
+    try { var t = BN.ledger.store.ownTxs(); return t.length ? BN.ledger.compute(t).total : null; } catch (e) { return null; }
   }
 
   function render(el) {

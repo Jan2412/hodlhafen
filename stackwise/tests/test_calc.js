@@ -760,5 +760,14 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(+/Count (\d+)/.exec(str(N.pdf(N.report(long, cx(long)))))[1] > 2, "PDF: langer Brief läuft über mehrere Seiten");
 }
 
+// Geladene Beispielbuchungen zählen nicht zu den eigenen Daten
+{
+  const L = BN.ledger, old = BN.store, own = { id: "k1", type: "buy", date: "2024-01-02", wallet: "w1", btc: 0.1, fiat: 4000, cur: "EUR" }, demo = Object.assign({}, own, { id: "demo-k1", wallet: "demo-ex", source: "demo" });
+  let txs = [own, demo]; BN.store = { get: (k, d) => k === "purchases" ? txs : d, set() {} };
+  ok(L.store.txs().length === 2 && L.store.ownTxs().map(t => t.id).join() === "k1" && BN.vermoegen.btcInfo({}).btc === 0.1, "Beispielbuchungen zählen nicht zum Vermögen");
+  txs = [demo]; ok(BN.vermoegen.btcInfo({ btcManual: 0.3 }).btc === 0.3, "nur Beispielbuchungen: der Bestand von Hand gilt");
+  BN.store = old;
+}
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);
