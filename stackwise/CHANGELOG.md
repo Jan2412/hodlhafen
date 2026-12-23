@@ -1,6 +1,7 @@
 ## 1.29.1
 
 - Gesamtvermögen und ETF-Steuer: Komplett verkaufte ETFs stehen jetzt gesammelt und eingeklappt unter „Verkaufte ETFs“, der zuletzt verkaufte zuerst. Buchungen und Angaben lassen sich dort weiter öffnen und ändern.
+- Notfallordner: Komplett verkaufte ETFs erscheinen weder auf der Seite noch im PDF. Was du dazu schon eingetragen hast, bleibt gespeichert.
 - Verlauf, Rendite und Steuer rechnen unverändert mit den verkauften ETFs. Kaufst du einen davon wieder, steht er von selbst wieder bei deinen Depots.
 
 ## 1.29.0

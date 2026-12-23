@@ -45,7 +45,7 @@
       var vm = V.data(), txs = BN.ledger.store.txs(), c = BN.state.cur, order = Object.keys(V.TYPES), today = new Date();
       var money = function (eur) { return F.money(eur * BN.model.fx(c) / BN.model.fx("EUR"), c); };
       return {
-        items: vm.items.filter(function (x) { return V.TYPES[x.type]; }).sort(function (a, b) { return order.indexOf(a.type) - order.indexOf(b.type); }),
+        items: vm.items.filter(function (x) { return V.TYPES[x.type] && !V.soldOn(x, new Date(), V.toEur); }).sort(function (a, b) { return order.indexOf(a.type) - order.indexOf(b.type); }),
         wallets: N.wallets(D, txs.length ? BN.store.get("wallets", []) : [], txs.length ? BN.ledger.compute(txs).balances : {}, txs.length ? 0 : +vm.btcManual || 0),
         types: V.TYPES, kinds: BN.ledger.KINDS, today: new Date(today - today.getTimezoneOffset() * 6e4).toISOString().slice(0, 10),
         value: function (it) { var v = V.value(it, today, V.toEur); return (it.type === "kredit" ? "Restschuld " : "") + money(isFinite(v) ? v : +it.value || 0); },
