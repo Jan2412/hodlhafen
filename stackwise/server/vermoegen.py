@@ -207,7 +207,8 @@ def apply_hist(it, h, today, to_eur):
     p, ks, years, n = h["prices"], sorted(h["prices"]), {}, 0
     for d in ks:
         years.setdefault(d[:4], {"d": d, "a": p[d]})["z"] = p[d]
-    it["hist"] = dict(it.get("hist") or {}, month=ym(today), ref=h.get("ref"), early=h.get("early"), p={d[:7]: p[d] for d in ks}, y=years, d=h.get("dividends") or {})
+    if ks or not (it.get("hist") or {}).get("y"):  # eine leere Antwort ersetzt keine vorhandenen Kurse
+        it["hist"] = dict(it.get("hist") or {}, month=ym(today), ref=h.get("ref"), early=h.get("early"), p={d[:7]: p[d] for d in ks}, y=years, d=h.get("dividends") or {})
     fx, own = to_eur(h.get("cur") or "EUR"), (h.get("early") or {}).get("to") or ""
     if not ks or h.get("ref") or not fx > 0:
         return 0

@@ -128,6 +128,12 @@ ok(abs(VM.property_value(haus, at("2025-01-01")) - 100000 * 1.02 ** 10) < 20 and
 d0 = fresh(); d0["items"].append(dict(haus)); reset(d0)
 ok(S.refresh_wealth(at("2026-12-16T00:30")) and get()["history"].get("2026-12") and ids() == ["spp-2026-10", "spp-2026-11", "spp-2026-12"], "Lauf: Kaufdatum nur mit Jahr stört nicht", get())
 
+# Leere Antwort der Kursquelle: vorhandene Kurse bleiben, ohne Kurse wird es wieder versucht
+e1, D1 = {"type": "etf"}, dt.date(2026, 12, 22)
+VM.apply_hist(e1, {"prices": {}}, D1, lambda c: 1.0); ok(not VM.hist_fresh(e1, D1), "Kurse: leere Antwort gilt nicht als geholt")
+VM.apply_hist(e1, {"prices": {"2026-01-02": 10, "2026-12-21": 15}}, D1, lambda c: 1.0); VM.apply_hist(e1, {"prices": {}}, D1, lambda c: 1.0)
+ok(e1["hist"]["y"]["2026"]["a"] == 10 and VM.hist_fresh(e1, D1), "Kurse: leere Antwort löscht nichts", e1)
+
 # Ausfälle
 reset(fresh()); down[0] = True
 ok(not S.refresh_wealth(at("2026-12-16T00:30")) and ids() == [], "Ohne Kurse: nicht buchen, bald wiederholen")

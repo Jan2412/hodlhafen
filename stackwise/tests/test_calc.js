@@ -633,6 +633,9 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(early("2026-04-21") && !early("2025-04-21"), "ETF-Steuer: Ersatzkurse nur vor dem ersten eigenen Kurs geschätzt");
   // Echte Kurse ersetzen geschätzte Sparplan-Käufe, eigene Buchungen bleiben
   const j = { type: "etf", hist: { month: "2026-12", ref: "EUNL.DE", p: {} }, txs: [{ date: "2026-02-02", type: "buy", units: 9, fiat: 100, est: true, plan: "p" }, { date: "2026-02-02", type: "buy", units: 7, fiat: 100, est: true }, { date: "2026-02-02", type: "buy", units: 8, fiat: 100, plan: "p" }] };
+  const lh = { type: "etf", hist: { month: "2026-12", p: {}, y: {} } }, ok26 = { cur: "EUR", prices: { "2026-01-02": 10, "2026-12-21": 15 } };
+  ok(!V.histFresh(lh, T) && !V.histFresh((V.applyHist(lh, { prices: {} }, T), lh), T), "Kurse: leere Antwort gilt nicht als geholt");
+  V.applyHist(lh, ok26, T); V.applyHist(lh, { prices: {} }, T); ok(lh.hist.y[2026].a === 10 && V.histFresh(lh, T), "Kurse: leere Antwort löscht vorhandene Kurse nicht", lh.hist);
   ok(!V.histFresh(j, T), "Kurse: alter Stand ohne Jahreskurse wird neu geholt");
   const r = V.applyHist(j, { cur: "EUR", ref: null, prices: { "2026-01-02": 10, "2026-02-02": 12.5, "2026-12-21": 15 }, dividends: { "2026-02-10": 0.2 } }, T);
   ok(r.changed === 1 && j.txs.map(x => x.units).join() === "8,7,8" && !j.txs[0].est && j.txs[1].est && j.hist.y[2026].a === 10 && j.hist.y[2026].z === 15 && j.hist.p["2026-02"] === 12.5 && V.histFresh(j, T), "Kurse: geschätzte Sparplan-Käufe nachgerechnet", j);

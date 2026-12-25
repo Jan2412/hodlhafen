@@ -58,6 +58,7 @@
       var R = rules(), etf = D.items.filter(function (x) { return x.type === "etf"; });
       if (R.country !== "DE") { el.appendChild(h("section", { class: "card" }, [h("p", {}, ["Diese Seite kennt nur die deutschen Regeln. Eingestellt ist " + R.label + ". ", h("a", { href: "#steuer" }, ["Steuerland im Steuerplaner ändern →"])])])); el.appendChild(disc()); return; }
       if (!etf.length) { el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Noch kein ETF eingetragen"]), h("p", {}, ["Lege deinen ETF unter „Gesamtvermögen“ mit ISIN und Käufen an, dann rechnet Stackwise hier die Steuer."]), h("a", { class: "btn pri", href: "#vermoegen" }, ["Zum Gesamtvermögen"])])); el.appendChild(disc()); return; }
+      etf.forEach(refresh);   // vor der Anzeige, damit sie weiß, welche Kurse noch unterwegs sind
       var C = E().compute(D.items, R, new Date(), toEur);
       el.appendChild(result(C, R));
       el.appendChild(fundsCard(C));
@@ -65,9 +66,14 @@
       el.appendChild(yearsCard(C));
       el.appendChild(rulesCard(R));
       el.appendChild(disc());
-      etf.forEach(refresh);
     }
 
+    // Welche ETF in der Summe fehlen: Kurse kommen gerade noch oder sind nicht zu finden
+    function gapTxt(C, year) {
+      var miss = C.positions.filter(function (p) { return p.ok && (p.years[year] || {}).noPrice; });
+      if (miss.some(function (p) { return asked[p.it.id] === "läuft"; })) return " Fehlende Kurse werden gerade geholt, der Betrag ist noch nicht vollständig.";
+      return " Der Kurs vom Jahresanfang fehlt für " + miss.map(function (p) { return "„" + (p.it.name || "ETF") + "“"; }).join(", ") + ". Die Vorabpauschale dafür ist nicht enthalten.";
+    }
     function result(C, R) {
       // Im Januar zieht die Bank die Vorabpauschale des Vorjahres ein; bis zum Basiszins des neuen Jahres gibt es auch noch nichts Neues zu rechnen
       var last = new Date().getMonth() === 0 || C.next.noBase, n = C.now, x = (last ? n : C.next).advance, cy = n.year, vy = x.year, all = {}, open = C.positions.filter(function (p) { return p.ok && p.units > 0; });
@@ -78,7 +84,7 @@
         (last ? "Für " + vy + " fällt keine Vorabpauschale an." : "Für " + vy + " fällt nach heutigem Stand keine Vorabpauschale an.");
       if (last && !x.noBase) txt += C.next.noBase ? " Die Vorabpauschale für " + cy + " folgt, sobald der neue Basiszins feststeht und mit einem Update kommt. Fällig wird sie am " + dTxt(C.due) + "." : " Die nächste ist am " + dTxt(C.due) + " fällig, nach heutigem Stand mit " + eur(C.next.tax) + " Steuer.";
       return h("section", { class: "result" }, [
-        h("div", { class: "hero t-" + (x.noPrice || x.noBase ? "warn" : x.tax > 0 ? "neutral" : "good") }, [h("div", { class: "hv" }, [x.noBase ? "offen" : ca(x.est || x.noPrice, eur(x.tax))]), h("div", { class: "hl" }, ["Steuer auf die Vorabpauschale " + vy + ", " + (paid ? "war fällig am " : "fällig am ") + dTxt(x.due)]), h("p", {}, [txt + (x.noPrice ? " Für mindestens einen ETF fehlt der Kurs vom Jahresanfang, dessen Vorabpauschale ist nicht enthalten." : "")])]),
+        h("div", { class: "hero t-" + (x.noPrice || x.noBase ? "warn" : x.tax > 0 ? "neutral" : "good") }, [h("div", { class: "hv" }, [x.noBase ? "offen" : ca(x.est || x.noPrice, eur(x.tax))]), h("div", { class: "hl" }, ["Steuer auf die Vorabpauschale " + vy + ", " + (paid ? "war fällig am " : "fällig am ") + dTxt(x.due)]), h("p", {}, [txt + (x.noPrice ? gapTxt(C, vy) : "")])]),
         BN.ui.kpis([
           { label: "Steuer " + cy + " bisher", value: ca(n.est || n.noPrice, eur(n.tax)), sub: n.taxable > 0 ? eur(n.taxable) + " steuerpflichtig" : "keine steuerpflichtigen Erträge" },
           { label: "Pauschbetrag " + cy + " übrig", value: ca(n.est || n.noPrice, eur(n.left)), sub: "von " + eur(n.allowance) + (R.joint ? ", gemeinsam" : ""), tone: n.left > 0 ? "good" : null },
