@@ -1,3 +1,13 @@
+## 1.38.1
+
+- Kursmodell „4-Jahres-Zyklus“: An Neujahr springt der Kurs nicht mehr. Bisher galt für den jeweils nächsten 1. Januar der heutige Kurs, am 1. Januar 2027 wäre der Kurs für 2028 dadurch von rund 171.000 € auf 43.600 € gefallen und mit ihm die Ergebnisse der Rechner. Jetzt geht der Kurs des nächsten Jahres übers Jahr gleitend vom Modell zum heutigen Kurs über. Bis Ende Dezember 2026 bleiben die Kurse wie bisher.
+- Haushaltsplan, FIRE-Rechner und „Passenden Rechner finden“: Du trägst jetzt das Geburtsjahr statt des Alters ein, auch für deinen Partner. So wächst das Alter jedes Jahr mit, und Ruhestand und Planungsalter bleiben im selben Jahr. Bei vorhandenen Eingaben und Plänen rechnet Stackwise das Geburtsjahr aus dem eingetragenen Alter aus. Es kann um ein Jahr danebenliegen, schau bitte einmal nach.
+- FIRE-Rechner: Vom laufenden Jahr zählen jetzt auch die Sparraten der Monate, die noch kommen, wie im Haushaltsplan. Sonst fehlte ab Januar fast ein ganzes Sparjahr.
+- KI-Analyse unter „News“: Schlägt sie fehl, versucht Stackwise es frühestens nach einer halben Stunde wieder, statt alle paar Sekunden eine neue Anfrage zu schicken. Die Fehlermeldung ist jetzt auch zu sehen. „Neu analysieren“ startet weiterhin sofort.
+- Kurs: „live“ steht nur noch da, wenn der Kurs höchstens zwei Stunden alt ist. Sonst siehst du, von wann er ist.
+- ETF-Steuer: Im Januar steht oben die Steuer auf die Vorabpauschale des Vorjahres mit ihrem Fälligkeitstag, statt nur „offen“ für das neue Jahr.
+- Altersvorsorge-Vergleich: Der Hinweis „Entwurf“ beim Altersvorsorgedepot ist weg, das Gesetz ist beschlossen.
+
 ## 1.38.0
 
 - Neue Kursprognose „Eigene Rendite“ in allen Rechnern, im Altersvorsorge-Vergleich und im Ausblick des Gesamtvermögens: Du trägst ein, um wie viel Prozent Bitcoin pro Jahr steigt, voreingestellt sind 8 %. So planst du vorsichtiger als mit den Kursmodellen. Der Wert gilt für die Rechner und den Ausblick gemeinsam, solange „Gemeinsame Annahmen“ eingeschaltet ist. Der Altersvorsorge-Vergleich hat seinen eigenen.

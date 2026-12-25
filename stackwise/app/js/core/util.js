@@ -175,10 +175,18 @@
     }
   };
   BN.pushNote = function (what) { return what + " wird gespeichert."; };
+  // „Live“ heißt höchstens zwei Stunden alt (das Add-on fragt je nach Einstellung bis zu stündlich ab)
+  BN.checkLive = function () { var D = BN.model.D; D.live = D.spotAt != null && Date.now() - D.spotAt < 2 * 36e5; return D.live; };
+  // Stand des Kurses: „live“ oder „Stand 22.12.2026, 14:05“; der eingebaute Kurs hat nur ein Datum
+  BN.priceStand = function () {
+    var D = BN.model.D; if (D.live) return "live";
+    if (D.spotAt == null) return "Stand " + D.today.toLocaleDateString("de-DE");
+    return "Stand " + new Date(D.spotAt).toLocaleString("de-DE", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  };
   // Live-Marktdaten aus dem Add-on übernehmen
   BN.applyMarket = function (m) {
     var D = BN.model.D;
-    if (m.spot && m.spot.USD) { D.spot = { USD: m.spot.USD, EUR: m.spot.EUR, CHF: m.spot.CHF }; D.live = true; var n = new Date(); D.today = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); }
+    if (m.spot && m.spot.USD) { D.spot = { USD: m.spot.USD, EUR: m.spot.EUR, CHF: m.spot.CHF }; D.spotAt = +m.spotTime > 0 ? m.spotTime * 1000 : Date.now(); BN.checkLive(); var n = new Date(); D.today = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); }
     if (m.history && m.history.length > 100) D.history = m.history;
     var MK = root.BN_MARKET;
     if (MK) {
@@ -192,7 +200,12 @@
   // Gespeicherte Pläne (max. 20)
   BN.plans = {
     MAX: 20,
-    all: function () { return BN.store.get("plans", []); },
+    all: function () {
+      return BN.store.get("plans", []).map(function (p) {   // bis 1.38.0 war statt des Geburtsjahrs das Alter gespeichert
+        if (p && p.inputs && (p.type === "fire" || p.type === "haushalt")) BN.model.birth(p.inputs, new Date(p.updated || p.created || "2026-12-31").getFullYear() || 2026);
+        return p;
+      });
+    },
     list: function (type) { return BN.plans.all().filter(function (p) { return !type || p.type === type; }); },
     save: function (type, name, inputs, id) {
       var all = BN.plans.all(), now = new Date().toISOString();
@@ -294,7 +307,7 @@
       .then(function (j) {
         clearTimeout(t);
         var b = j && j.bitcoin; if (!b || !b.usd) return;
-        var D = BN.model.D; D.spot = { USD: b.usd, EUR: b.eur, CHF: b.chf }; D.live = true;
+        var D = BN.model.D; D.spot = { USD: b.usd, EUR: b.eur, CHF: b.chf }; D.spotAt = Date.now(); D.live = true;
         var now = new Date(); D.today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
         var d = Math.round(BN.model.todayDay()), h = D.history;
         if (h.length && h[h.length - 1][0] < d) h.push([d, b.usd]);

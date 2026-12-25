@@ -81,7 +81,7 @@
     var t = document.getElementById("top"); t.innerHTML = "";
     var D = BN.model.D, c = BN.state.cur;
     t.appendChild(h("div", { class: "spot" }, [h("span", { class: "dot " + (D.live ? "live" : "") }), "BTC ", h("b", {}, [BN.fmt.money(BN.model.spot(c))]),
-      h("small", { class: "mut" }, [D.live ? (BN.server.on ? " live · Add-on" : " live") : " Stand " + D.today.toLocaleDateString("de-DE")])]));
+      h("small", { class: "mut" }, [" " + BN.priceStand() + (D.live && BN.server.on ? " · Add-on" : "")])]));
     t.appendChild(h("div", { class: "seg small", role: "group", "aria-label": "Währung" }, ["EUR", "USD", "CHF"].map(function (k) {
       return h("button", { type: "button", class: k === c ? "on" : "", onclick: function () { BN.setCur(k); } }, [k]);
     })));
@@ -184,7 +184,7 @@
       if (mine && mine.hero) el.appendChild(h("div", { class: "hero t-" + mine.hero.tone }, [h("div", { class: "hv" }, [mine.hero.value]), h("div", { class: "hl" }, [mine.hero.label]), h("p", {}, mine.hero.text)]));
       el.appendChild(h("div", { class: "lst-cols" }, (mine ? mine.lists : []).concat([
         h("div", { class: "lst" }, [H("Markt"),
-          R({ href: "#chart", color: "btc", title: "Kurs heute", sub: m.D.live ? "live" : "Stand " + m.D.today.toLocaleDateString("de-DE"), value: F.money(spot) }),
+          R({ href: "#chart", color: "btc", title: "Kurs heute", sub: BN.priceStand(), value: F.money(spot) }),
           R({ href: "#powerlaw", color: "blue", title: "Fair Value", sub: "Power Law · unteres Band " + F.money(fair * m.PL.floor), value: F.money(fair) }),
           R({ href: "#indikatoren", color: pos < 0.8 ? "good" : pos < 1.5 ? "grey" : "bad", title: "Zone: " + zone, sub: "Kurs im Verhältnis zum Fair Value", value: F.num(pos, 2) + "×" })]),
         h("div", { class: "lst" }, [H("Rechner")].concat([
@@ -335,7 +335,7 @@
       applyStored();
       BN.route(true);
       if (!BN.server.on) BN.live(function () { BN.route(true); });
-      else { if (BN.server.info && BN.server.info.haSensors) BN.haSensor.sync(); setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); topbar(); }).catch(function () { }); }, 5 * 60000); }
+      else { if (BN.server.info && BN.server.info.haSensors) BN.haSensor.sync(); setInterval(function () { BN.server.req("GET", "api/market").then(function (m) { BN.applyMarket(m); topbar(); }).catch(function () { BN.checkLive(); topbar(); }); }, 5 * 60000); }
     });
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -16,7 +16,8 @@
 
   var DEFAULTS = {
     calcMode: "rate",                // 'rate' = benötigte Sparrate bei festem Rentenalter | 'exit' = frühester Ausstieg bei fester Sparrate
-    age: 40, btc: 0, retireAge: 60, needMonthly: 3000, endAge: 80,
+    age: 40, birthYear: null, btc: 0,   // ist ein Geburtsjahr da, ergibt sich das Alter daraus
+    retireAge: 60, needMonthly: 3000, endAge: 80,
     saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "today",   // Bedarf in Kaufkraft von heute oder ('retire') des ersten Rentenjahrs
     tax: "DE", taxRate: 26, costBasis: 0, startTaxFree: true, atAlt: false,   // costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
     etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
@@ -90,6 +91,16 @@
     }
     function buy(amount, P, y) { if (amount <= 0) return 0; var b = amount / P; lotY.push(y); lotB.push(b); lotC.push(P); btc += b; return b; }
 
+    // Vom laufenden Jahr zählen die restlichen Monate zum heutigen Kurs, wie im Haushaltsplan. Eine Zeile gibt es dafür nicht
+    var left = X > cy ? BN.calc.haushalt.restMonths() : 0;
+    if (left > 0) {
+      var pt = null, spot = prices.now || BN.model.D.spot.USD * BN.model.fx(I.cur);
+      ev.forEach(function (e) { if (e.type === "parttime" && cy >= +e.year && cy <= +(e.to || e.year)) pt = +e.amount || 0; });
+      var s0 = left * (pt != null ? pt : +I.saveRate || 0), e0 = pt != null ? 0 : left * (+I.etfSave || 0);
+      buy(s0, spot, cy); tot.saved += s0; tot.savedEtf += e0;
+      etfBas += e0; etf = (etf + e0) * Math.pow(rE, left / 12);
+    }
+
     for (var k = 0; k < n; k++) {
       var y = y0 + k, P = prices[k], retired = y >= X;
       var needY = (+I.need || 0) * Math.pow(1 + infl, y - infBase);
@@ -142,6 +153,7 @@
   function priceArray(opt, y0, n, fx) {
     var a = new Array(n + 1);
     for (var k = 0; k <= n; k++) a[k] = BN.model.priceUSD(y0 + k, opt) * fx;
+    a.now = BN.model.priceUSD(y0 - 1, opt) * fx;   // laufendes Jahr: heutiger Kurs
     return a;
   }
 
@@ -149,7 +161,7 @@
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
     return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree, I.atAlt,
-      I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.ownReturn, BN.model.PL.floor, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD]);
+      I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.ownReturn, BN.model.PL.floor, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD, BN.model.todayDay()]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
   /* Tragfähig = das Geld reicht auch dann, wenn jedes Jahr Sicherheitsfaktor × Bedarf entnommen wird (wie die Referenz).
@@ -188,7 +200,7 @@
   }
 
   function run(inp, priceOverride) {
-    var m = BN.model, I = Object.assign({}, DEFAULTS, inp);
+    var m = BN.model, I = m.ages(Object.assign({}, DEFAULTS, inp));
     var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
     I.need = 12 * (+I.needMonthly || 0);                             // intern: Jahresbedarf
     var n = Math.max(1, Math.round(+I.endAge - +I.age));          // Jahre bis zum Planungsalter (letztes Jahr: Alter = Planungsalter)
@@ -224,7 +236,7 @@
   /* Sparrate für den Ernstfall: kleinste Rate, mit der der Plan auch einen Crash von −75 % (zum Vorjahr)
      genau im Ausstiegsjahr übersteht, Erholung in 4 Jahren – wie „Crash zum ungünstigsten Zeitpunkt“ im Stress-Test */
   function crashRate(inp) {
-    var m = BN.model, I = Object.assign({}, DEFAULTS, inp), cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
+    var m = BN.model, I = m.ages(Object.assign({}, DEFAULTS, inp)), cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
     I.need = 12 * (+I.needMonthly || 0);
     var n = Math.max(1, Math.round(+I.endAge - +I.age));
     var X = Math.max(y0, Math.min(y0 + n - 1, cy + Math.round(+I.retireAge - +I.age)));

@@ -375,7 +375,7 @@
       BN.ui.clearCharts(); el.innerHTML = "";
       var c = cur(), price = BN.model.spot(c), T = TC();
       el.appendChild(head("Rechner / Sats-Rechner", "Sats-Rechner", "Rechne zwischen " + c + ", Satoshis und Bitcoin um. 1 Bitcoin = 100.000.000 Sats.",
-        "<p>Umrechnung mit dem Kurs heute (" + esc(money(price)) + " je BTC" + (BN.model.D.live ? ", live" : ", Snapshot") + "). Sats = BTC × 100.000.000.</p>"));
+        "<p>Umrechnung mit dem Kurs heute (" + esc(money(price)) + " je BTC" + ", " + BN.priceStand() + "). Sats = BTC × 100.000.000.</p>"));
       var last = BN.store.get("sats:last", { from: "fiat", value: 100 });
       var box = h("section", { class: "card" }, [h("h2", {}, ["Umrechnen"])]);
       var F3 = { fiat: null, sats: null, btc: null }, bad = null, msg = h("p", { class: "tl-err", role: "alert", "aria-live": "assertive" });

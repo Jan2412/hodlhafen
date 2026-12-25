@@ -161,7 +161,7 @@
   function newsContext(cur) {
     var w = BN.market.weekly(), m = M(), td = m.todayDay();
     var fng = BN.market.fngAt(td);
-    return { cur: cur || "EUR", fx: m.fx(cur || "EUR"), date: todayIso(), live: !!m.D.live, spotUSD: m.D.spot.USD, spot: m.D.spot.USD * m.fx(cur || "EUR"),
+    return { cur: cur || "EUR", fx: m.fx(cur || "EUR"), date: m.D.live || !m.D.spotAt ? todayIso() : new Date(m.D.spotAt).toISOString().slice(0, 10), live: !!m.D.live, spotUSD: m.D.spot.USD, spot: m.D.spot.USD * m.fx(cur || "EUR"),
       moves: moves(w), ath: ath(w), corridor: corridor(w), fng: fng, fngLabel: fngLabel(fng) };
   }
 

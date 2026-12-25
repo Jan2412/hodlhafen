@@ -15,7 +15,7 @@
     id: "fire", title: "FIRE-Rechner", group: "Rechner",
     lead: "Wie viel musst du sparen, um mit Bitcoin in Rente zu gehen – oder ab wann kannst du aufhören? ETF und Miete rechnest du auf Wunsch mit.",
     help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt.</p>" +
-      "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
+      "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Vom laufenden Jahr zählen die Monate, die noch kommen, zum heutigen Kurs; die Rate dieses Monats steckt schon in deinem Bestand. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
       "<p>ETF und Miete sind optional. In ETFs sparst du bis zum Ausstieg weiter, das Depot wächst jedes Jahr um die angegebene Rendite. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und erst danach aus Bitcoin, wie im Haushaltsplan. Miete über deinem Bedarf zählt nicht als Vermögen. Mieteinnahmen vor dem Ausstieg fließen in deinen Alltag, nicht in den Plan. Auf ETF-Gewinne rechnet der Plan vereinfacht 18,5 % in Deutschland (nach Teilfreistellung), 27,5 % in Österreich, 0 % in der Schweiz und 15 % in den USA. Der heutige Depotwert gilt dabei als Einstand: Steuer auf bisherige Gewinne, Sparerpauschbetrag und Vorabpauschale fehlen.</p>" +
       "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ausstieg zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation, der Sicherheitsfaktor gilt auch für sie. Auf Wunsch löst der Plan die Restschuld am 1. Januar des Ausstiegsjahres ab. Vor dem Ausstieg zahlst du die Rate aus deinem laufenden Einkommen.</p>" +
       "<p>Steuern auf Bitcoin vereinfacht: Deutschland – nach 1 Jahr Haltedauer steuerfrei, sonst Satz auf den Gewinn (Freigrenze 1.000 €); Österreich – Altbestand vor März 2021 frei, sonst 27,5 %; Schweiz – privat steuerfrei; USA – 15 % auf den Gewinn. Verkauft wird nach FIFO (älteste zuerst).</p>" +
@@ -31,15 +31,15 @@
       if (id === "tax") I.taxRate = C.TAX[I.tax].rate;
       if (id === "exitMode" && I.exitMode === "fixed" && !I.exitYear) { var r = C.run(Object.assign({}, I, { exitMode: "auto" })); I.exitYear = r.exitYear; }
       if (id === "calcMode" && I.calcMode === "exit") { var q = C.run(Object.assign({}, I, { calcMode: "rate" })); if (q.needRate != null) I.saveRate = q.needRate; I.exitMode = "auto"; }
-      if (id === "endAge" && I.endAge <= I.age) I.endAge = I.age + 1;
+      if ((id === "endAge" || id === "birthYear") && I.endAge <= I.age) I.endAge = I.age + 1;
       return I;
     },
     sentence: function (I) {
       // ETF und Miete stehen im Satz, sobald etwas davon eingetragen ist
       var more = usesEtf(I) || +I.rent > 0 ? [" Dazu kommen ", { f: "etf" }, " in ETFs" + (+I.rent > 0 ? ", " : " und "), { f: "etfSave" }, " ETF-Sparrate im Monat"].concat(+I.rent > 0 ? [" und ab dem Ausstieg ", { f: "rent" }, " Miete im Monat."] : ["."]) : [];
       var kk = I.needBase === "today" ? " (heutige Kaufkraft)" : "";
-      if (isRate(I)) return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und will mit ", { f: "retireAge" }, " in Rente. Dann brauche ich ", { f: "needMonthly" }, " netto im Monat" + kk + ", geplant bis ", { f: "endAge" }, "."].concat(more);
-      return ["Ich bin ", { f: "age" }, " alt, habe ", { f: "btc" }, " und spare jeden Monat ", { f: "saveRate" }, " in Bitcoin. Wenn ich aufhöre, brauche ich ", { f: "needMonthly" }, " netto im Monat" + kk + ", geplant bis ", { f: "endAge" }, "."].concat(more);
+      if (isRate(I)) return ["Ich bin Jahrgang ", { f: "birthYear" }, " (" + I.age + " Jahre), habe ", { f: "btc" }, " und will mit ", { f: "retireAge" }, " in Rente. Dann brauche ich ", { f: "needMonthly" }, " netto im Monat" + kk + ", geplant bis ", { f: "endAge" }, "."].concat(more);
+      return ["Ich bin Jahrgang ", { f: "birthYear" }, " (" + I.age + " Jahre), habe ", { f: "btc" }, " und spare jeden Monat ", { f: "saveRate" }, " in Bitcoin. Wenn ich aufhöre, brauche ich ", { f: "needMonthly" }, " netto im Monat" + kk + ", geplant bis ", { f: "endAge" }, "."].concat(more);
     },
     fields: function (I) {
       var y1 = cy() + 1, g = [
@@ -47,7 +47,7 @@
           { id: "calcMode", label: "Rechnung", type: "seg", options: [{ v: "rate", l: "Benötigte Sparrate" }, { v: "exit", l: "Frühester Ausstieg" }] }
         ] },
         { label: "Grunddaten", items: [
-          { id: "age", label: "Dein Alter", type: "num", suffix: "Jahre", min: 16, max: 90 },
+          { id: "birthYear", label: "Dein Geburtsjahr", type: "year", min: cy() - 90, max: cy() - 16, note: cy() + " wirst du " + I.age + "." },
           { id: "btc", mine: true, label: "Bitcoin heute", type: "btc", dec: 4, min: 0, max: 10000 },
           { id: "retireAge", label: "Rente mit", type: "num", suffix: "Jahren", sentenceSuffix: "", min: 17, max: 100, show: isRate },
           { id: "saveRate", label: "Sparrate pro Monat", type: "money", min: 0, show: function (I) { return !isRate(I); } },
@@ -97,7 +97,7 @@
         }
         if (r.needRate === 0) return { value: perMonth(0), label: +I.etfSave > 0 ? "Du musst nichts mehr in Bitcoin sparen" : "Du musst nichts mehr sparen", tone: "good", text: retireTxt() + endTxt(r, I) };
         return { value: perMonth(r.needRate), label: "benötigte Sparrate bis zur Rente mit " + r.exitAge + " (" + r.exitYear + ")", tone: r.bufferOk ? "good" : "warn",
-          text: "So viel musst du ab " + (cy() + 1) + " jeden Monat in Bitcoin sparen" + (I.saveIncrease > 0 ? " (jährlich +" + F.num(I.saveIncrease, 1) + " %)" : "") + (+I.etfSave > 0 ? ", zusätzlich zu " + perMonth(+I.etfSave) + " in ETFs" : "") + ". " + retireTxt() + endTxt(r, I) };
+          text: "So viel musst du ab " + (BN.calc.haushalt.restMonths() > 0 ? "nächstem Monat" : cy() + 1) + " jeden Monat in Bitcoin sparen" + (I.saveIncrease > 0 ? " (jährlich +" + F.num(I.saveIncrease, 1) + " %)" : "") + (+I.etfSave > 0 ? ", zusätzlich zu " + perMonth(+I.etfSave) + " in ETFs" : "") + ". " + retireTxt() + endTxt(r, I) };
       }
       if (r.auto && !r.found) {
         var t = "Mit diesen Angaben reicht kein Ausstiegsjahr bis zum Planungsalter. ";

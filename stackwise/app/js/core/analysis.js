@@ -133,7 +133,7 @@
     gold: { label: "Gold", kind: "rate", ret: 7, color: "#9c7f2a" },
     bav: { label: "bAV", kind: "rate", ret: 3, ccy: "EUR", cap: 4056, bonusRate: 0.15, bonusText: "15 % Arbeitgeber-Zuschuss, gefördert bis 4 % der BBG ≈ 4.056 €/J (Annahme 2026)", color: "violet" },
     ruerup: { label: "Rürup", kind: "rate", ret: 3, ccy: "EUR", cap: 29344, bonusRate: 0.42, bonusText: "42 % Steuerbonus, wieder angelegt, gefördert bis ≈ 29.344 €/J (Annahme)", color: "grey" },
-    avd: { label: "Altersvorsorgedepot", kind: "rate", ret: 8, ccy: "EUR", cap: 1800, tiered: true, bonusText: "Zulage 50 % auf die ersten 360 €, 25 % bis 1.800 € Jahresbeitrag (max. 540 €/J, ab 2027, Entwurf)", color: "good" },
+    avd: { label: "Altersvorsorgedepot", kind: "rate", ret: 8, ccy: "EUR", cap: 1800, tiered: true, bonusText: "Zulage 50 % auf die ersten 360 €, 25 % bis 1.800 € Jahresbeitrag (max. 540 €/J, ab 2027)", color: "good" },
     bvg: { label: "BVG / Säule 2", kind: "rate", ret: 1.75, ccy: "CHF", cap: Infinity, bonusRate: 1, bonusText: "100 % Arbeitgeber-Beitrag", color: "violet" },
     s3a: { label: "Säule 3a", kind: "rate", ret: 4, ccy: "CHF", cap: 7258, bonusRate: 0.3, hardCap: true, bonusText: "30 % Steuerbonus; Einzahlung gesetzlich max. CHF 7.258/J", color: "good" },
     k401: { label: "401(k)", kind: "rate", ret: 8, ccy: "USD", cap: 24500, bonusRate: 0.5, hardCap: true, bonusText: "50 % Arbeitgeber-Match; Einzahlung gesetzlich max. $24.500/J", color: "violet" },

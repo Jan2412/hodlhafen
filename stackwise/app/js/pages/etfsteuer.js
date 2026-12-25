@@ -69,14 +69,16 @@
     }
 
     function result(C, R) {
-      var n = C.now, x = C.next, cy = n.year, all = {}, open = C.positions.filter(function (p) { return p.ok && p.units > 0; });
+      // Im Januar zieht die Bank die Vorabpauschale des Vorjahres ein; bis zum Basiszins des neuen Jahres gibt es auch noch nichts Neues zu rechnen
+      var last = new Date().getMonth() === 0 || C.next.noBase, n = C.now, x = (last ? n : C.next).advance, cy = n.year, vy = x.year, all = {}, open = C.positions.filter(function (p) { return p.ok && p.units > 0; });
       open.forEach(function (p) { all[p.it.id] = { units: p.units }; });
-      var s = E().sale(D.items, R, new Date(), toEur, all), missing = x.noPrice || x.noBase, k = C.rate;
-      var txt = x.noBase ? "Der Basiszins für " + cy + " ist in dieser Version noch nicht hinterlegt. Er erscheint jedes Jahr im Januar und kommt mit einem Update." :
-        x.vp > 0 ? "Vorabpauschale für " + cy + ": " + eur(x.vp) + ". Nach der Teilfreistellung zählen " + eur(x.taxable) + (x.lossUsed > 0 ? ", davon gleicht ein früherer Verlust " + eur(x.lossUsed) + " aus" : "") + (x.used > 0 ? ", davon deckt der Pauschbetrag für " + (cy + 1) + " " + eur(x.used) : "") + ". " + (x.tax > 0 ? "Die Bank zieht die Steuer meist im Januar vom Verrechnungskonto ein." : "Mit ausreichendem Freistellungsauftrag zieht die Bank nichts ein.") :
-        "Für " + cy + " fällt nach heutigem Stand keine Vorabpauschale an.";
+      var s = E().sale(D.items, R, new Date(), toEur, all), k = C.rate;
+      var paid = x.due < todayIso(), txt = x.noBase ? "Der Basiszins für " + vy + " ist in dieser Version noch nicht hinterlegt. Er erscheint jedes Jahr im Januar und kommt mit einem Update." :
+        x.vp > 0 ? "Vorabpauschale für " + vy + ": " + eur(x.vp) + ". Nach der Teilfreistellung zählen " + eur(x.taxable) + (x.lossUsed > 0 ? ", davon gleicht ein früherer Verlust " + eur(x.lossUsed) + " aus" : "") + (x.used > 0 ? ", davon deckt der Pauschbetrag für " + (vy + 1) + " " + eur(x.used) : "") + ". " + (x.tax > 0 ? "Die Bank zieht die Steuer meist im Januar vom Verrechnungskonto ein." : "Mit ausreichendem Freistellungsauftrag zieht die Bank nichts ein.") :
+        (last ? "Für " + vy + " fällt keine Vorabpauschale an." : "Für " + vy + " fällt nach heutigem Stand keine Vorabpauschale an.");
+      if (last && !x.noBase) txt += C.next.noBase ? " Die Vorabpauschale für " + cy + " folgt, sobald der neue Basiszins feststeht und mit einem Update kommt. Fällig wird sie am " + dTxt(C.due) + "." : " Die nächste ist am " + dTxt(C.due) + " fällig, nach heutigem Stand mit " + eur(C.next.tax) + " Steuer.";
       return h("section", { class: "result" }, [
-        h("div", { class: "hero t-" + (missing ? "warn" : x.tax > 0 ? "neutral" : "good") }, [h("div", { class: "hv" }, [x.noBase ? "offen" : ca(x.est || x.noPrice, eur(x.tax))]), h("div", { class: "hl" }, ["Steuer auf die Vorabpauschale, fällig am " + dTxt(C.due)]), h("p", {}, [txt + (x.noPrice ? " Für mindestens einen ETF fehlt der Kurs vom Jahresanfang, dessen Vorabpauschale ist nicht enthalten." : "")])]),
+        h("div", { class: "hero t-" + (x.noPrice || x.noBase ? "warn" : x.tax > 0 ? "neutral" : "good") }, [h("div", { class: "hv" }, [x.noBase ? "offen" : ca(x.est || x.noPrice, eur(x.tax))]), h("div", { class: "hl" }, ["Steuer auf die Vorabpauschale " + vy + ", " + (paid ? "war fällig am " : "fällig am ") + dTxt(x.due)]), h("p", {}, [txt + (x.noPrice ? " Für mindestens einen ETF fehlt der Kurs vom Jahresanfang, dessen Vorabpauschale ist nicht enthalten." : "")])]),
         BN.ui.kpis([
           { label: "Steuer " + cy + " bisher", value: ca(n.est || n.noPrice, eur(n.tax)), sub: n.taxable > 0 ? eur(n.taxable) + " steuerpflichtig" : "keine steuerpflichtigen Erträge" },
           { label: "Pauschbetrag " + cy + " übrig", value: ca(n.est || n.noPrice, eur(n.left)), sub: "von " + eur(n.allowance) + (R.joint ? ", gemeinsam" : ""), tone: n.left > 0 ? "good" : null },

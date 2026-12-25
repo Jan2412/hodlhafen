@@ -100,7 +100,7 @@
       // Kennzahlen
       var supply = M.supply(td);
       el.appendChild(BN.ui.kpis([
-        { label: "Kurs heute", value: BN.fmt.money(spot), sub: BN.model.D.live ? "live" : "Stand " + BN.model.D.today.toLocaleDateString("de-DE") },
+        { label: "Kurs heute", value: BN.fmt.money(spot), sub: BN.priceStand() },
         { label: "Allzeithoch (Wochenwert)", value: BN.fmt.money(ath * fx), sub: fmtDate(M.dateOf(athDay)) + " · Abstand " + pctS(spot / (ath * fx) - 1), tone: "neutral" },
         { label: "Marktkapitalisierung", value: BN.fmt.short(spot * supply), sub: "≈ " + BN.fmt.num(supply / 1e6, 2) + " Mio. BTC im Umlauf" },
         { label: "Fear & Greed", value: t && t.v.fng != null ? String(t.v.fng) : "–", sub: t ? fngWord(t.v.fng) : "" },

@@ -170,9 +170,9 @@ ok(hp.rows.find(r => r.p1 > 0).year === 2048 && hp.rows.find(r => r.p2 > 0).year
 }
 { // Laufendes Jahr: am 15. Juni kommen noch sechs Raten und ein halbes Jahr Rendite
   const t = m.D.today, HR = BN.calc.haushalt.run, o = { btc: 1, btcSave: 100, etf: 100000, etfSave: 100, other: 1000, otherReturn: 2, age: 45, retireAge: 47 };
-  m.D.today = new Date(Date.UTC(2026, 5, 15)); const a = HR(o).rows[0]; m.D.today = new Date(Date.UTC(2026, 0, 1)); const b = HR(o).rows[0]; m.D.today = t;
+  m.D.today = new Date(Date.UTC(2026, 5, 15)); const a = HR(o).rows[0], P27 = m.price(2027, { model: "cycle" }, "EUR"); m.D.today = new Date(Date.UTC(2026, 0, 1)); const b = HR(o).rows[0]; m.D.today = t;
   near(a.etfValue, ((100000 + 600) * Math.sqrt(1.05) + 1200) * 1.05 + 1000 * Math.pow(1.02, 1.5), 1e-9, "Laufendes Jahr: halbes Jahr Rendite im Juni");
-  near(a.btc, 1 + 600 / m.price(2026, { model: "cycle" }, "EUR") + 1200 / m.price(2027, { model: "cycle" }, "EUR"), 1e-9, "Laufendes Jahr: sechs Bitcoin-Raten im Juni");
+  near(a.btc, 1 + 600 / m.price(2026, { model: "cycle" }, "EUR") + 1200 / P27, 1e-9, "Laufendes Jahr: sechs Bitcoin-Raten im Juni");
   near(b.etfValue, ((100000 + 1100) * Math.pow(1.05, 11 / 12) + 1200) * 1.05 + 1000 * Math.pow(1.02, 23 / 12), 1e-9, "Laufendes Jahr: elf Raten im Januar");
   const p0 = HR({ partner: true }), p1 = HR({}); ok(p0.totals.wealthEnd === p1.totals.wealthEnd && p0.input.partnerAge === 45, "Partner ohne Angaben ändert nichts am Ergebnis", p0.input);
 }
@@ -565,6 +565,27 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(eq(of("btc").twror, 0.5) && eq(of("etf").gain, 4000 - 2500 + 40) && eq(of("immobilie").izf, 0.02, 1e-4) && G.out.length === 1 && G.est && !G.noCost && eq(G.all.gain, of("btc").gain + of("etf").gain, 1e-6) && R.houseAsset({ buyPrice: 1, buyDate: "2015" }, T).ev[0].date === "2015-01-01" && R.houseAsset({ buyPrice: 1, buyDate: "2015-03" }, T).ev[0].date === "2015-03-01", "Rendite: alle Gruppen", G);
 }
 
+// ---------------------------------------------------------------- Jahreswechsel: Kurs, Alter und Pläne springen nicht
+{
+  const t = m.D.today, at = (d, f) => { m.D.today = new Date(d + "T00:00:00Z"); try { return f(); } finally { m.D.today = t; } }, P = (y, o) => m.priceUSD(y, Object.assign({ model: "cycle" }, o));
+  const a = at("2026-12-31", () => [P(2027), P(2028), P(2029)]), b = at("2027-01-01", () => [P(2027), P(2028), P(2029)]);
+  near(b[1], a[1], 1e-9, "Neujahr: Kurs 2028 bleibt beim Modell"); ok(b[0] === a[0] && b[2] === a[2], "Neujahr: übrige Jahre unverändert", [a, b]);
+  ok(at("2027-12-01", () => P(2028)) === m.D.spot.USD, "Zyklus: im Dezember gilt für den nächsten 1. Januar der heutige Kurs");
+  let max = 0; for (let d = Date.UTC(2027, 0, 1), v = null; d <= Date.UTC(2027, 11, 31); d += 864e5) { const x = at(new Date(d).toISOString().slice(0, 10), () => P(2028)); if (v) max = Math.max(max, Math.abs(x / v - 1)); v = x; }
+  ok(max < 0.006, "Zyklus: gleitender Übergang übers Jahr", max);
+  const drop = { custom: { factor: 0.8, correction: "drop", dropPct: 50 } }; near(at("2029-01-01", () => P(2030, drop)), m.D.spot.USD * 0.5 * 0.8, 1e-9, "Zyklus: Korrektur zum laufenden Jahr ohne doppelten Faktor");
+  // Geburtsjahr: Alter wächst mit, Ruhestand und Ausstieg bleiben im selben Jahr
+  const H = BN.calc.haushalt.run, F = BN.calc.fire.run, hi = { birthYear: 1981, partner: true, partnerBirthYear: 1984 }, fi = { birthYear: 1986, btc: 0.3, calcMode: "exit" };
+  const h0 = at("2026-12-31", () => H(hi)), h1 = at("2027-01-01", () => H(hi)), f0 = at("2026-12-31", () => F(fi)), f1 = at("2027-01-01", () => F(fi));
+  ok(h0.input.age === 45 && h1.input.age === 46 && h1.input.partnerAge === 43 && h0.retireYear === 2039 && h1.retireYear === 2039, "Geburtsjahr: Alter wächst mit, gleiches Ruhestandsjahr", [h0.retireYear, h1.retireYear]);
+  ok(f0.endYear === f1.endYear && Math.abs(f0.exitYear - f1.exitYear) <= 1 && f1.exitAge === f1.exitYear - 1986, "FIRE: Neujahr verschiebt den Ausstieg nicht", [f0.exitYear, f1.exitYear]);
+  ok(H({ age: 45 }).retireYear === H({ age: 50, birthYear: m.currentYear() - 45 }).retireYear, "Geburtsjahr geht vor Alter");
+  const old = m.birth({ age: 45, partnerAge: null }, 2026); ok(old.birthYear === 1981 && old.partnerBirthYear == null && m.birth({ age: 45, birthYear: 1990 }, 2026).birthYear === 1990, "Ältere Eingaben: Geburtsjahr aus dem Alter", old);
+  // FIRE: am 15. Juni kommen vom laufenden Jahr noch sechs Raten, im Dezember keine
+  const fx = { btc: 0, calcMode: "exit", exitMode: "fixed", exitYear: 2028, saveRate: 100, etf: 10000, etfSave: 50, model: "own", ownReturn: 0 }, sv = d => at(d, () => F(fx).totals);
+  ok(sv("2026-06-15").saved === 1800 && sv("2026-06-15").savedEtf === 900 && sv("2026-12-15").saved === 1200, "FIRE: restliche Raten des laufenden Jahres", sv("2026-06-15"));
+}
+
 // ---------------------------------------------------------------- Steuer auf ETF
 {
   const E = BN.etfTax, V = BN.vermoegen, T = new Date("2026-12-22T12:00:00Z"), eq = (a, b) => Math.abs(a - b) < 1e-6;
@@ -580,6 +601,10 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const c = E.compute([A()], {}, T);
   ok(eq(row(c, 2026).vp, 1771) && eq(row(c, 2026).taxable, 1239.7) && eq(row(c, 2026).tax, 239.7 * 0.26375) && row(c, 2025).tax === 0, "ETF-Steuer: Vorabpauschale 2025 zählt 2026", c.rows);
   ok(eq(row(c, 2027).vp, 2464) && row(c, 2027).planned && !row(c, 2027).est && c.due === "2027-01-04", "ETF-Steuer: Ausblick auf das Folgejahr", row(c, 2027));
+  // Januar: Steuer auf die Vorabpauschale des Vorjahres für sich, ohne spätere Verkäufe
+  const jan = E.compute([A({ txs: A().txs.concat({ id: "2", date: "2027-01-08", type: "sell", units: 500, fiat: 60000 }) })], {}, new Date("2027-01-10T12:00:00Z")), v = jan.now.advance;
+  ok(v.year === 2026 && v.due === "2027-01-04" && eq(v.vp, 2464) && eq(v.tax, (2464 * 0.7 - 1000) * 0.26375) && jan.now.tax > v.tax && jan.next.noBase, "ETF-Steuer: im Januar bleibt die Steuer für das Vorjahr sichtbar", v);
+  ok(eq(row(E.compute([A()], {}, T), 2027).advance.tax, row(E.compute([A()], {}, T), 2027).tax), "ETF-Steuer: Ausblick und einzelne Vorabpauschale gleich");
   ok(row(E.compute([A()], { joint: true }, T), 2026).tax === 0 && eq(row(E.compute([A()], { joint: true }, T), 2026).left, 760.3), "ETF-Steuer: gemeinsamer Pauschbetrag auch für das Depot einer Person");
   ok(eq(row(E.compute([A()], { capitalOther: 400 }, T), 2026).base, 639.7), "ETF-Steuer: andere Kapitalerträge verbrauchen den Pauschbetrag");
   ok(eq(row(E.compute([A({ fund: "sonst" })], {}, T), 2026).taxable, 1771) && E.fundOf({ name: "Global Aggregate Bond" }) === "sonst" && E.fundOf({ name: "World" }) === "aktien", "ETF-Steuer: Fondsart");

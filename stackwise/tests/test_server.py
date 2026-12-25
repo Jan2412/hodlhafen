@@ -157,6 +157,20 @@ pl = S.live_payload("7d")
 r = [e for e in pl["events"] if e["title"] == "Fed bleibt hart"][0]["reaction"]
 ok(r and r["hours"] == 12 and abs(r["pct"] - (40000 + 10 * 150) / (40000 + 10 * 138) + 1) < 1e-9, "Live: Kursreaktion in 12 Std.", r)
 S.run_live_analysis(); ok(len(S.load_json("live_events.json", [])) == 2, "Live: Archiv ohne Dubletten")
+# Fehler der KI: gemeldet und nicht bei jeder Abfrage neu versucht
+calls, ok_news, live_ok = [], S.news, S.load_json("live.json", None)
+def wait_live():
+    end = time.time() + 5
+    while S.LIVE_STATE["running"] and time.time() < end:
+        time.sleep(0.01)
+S.news = lambda prompt, max_tokens=2000, limit=30000: calls.append(1) or {"error": "Kontingent erschöpft"}
+S.save_json("live.json", dict(live_ok, time="2026-01-01T00:00:00Z"))
+S.live_payload("7d"); wait_live()
+q = [S.live_payload("7d") for _ in range(4)]; wait_live()
+ok(len(calls) == 1 and not q[-1]["running"] and q[-1]["error"] == "Kontingent erschöpft", "Live: nach Fehler Pause, Fehler sichtbar", (len(calls), q[-1]["error"]))
+S.live_payload("7d", force=True); wait_live(); ok(len(calls) == 2, "Live: „Neu analysieren“ versucht es sofort", len(calls))
+S.LIVE_STATE["failed"] -= S.LIVE_RETRY; S.news = ok_news; S.live_payload("7d"); wait_live()
+ok(S.LIVE_STATE["error"] is None and S.LIVE_STATE["failed"] == 0 and S.load_json("live.json", None)["time"] > "2026-01-02", "Live: nach der Pause neuer Versuch, Erfolg löscht den Fehler", S.LIVE_STATE)
 S.news = lambda prompt, max_tokens=2000, limit=30000: {"text": "Kurs fiel wegen der Fed." if "Fed bleibt hart" in prompt and "Frage: Warum" in prompt else "?"}
 ok(S.ask_chart("Warum fiel der Kurs?", "7d").get("text") == "Kurs fiel wegen der Fed.", "Frag den Chart bekommt Ereignisse und Frage")
 
