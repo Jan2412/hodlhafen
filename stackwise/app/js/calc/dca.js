@@ -9,7 +9,7 @@
     goalBtc: 0,                      // Sparziel in BTC (0 = aus)
     etfSave: 0, etf: 0, etfReturn: 5, // ETF-Sparplan daneben: Rate pro Monat, Depot zum Start, Rendite % p. a. (wie FIRE und Haushaltsplan)
     spOn: true, spReturn: 10,        // Vergleich S&P 500 (Rendite % p. a.)
-    model: "cycle", cur: "EUR",
+    model: "cycle", ownReturn: 8, cur: "EUR",
     events: [],          // [{type:'pause'|'rate'|'buy'|'etfRate'|'etfBuy', year, to, amount}]
     custom: null, crashes: null
   };
@@ -37,7 +37,7 @@
     var N = Math.max(1, Math.round(+I.years * 12)), fx = m.fx(I.cur);
     var endIdx = mo0 + N, yEndDate = y0 + Math.floor(endIdx / 12), moEnd = endIdx % 12;   // 1. des Monats nach dem letzten Kauf
     var endDay = m.daysSince(Date.UTC(yEndDate, moEnd, 1)), endInPast = endDay <= today;
-    var opt = { model: I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var opt = { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var P = monthPricer(opt, y0, yEndDate, fx);
     var ev = I.events || [], inc = (+I.increase || 0) / 100;
     var spOn = !!I.spOn, spM = Math.pow(1 + (+I.spReturn || 0) / 100, 1 / 12), sp = 0;
@@ -119,7 +119,7 @@
   }
   function phaseLabel(I, y, cy) {
     if (y <= cy) return "Historie";
-    return I.model === "cycle" ? (y > cy + 1 ? BN.model.phase(y) : "Start") : I.model === "median" ? "Median" : "Unteres Band";
+    return I.model === "cycle" ? (y > cy + 1 ? BN.model.phase(y) : "Start") : BN.model.label(I.model).replace(" (Power Law)", "");
   }
 
   BN.calc.dca = { DEFAULTS: DEFAULTS, MONTHS: MONTHS, run: run, usesEtf: usesEtf, monthPricer: monthPricer };

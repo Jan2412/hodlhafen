@@ -8,8 +8,9 @@
   // Gemeinsame Felder: Kursmodell + eigene Kursannahmen
   BN.modelFields = function () {
     return {
-      label: "Kursmodell", sub: function (I) { return BN.model.MODELS.find(function (m) { return m.id === I.model; }).label + (I.custom ? " · eigene Annahmen" : ""); },
+      label: "Kursmodell", sub: function (I) { return BN.model.label(I.model, I.ownReturn) + (I.custom ? " · eigene Annahmen" : ""); },
       items: [{ id: "model", label: "Kursmodell", type: "seg", options: BN.model.MODELS.map(function (m) { return { v: m.id, l: m.label }; }) },
+        BN.ui.ownField(),
         { id: "plFloor", label: "Unteres Band: Faktor × Fair Value", type: "num", dec: 2, min: 0.05, max: 1, suffix: "×",
           help: "Gilt für alle Rechner und Diagramme. Original 0,35; Standard hier 0,30, weil der Kurs im Dezember 2026 unter 0,35 gefallen ist." }]
     };
@@ -32,6 +33,7 @@
      Ändert man sie in einem Rechner, übernehmen die anderen sie beim nächsten Öffnen. */
   var SHARED = {
     model: { label: "Kursmodell", ids: { dca: "model", fire: "model", bbd: "model", entnahme: "model", haushalt: "model" } },
+    ownReturn: { label: "Eigene Rendite", ids: { dca: "ownReturn", fire: "ownReturn", bbd: "ownReturn", entnahme: "ownReturn", haushalt: "ownReturn" } },
     custom: { label: "Eigene Kursannahmen", ids: { dca: "custom", fire: "custom", bbd: "custom", entnahme: "custom", haushalt: "custom" } },
     inflation: { label: "Inflation", ids: { fire: "inflation", bbd: "inflation", entnahme: "inflation", haushalt: "inflation" } },
     taxCountry: { label: "Steuer-Land", ids: { fire: "tax", entnahme: "country" } },
@@ -66,6 +68,7 @@
     push: function (calcId, fieldId, I) {     // eine Änderung im Rechner für alle merken
       var k = this.keyOf(calcId, fieldId); if (!k || !this.on()) return;
       var g = this.get(); g.v = g.v || {}; g.v[k] = I[fieldId];
+      if (k === "model" && I.model === "own") g.v.ownReturn = I.ownReturn;   // zum Modell gehört sein Wert
       if (k === "custom") g.v.model = I[SHARED.model.ids[calcId]];
       if (k === "taxCountry") g.v.taxRate = I[SHARED.taxRate.ids[calcId]];   // das Land setzt den üblichen Satz mit
       BN.store.set("shared:assumptions", g);
@@ -228,7 +231,7 @@
 
     function horizonNote(I, res) {
       var span = res.endYear - BN.model.currentYear();
-      if (span <= 15) return null;
+      if (span <= 15 || I.model === "own") return null;
       return h("p", { class: "note" }, ["Das Kursmodell rechnet " + span + " Jahre voraus, kennt aber erst rund 15 Jahre Bitcoin. Späte Werte sind nur Rechenwerte. ",
         h("button", { class: "lnk", onclick: function () { set("model", "floor"); } }, ["Vorsichtiger rechnen →"])]);
     }
@@ -287,7 +290,8 @@
         var x = val(a[i]), y = val(b[i]);
         return { label: a[i].label, run: a[i].fmt(a[i].n), payoff: b[i].fmt(b[i].n), win: !a[i].exact && same(x, y) || x === y ? "" : x > y ? "run" : "payoff" };
       };
-      var isFloor = I.model === "floor" && !I.custom, m = judge(false), lo = isFloor ? null : judge(true);
+      var isFloor = I.model === "own" || I.model === "floor" && !I.custom,   // neben einer eigenen Rendite wäre das untere Band oft der höhere Kurs
+         m = judge(false), lo = isFloor ? null : judge(true);
       box.appendChild(h("h3", {}, ["Lohnt sich die Ablösung?"]));
       box.appendChild(table(["", "Rate weiterzahlen", "Ablösen"], [["Zahlungen ab " + X, f.money(L.pay + L.left), f.money(L.bal)], [m.label + (lo ? ", dein Kursmodell" : ""), m.run, m.payoff]].concat(lo ? [[lo.label + ", Kurs am unteren Band", lo.run, lo.payoff]] : [])));
       var saves = L.interest > 1 ? "Ablösen spart " + f.money(L.interest) + " Zinsen. " : "", name = { run: "Weiterzahlen", payoff: "Ablösen" };
@@ -299,7 +303,7 @@
       if (old.length) notes.push("Nach der Zinsbindung rechnet Stackwise hier mit dem bisherigen Zins weiter (" + old.join(", ") + "). Einen anderen trägst du im Gesamtvermögen ein.");
       // Das untere Band klingt vorsichtig, steigt aber selbst stark: Anstieg vom Ruhestand bis zur letzten Zahlung, mindestens ein Jahr
       var y2 = Math.max(X + 1, L.last && L.list.every(function (x) { return x.last; }) ? +L.last.slice(0, 4) : res.endYear), up = (Math.pow(BN.model.priceUSD(y2, { model: "floor" }) / BN.model.priceUSD(X, { model: "floor" }), 1 / (y2 - X)) - 1) * 100;
-      if ((lo || m).win !== "payoff") notes.unshift("Auch das untere Band ist optimistisch: Bitcoin steigt dort in dieser Zeit um rund " + f.num(up, 0) + "\u00a0% im Jahr. Steigt der Kurs weniger, kann Ablösen besser sein.");
+      if (I.model !== "own" && (lo || m).win !== "payoff") notes.unshift("Auch das untere Band ist optimistisch: Bitcoin steigt dort in dieser Zeit um rund " + f.num(up, 0) + "\u00a0% im Jahr. Steigt der Kurs weniger, kann Ablösen besser sein.");
       if (L.left > 0.5) notes.push("Am Planende sind noch " + f.money(L.left) + " offen. Im Vergleich sind sie vom Endvermögen abgezogen, im Diagramm nicht.");
       p([notes.join(" ")], "mut sm");
       return box;
@@ -326,14 +330,14 @@
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Weitere Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
         h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.holding.reset(cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}))); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
-      var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom"; });
+      var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom" && (k !== "ownReturn" || S.I.model === "own"); });
       // Werte aus einem geöffneten Plan können abweichen; dann nicht behaupten, sie wären gemeinsam
       var sv = BN.shared.values();
       shared = shared.filter(function (k) { return !(k in sv) || sv[k] === S.I[SHARED[k].ids[cfg.id]]; });
       if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return SHARED[k].label; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
         (shared.length > 1 ? " gelten" : " gilt") + " gemeinsam für alle Rechner. Eine Änderung hier übernehmen auch die anderen. ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
       // Was schon oben im Satz steht, hier nicht noch einmal zeigen
-      var top = sentenceIds(), fields = cfg.fields(S.I).map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (x) { return top.indexOf(x.id) < 0 && !x.box; }).map(function (x) { return x.id === "model" ? Object.assign({}, x, BN.ui.modelField(S.res.endYear, S.I.custom)) : x; }) }); });
+      var top = sentenceIds(), fields = cfg.fields(S.I).map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (x) { return top.indexOf(x.id) < 0 && !x.box; }).map(function (x) { return x.id === "model" ? Object.assign({}, x, BN.ui.modelField(S.res.endYear, S.I)) : x; }) }); });
       S.I.plFloor = BN.model.PL.floor;
       if (S.mode === "simple") {
         box.appendChild(h("div", { class: "two" }, [
@@ -381,7 +385,7 @@
         d.appendChild(h("div", { class: "grid form" }, fl.filter(function (x) { return x.id !== "dropPct" || c.correction === "drop"; }).map(function (x) {
           return BN.ui.field(x, BN.ui.input(x, view, function (k, v) { upd(k, k === "peakAdj" ? v / 100 : v); }));
         })));
-        if (S.I.model !== "cycle") d.appendChild(h("p", { class: "mut sm" }, ["Spitzen und Korrekturjahr wirken nur im 4-Jahres-Zyklus."]));
+        if (S.I.model !== "cycle") d.appendChild(h("p", { class: "mut sm" }, [S.I.model === "own" ? "Bei „Eigene Rendite“ wirkt nur der Faktor." : "Spitzen und Korrekturjahr wirken nur im 4-Jahres-Zyklus."]));
       }
       return d;
     }
@@ -439,7 +443,7 @@
       var JW = Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: yW, depth: 0.75, recovery: 4 }]) });
       list.push({ id: "worst", label: "Crash zum ungünstigsten Zeitpunkt", desc: "−75 % im Jahr " + yW + " (" + BN.stress.keyLabel(cfg) + "), Erholung in 4 Jahren", I: JW, year: yW });
       // Der lange Bärenmarkt beginnt ebenfalls zum ungünstigsten Zeitpunkt (Ausstieg, Ruhestand, Planende, sonst Planstart)
-      var ovB = {}; for (y = yW; y < yW + 3; y++) ovB[y] = m.fairUSD(m.jan1(y)) * m.PL.floor;
+      var ovB = {}; for (y = yW; y < yW + 3; y++) ovB[y] = I.model === "own" ? Math.min(m.fairUSD(m.jan1(y)) * m.PL.floor, m.priceUSD(y, { model: I.model, own: I.ownReturn, custom: I.custom })) : m.fairUSD(m.jan1(y)) * m.PL.floor;
       list.push({ id: "bear", label: "Langer Bärenmarkt", desc: "3 Jahre am unteren Band ab " + yW + " (" + BN.stress.keyLabel(cfg) + ")", I: Object.assign({}, I), override: ovB });
       var ovD = {}; for (y = y1; y < y1 + 10; y++) ovD[y] = m.D.spot.USD;
       list.push({ id: "decade", label: "Verlorenes Jahrzehnt", desc: "10 Jahre seitwärts auf heutigem Kurs", I: Object.assign({}, I), override: ovD });
@@ -559,7 +563,7 @@
             { label: "Wert " + years[fy] + ", schlechte 10 %", value: fmtv(q[0][fy]) }, { label: "Wert " + years[fy] + ", Mitte", value: fmtv(q[2][fy]) }, { label: "Wert " + years[fy] + ", gute 10 %", value: fmtv(q[4][fy]) },
             { label: "Wert " + years[ly] + ", schlechte 10 %", value: fmtv(q[0][ly]) }, { label: "Wert " + years[ly] + ", Mitte", value: fmtv(q[2][ly]) }, { label: "Wert " + years[ly] + ", gute 10 %", value: fmtv(q[4][ly]) }
           ]));
-          body.appendChild(h("p", { class: "mut sm" }, ["Monte Carlo würfelt 10.000 Verläufe mit der bisherigen Schwankung von Bitcoin um das Power Law (seltene große Sprünge inklusive, Kurs bleibt zwischen unterem Band und 4× Fair Value) und zählt, wie oft dein Plan aufgeht. Jeder Klick rechnet dieselben Verläufe, so ist ein Vergleich fair."]));
+          body.appendChild(h("p", { class: "mut sm" }, ["Monte Carlo würfelt 10.000 Verläufe mit der bisherigen Schwankung von Bitcoin um das Power Law (seltene große Sprünge inklusive, Kurs bleibt zwischen unterem Band und 4× Fair Value) und zählt, wie oft dein Plan aufgeht. Jeder Klick rechnet dieselben Verläufe, so ist ein Vergleich fair." + (I.model === "own" ? " Deine eigene Rendite geht hier nicht ein: Auf lange Sicht steigen die Verläufe mit dem Power Law, meist deutlich stärker." : "")]));
         }
       }
     }
@@ -688,7 +692,7 @@
         })));
       }
       box.appendChild(h("p", { class: "sc-h" }, ["Den Kurs anders annehmen"]));
-      var models = BN.model.MODELS.filter(function (m) { return m.id !== I0.model || I0.custom; }).map(function (m) { return { label: "Kursmodell: " + m.label, I: { model: m.id, custom: null } }; });
+      var models = BN.model.MODELS.filter(function (m) { return m.id !== I0.model || I0.custom; }).map(function (m) { return { label: "Kursmodell: " + BN.model.label(m.id, I0.ownReturn), I: { model: m.id, custom: null } }; });
       Object.keys(BN.model.TEMPLATES).forEach(function (k) { var t = BN.model.TEMPLATES[k]; if (k !== "zyklus") models.push({ label: "Eigene Annahmen: " + t.label, I: { model: "cycle", custom: Object.assign({ factor: 1, peakAdj: 0, correction: "cycle", dropPct: 70, damping: 0 }, t.custom) } }); });
       box.appendChild(h("div", { class: "sc-new" }, models.map(function (m) { return h("button", { onclick: function () { addVariant(nameIn.value || m.label, Object.assign({}, I0, m.I), m.label); } }, [h("b", {}, [m.label])]); })));
       box.appendChild(h("div", { class: "row" }, [h("label", {}, ["Name "]), nameIn, h("span", { class: "mut sm" }, ["Noch " + (4 - V.length) + " Szenario(s) frei. Gespeichert in diesem Rechner."]),
@@ -835,7 +839,7 @@
       var bN = bestOf("net", 1), bC = bestOf("cost", -1), bBtc = bestOf("btc", 1);
       var pays = bbdIn.payMode === "pay", other = bbdIn.interestFrom === "other";
       var box = h("section", { class: "card" });
-      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need * f0) + " im Jahr ab " + y0 + (I0.inflationOn ? " (steigt mit der Inflation)" : "") + ", " + I0.years + " Jahre, " + BN.model.MODELS.find(function (m) { return m.id === I0.model; }).label + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (!pays ? "anwachsend" : other ? "jährlich aus anderem Einkommen gezahlt" : "jährlich aus der Auszahlung gezahlt") + ") aus dem BBD-Rechner."]));
+      box.appendChild(h("p", { class: "mut" }, ["Für alle gleich: " + F.btc(I0.btc) + ", " + F.money(I0.need * f0) + " im Jahr ab " + y0 + (I0.inflationOn ? " (steigt mit der Inflation)" : "") + ", " + I0.years + " Jahre, " + BN.model.label(I0.model, I0.ownReturn) + ". Übernommen aus diesem Plan, Kreditbedingungen (Zins " + F.num(+bbdIn.rate, 1) + " %, Margin Call " + bbdIn.mc + " %, Zinsen " + (!pays ? "anwachsend" : other ? "jährlich aus anderem Einkommen gezahlt" : "jährlich aus der Auszahlung gezahlt") + ") aus dem BBD-Rechner."]));
       box.appendChild(h("div", { class: "sc-3" }, [
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Verkaufen · Entnahmeplan"]), h("small", {}, ["Du verkaufst jedes Jahr so viel Bitcoin, wie du brauchst. Keine Schulden, kein Margin Call. Steuern je nach Land und Haltefrist."])]),
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Beleihen · Buy. Borrow. Die."]), h("small", {}, ["Du behältst alle Bitcoin und lebst von einem Kredit. " + (!pays ? "Zinsen wachsen mit" : other ? "Die Zinsen zahlst du zusätzlich aus anderem Einkommen" : "Die Zinsen gehen von der Auszahlung ab") + ", im Crash steigt der LTV. Dafür bleibt der ganze Bestand."])]),
@@ -870,7 +874,7 @@
   function openReport(cfg, S, I) {
     var res = cfg.calc.run(I), body = h("div", { class: "report" });
     var fields = cfg.fields(I), lines = [];
-    body.appendChild(h("p", { class: "mut" }, ["Erstellt am " + new Date().toLocaleDateString("de-DE") + " · Kurs heute " + BN.fmt.money(BN.model.spot(BN.state.cur)) + " · Modell: " + BN.model.MODELS.find(function (m) { return m.id === I.model; }).label + (I.custom ? " mit eigenen Annahmen" : "")]));
+    body.appendChild(h("p", { class: "mut" }, ["Erstellt am " + new Date().toLocaleDateString("de-DE") + " · Kurs heute " + BN.fmt.money(BN.model.spot(BN.state.cur)) + " · Modell: " + BN.model.label(I.model, I.ownReturn) + (I.custom ? " mit eigenen Annahmen" : "")]));
     var hero = cfg.hero(res, I);
     body.appendChild(h("h3", {}, [hero.label + ": " + hero.value]));
     lines.push(cfg.title, hero.label + ": " + hero.value);

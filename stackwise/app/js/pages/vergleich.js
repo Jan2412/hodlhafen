@@ -63,7 +63,7 @@
 
     function inputs(cur, endYear) {
       var allowed = A().COUNTRY_PATHS[I.country] || A().COUNTRY_PATHS.other, P = A().PRODUCTS;
-      var mf = BN.ui.modelField(endYear), yrsPreset = [10, 20, 30].indexOf(+I.years) >= 0;
+      var mf = BN.ui.modelField(endYear, I), of = BN.ui.ownField(), yrsPreset = [10, 20, 30].indexOf(+I.years) >= 0;
       var card = h("section", { class: "card vg-in" }, [
         h("p", { class: "sentence" }, ["Ich spare ", fld({ id: "rate", type: "money", label: "Sparrate pro Monat", min: 0, inline: true }), " im Monat für ",
           fld({ id: "years", type: "num", label: "Jahre", min: 1, max: 50, inline: true, suffix: "Jahre" }), "."]),
@@ -72,7 +72,7 @@
           h("div", { class: "seg small", role: "group", "aria-label": "Dauer" }, [10, 20, 30].map(function (y) { return h("button", { type: "button", class: +I.years === y ? "on" : "", onclick: function () { set("years", y); } }, [y + " J"]); })
             .concat(yrsPreset ? [] : [h("button", { type: "button", class: "on" }, [I.years + " J"])])),
           h("label", { for: "f-country" }, ["Land"]), fld({ id: "country", type: "select", label: "Land", options: COUNTRIES })]),
-        h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Kursmodell Bitcoin"]), fld(mf), mf.note ? h("small", { class: "mut" }, [mf.note]) : null]),
+        h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Kursmodell Bitcoin"]), fld(mf), I.model === "own" ? h("label", { for: "f-ownReturn" }, [of.label]) : null, I.model === "own" ? fld(of) : null, mf.note ? h("small", { class: "mut" }, [mf.note]) : null]),
         h("div", { class: "vg-line" }, [fld({ id: "floorOnly", type: "check", text: "Bitcoin nur am unteren Band" }), fld({ id: "real", type: "check", text: "Real rechnen (Inflation " + F().num(+I.inflation, 1) + " %)" })]),
         h("div", { class: "chips", role: "group", "aria-label": "Pfade" }, allowed.map(function (id) {
           var on = I.paths.indexOf(id) >= 0;

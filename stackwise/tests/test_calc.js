@@ -676,6 +676,27 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(m.perYear(cy, {}) === null && m.perYear(cy - 3, {}) === null, "Rendite: ohne Angabe unter einem Jahr und in der Vergangenheit");
 }
 
+// ---------------------------------------------------------------- Eigene Rendite
+{
+  const cy = m.currentYear(), o = { model: "own", own: 8 }, spot = m.D.spot.USD, T = new Date("2026-12-23T12:00:00Z"), P = BN.prognose;
+  near(m.perYear(cy + 10, o), 8, 1e-9, "Eigene Rendite: 8 % im Jahr");
+  near(m.priceUSD(cy + 6, o) / m.priceUSD(cy + 2, o), Math.pow(1.08, 4), 2e-4, "Eigene Rendite: gleichmäßig");
+  ok(m.priceUSD(cy, o) === spot && m.priceUSD(cy + 5, { model: "own", own: 0 }) === spot && m.priceUSD(cy + 5, { model: "own", own: -10 }) < spot, "Eigene Rendite: heute, 0 % und fallend");
+  near(m.priceUSD(cy + 9, { model: "own" }), m.priceUSD(cy + 9, { model: "own", own: m.OWN_DEFAULT }), 1e-12, "Eigene Rendite: ohne Angabe gilt der Standard");
+  ["dca", "fire", "bbd", "entnahme", "haushalt"].forEach(id => {
+    const C = BN.calc[id], run = r => JSON.stringify(C.run(Object.assign({}, C.DEFAULTS, { model: "own", ownReturn: r })).rows);
+    ok(C.DEFAULTS.ownReturn === m.OWN_DEFAULT && run(3) !== run(12), "Eigene Rendite wirkt im Rechner: " + id);
+  });
+  ok(BN.calc.bbd.run(Object.assign({}, BN.calc.bbd.DEFAULTS, { model: "own", ownReturn: 0 })).rows.every(r => r.ltvFloor >= r.ltv), "Eigene Rendite: LTV am unteren Band nie besser als im Plan");
+  const v = r => BN.analysis.compare(Object.assign({}, BN.analysis.VDEFAULTS, { model: "own", ownReturn: r })).btc.final;
+  ok(v(3) < v(12), "Eigene Rendite wirkt im Altersvorsorge-Vergleich");
+  const rows = P.run({ items: [] }, { btc: 1, months: 120, btcReturn: 8, fx: () => 1 }, T);
+  near(P.yearly(rows, "own", T), 8, 2e-3, "Ausblick: eigene Rendite");
+  near(P.yearly(rows, "own", T, 2), (1 + P.yearly(rows, "own", T) / 100) / 1.02 * 100 - 100, 1e-9, "Ausblick: Rendite nach Inflation");
+  near(P.yearly(rows, "flat", T, 2), 100 / 1.02 - 100, 1e-9, "Ausblick: gleicher Kurs verliert die Inflation");
+  ok(m.label("own", 7.5).includes("7,5") && m.label("floor") === "Unteres Band", "Name des Kursmodells", m.label("own", 7.5));
+}
+
 // ---------------------------------------------------------------- Mein Plan
 {
   const A = BN.anlageplan, VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), last = a => a[a.length - 1];
