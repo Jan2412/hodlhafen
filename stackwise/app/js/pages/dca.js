@@ -128,11 +128,13 @@
         { id: "btc", label: "BTC gesamt", fmt: function (x) { return F.num(x.btc, 5); } },
         { id: "invested", label: "Eingezahlt gesamt" + B, def: !on, fmt: function (x) { return F.money(x.invested); } },
         { id: "valuePrice", label: "Kurs Jahresende", fmt: function (x) { return F.money(x.valuePrice); }, def: false },
+        BN.returnColumn(I, true),
         { id: "value", label: "Wert" + B, fmt: function (x) { return F.money(x.value); } }
       ].concat(on ? [
         { id: "etfDeposit", label: "Eingezahlt ETF", fmt: function (x) { return F.money(x.etfDeposit) + (x.etfOneOff ? " (inkl. Einmalkauf)" : ""); } },
         { id: "etf", label: "Wert ETF", fmt: function (x) { return F.money(x.etf); } },
-        { id: "total", label: "Zusammen", fmt: function (x) { return F.money(x.total); } }
+        { id: "total", label: "Zusammen", fmt: function (x) { return F.money(x.total); } },
+        BN.wealthColumn(I, r.rows, function (x) { return [[x.value, null], [x.etf, +I.etfReturn || 0]]; }, true)
       ] : [], [
         { id: "sp", label: "S&P 500", fmt: function (x) { return F.money(x.sp); }, def: false },
         { id: "multiple", label: "Faktor", fmt: function (x) { return F.num(x.multiple, 2) + "×"; } }

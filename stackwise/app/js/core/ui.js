@@ -175,7 +175,8 @@
     return out.filter(function (x) { return x !== ""; });
   }
   // Veränderung im Jahr in %, z. B. „+18 % im Jahr“. exact = eine Nachkommastelle, wenn es eine gibt
-  function perYear(v, exact) { var k = exact ? 10 : 1, r = Math.round(v * k) / k; return (r > 0 ? "+" : r < 0 ? "−" : "") + f().num(Math.abs(r), r % 1 ? 1 : 0) + "\u00a0% im Jahr"; }
+  function perYear(v, exact) { return signed(v, exact) + " im Jahr"; }
+  function signed(v, exact) { var k = exact ? 10 : 1, r = Math.round(v * k) / k; return (r > 0 ? "+" : r < 0 ? "−" : "") + f().num(Math.abs(r), r % 1 ? 1 : 0) + "\u00a0%"; }
   // Auswahl der Kursmodelle, jedes mit der Rendite, die es bis zum 1.1. des Jahres end annimmt. I = Eingaben mit ownReturn und custom
   function modelField(end, I) {
     var any = false, c = I.custom || null, opts = BN.model.MODELS.map(function (m) {
@@ -238,6 +239,8 @@
   function table(key, cols, rows, opts) {
     opts = opts || {};
     var vis = BN.store.get("cols:" + key, null) || cols.filter(function (c) { return c.def !== false; }).map(function (c) { return c.id; });
+    // Später hinzugekommene Spalten (added) auch bei schon gespeicherter Auswahl zeigen; abgewählt stehen sie dort mit einem Minus davor
+    vis = vis.concat(cols.filter(function (c) { return c.added && vis.indexOf(c.id) < 0 && vis.indexOf("-" + c.id) < 0; }).map(function (c) { return c.id; }));
     var wrap = h("div", { class: "tblw" });
     function draw() {
       wrap.innerHTML = "";
@@ -245,6 +248,7 @@
         var cb = h("input", { type: "checkbox", checked: vis.indexOf(c.id) >= 0, onchange: function () {
           vis = cb.checked ? vis.concat(c.id) : vis.filter(function (x) { return x !== c.id; });
           vis = cols.map(function (x) { return x.id; }).filter(function (id) { return vis.indexOf(id) >= 0; });
+          vis = vis.concat(cols.filter(function (c) { return c.added && vis.indexOf(c.id) < 0; }).map(function (c) { return "-" + c.id; }));
           BN.store.set("cols:" + key, vis); draw();
         } });
         return h("label", { class: "chk" }, [cb, " " + c.label]);
@@ -425,5 +429,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { perYear: perYear, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

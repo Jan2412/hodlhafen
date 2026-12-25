@@ -129,7 +129,7 @@
       tot.etf += row.fromEtf; tot.btc += row.fromBtc; tot.gap += row.gap;
       if (row.gap > 0 && firstGap == null) firstGap = y;
       if (btc < 1e-12) btc = 0; if (etf < 1e-9) etf = 0; if (oth < 1e-9) oth = 0;
-      row.btc = btc; row.btcValue = btc * P; row.etfValue = etf + oth; row.wealth = row.btcValue + row.etfValue;
+      row.btc = btc; row.btcValue = btc * P; row.etfValue = etf + oth; row.othValue = oth; row.wealth = row.btcValue + row.etfValue;
       row.wealthReal = row.wealth / defl; row.defl = defl;
       if (y === retireYear - 1) { wealthRetire = row.wealth; wealthRetireReal = wealthRetire / defl; }   // Stand am Ende des letzten Sparjahres
       if (y > cy) rows.push(row);

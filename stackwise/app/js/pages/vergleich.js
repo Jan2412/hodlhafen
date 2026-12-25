@@ -138,14 +138,14 @@
     }
 
     function tableCard(R) {
-      var ps = R.paths;
+      var ps = R.paths, rc = ps.some(function (p) { return p.id === "btc" || p.id === "mix"; }) ? BN.returnColumn(Object.assign({}, I, I.floorOnly ? { model: "floor" } : {})) : null;
       var t = h("table", { class: "data" }, [
-        h("thead", {}, [h("tr", {}, [h("th", {}, ["Planjahr"]), h("th", {}, ["Einzahlungen"])].concat(ps.map(function (p) { return h("th", {}, [p.label]); })))]),
+        h("thead", {}, [h("tr", {}, [h("th", {}, ["Planjahr"]), h("th", {}, ["Einzahlungen"])].concat(ps.map(function (p) { return h("th", {}, [p.label]); }), rc ? [h("th", {}, [rc.label])] : []))]),
         h("tbody", {}, ps[0].rows.map(function (r, i) {
-          return h("tr", {}, [h("td", {}, [String(r.year)]), h("td", {}, [F().money(R.start + +I.rate * 12 * r.k)])].concat(ps.map(function (p) { return h("td", {}, [F().money(p.rows[i].shown)]); })));
+          return h("tr", {}, [h("td", {}, [String(r.year)]), h("td", {}, [F().money(R.start + +I.rate * 12 * r.k)])].concat(ps.map(function (p) { return h("td", {}, [F().money(p.rows[i].shown)]); }), rc ? [h("td", {}, [rc.fmt(r)])] : []));
         }))
       ]);
-      return h("section", { class: "card" }, [h("h2", {}, ["Jahr für Jahr"]), h("p", { class: "mut sm" }, ["Zeile = Planjahr nach seinen 12 Raten; Bitcoin zum Kurs am 1.1. des Jahres" + (I.real ? ", Werte in heutiger Kaufkraft" : "") + "; Einzahlungen nominal."]), h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [t])])]);
+      return h("section", { class: "card" }, [h("h2", {}, ["Jahr für Jahr"]), h("p", { class: "mut sm" }, ["Zeile = Planjahr nach seinen 12 Raten; Bitcoin zum Kurs am 1.1. des Jahres" + (I.real ? ", Werte in heutiger Kaufkraft" : "") + "; Einzahlungen nominal." + (rc ? " " + BN.returnNote : "")]), h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [t])])]);
     }
 
     draw();

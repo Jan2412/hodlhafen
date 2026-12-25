@@ -1,3 +1,9 @@
+## 1.39.0
+
+- Alle Rechner und der Altersvorsorge-Vergleich: Die Tabelle hat eine neue Spalte „BTC-Rendite“. Sie zeigt für jedes Jahr, um wie viel Prozent der Bitcoin-Kurs laut Kursmodell zum Vorjahr steigt oder fällt, auch mit eigener Rendite und eigenen Kursannahmen.
+- Haushaltsplan, Buy Borrow Die, FIRE- und Sparplan-Rechner: Die Spalte „Vermögensrendite“ zeigt dasselbe für dein ganzes Vermögen im Plan, bei Buy Borrow Die nach Abzug von Schulden und Kreditzinsen. Einzahlungen und Entnahmen zählen nicht als Gewinn oder Verlust. Im FIRE- und Sparplan-Rechner erscheint sie, sobald du mit ETF planst.
+- Beide Spalten blendest du unter „Spalten“ aus, im Bericht stehen sie ebenfalls.
+
 ## 1.38.2
 
 - Gesamtvermögen: Hat eine Immobilie als Kaufdatum nur ein Jahr, etwa „2015“, bricht die Aktualisierung im Hintergrund nicht mehr ab. Bisher fehlten dadurch die Vermögenssensoren in Home Assistant, und das Add-on konnte ETF-Kurse, Sparplan-Käufe und Monatsstände nicht selbst speichern.
