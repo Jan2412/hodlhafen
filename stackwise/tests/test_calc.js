@@ -470,6 +470,7 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
 
   // Verlauf, auch rückwirkend
   const at = (r, m) => r.find(x => x.month === m), P = () => 50000;
+  ok(["2015", "2015-06", "6.2015", "06/2015", "2015-6"].map(VM.parseMonth).join() === "2015-01,2015-06,2015-06,2015-06,2015-06" && ["", null, "13.2015", "Juni"].every(x => VM.parseMonth(x) === null), "Monatseingabe: auch als Text, sonst abgelehnt");
   const house = { id: "h", type: "immobilie", buyPrice: 300000, buyDate: "2020-01", growth: 0 }, credit = { id: "k", type: "kredit", linkTo: "h", balance: 100000, date: "2026-12", rate: 0, payment: 1000 };
   const E = { items: [{ id: "g", type: "konto", value: 20000 }, house, credit], history: {} }, sE = VM.summary(E, 100000, T, () => 1);
   VM.remember(E, sE, T);

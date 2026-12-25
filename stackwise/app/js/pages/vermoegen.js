@@ -72,7 +72,11 @@
       })]);
     }
     function monthFld(it, key, label) {
-      var inp = h("input", { type: "month", id: "f-" + it.id + "-" + key, value: (it[key] || "").slice(0, 7), onchange: function () { it[key] = inp.value || null; save(); } });
+      var inp = h("input", { type: "month", id: "f-" + it.id + "-" + key, value: V().parseMonth((it[key] || "").slice(0, 7)) || "", onchange: function () {
+        var v = V().parseMonth(inp.value);
+        if (inp.value && !v) { inp.value = V().parseMonth((it[key] || "").slice(0, 7)) || ""; BN.ui.toast("Bitte Monat und Jahr eingeben, etwa 06.2015"); return; }
+        it[key] = v; save();
+      } });
       return h("div", {}, [h("label", { for: inp.id }, [label]), inp]);
     }
     function dayFld(it, key, label) {

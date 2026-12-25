@@ -122,6 +122,12 @@ def slow(q):
 S.quote = slow; S.refresh_wealth(at("2026-12-16T00:30")); S.quote = quote
 ok(get()["items"][0]["value"] == 777 and ids() == ["von-hand", "spp-2026-10", "spp-2026-11", "spp-2026-12"], "Lauf: Eingabe während des Abrufs bleibt", get())
 
+# Immobilie mit unvollständigem oder unlesbarem Kaufdatum hält den Lauf nicht auf
+haus = {"id": "h", "type": "immobilie", "buyPrice": 100000, "buyDate": "2015", "growth": 2}
+ok(abs(VM.property_value(haus, at("2025-01-01")) - 100000 * 1.02 ** 10) < 20 and VM.property_value(dict(haus, buyDate="Juni"), at("2025-01-01")) == 100000, "Immobilie: Kaufdatum nur mit Jahr")
+d0 = fresh(); d0["items"].append(dict(haus)); reset(d0)
+ok(S.refresh_wealth(at("2026-12-16T00:30")) and get()["history"].get("2026-12") and ids() == ["spp-2026-10", "spp-2026-11", "spp-2026-12"], "Lauf: Kaufdatum nur mit Jahr stört nicht", get())
+
 # Ausfälle
 reset(fresh()); down[0] = True
 ok(not S.refresh_wealth(at("2026-12-16T00:30")) and ids() == [], "Ohne Kurse: nicht buchen, bald wiederholen")

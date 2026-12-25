@@ -56,6 +56,12 @@
     var yrs = (today - Date.parse(d.length === 7 ? d + "-01" : d)) / (365.25 * 864e5);
     return yrs > 0 ? v * Math.pow(1 + g, yrs) : v;
   }
+  // Monat aus einer Eingabe: Manche Browser zeigen dafür ein Textfeld. „6.2015“ wird zu „2015-06“, „2015“ zu „2015-01“, null = nicht lesbar
+  function parseMonth(s) {
+    s = String(s || "").trim();
+    var a = s.match(/^(\d{4})(?:-(\d{1,2}))?$/), b = s.match(/^(\d{1,2})[.\/](\d{4})$/), y = a ? a[1] : b && b[2], m = a ? +(a[2] || 1) : b ? +b[1] : 0;
+    return y && m >= 1 && m <= 12 ? y + "-" + (m < 10 ? "0" : "") + m : null;
+  }
   /* ETF mit Buchungen, wie „Bitcoin-Käufe“ bei Bitcoin. it.txs: [{id, date, type: 'buy'|'sell', units, fiat (EUR, Kauf inkl. / Verkauf nach Gebühren), est, plan}].
      Bestand = Buchungen + Anfangsbestand. Der Anfangsbestand ist, was von den eingetragenen Stück am Stand-Tag nach Abzug der Buchungen
      bis dahin übrig bleibt. So zählt nichts doppelt, auch wenn ältere Käufe erst nach und nach nachgetragen werden.
@@ -313,5 +319,5 @@
     });
     return out;
   }
-  BN.vermoegen = { forCalc: forCalc, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, standLog: standLog, stands: stands, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, planRate: planRate, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
+  BN.vermoegen = { forCalc: forCalc, parseMonth: parseMonth, toEur: toEur, data: data, btcInfo: btcInfo, TYPES: TYPES, loan: loan, loanStart: loanStart, loanStep: loanStep, nextPay: nextPay, extraIn: extraIn, monthAdd: monthAdd, monthsBetween: monthsBetween, property: property, savings: savings, standLog: standLog, stands: stands, value: value, summary: summary, remember: remember, series: series, hasTx: hasTx, etfAt: etfAt, etfCurve: etfCurve, propertyAt: propertyAt, etfGain: etfGain, soldOn: soldOn, splitSold: splitSold, planDue: planDue, planRate: planRate, applyHist: applyHist, histFresh: histFresh, dayPrice: dayPrice, standDay: standDay };
 })(typeof window !== "undefined" ? window : globalThis);

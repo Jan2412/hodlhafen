@@ -77,13 +77,23 @@ def loan(it, today):
     return bal
 
 
+def day_start(d):
+    """Beginn eines Datums, auch nur mit Jahr oder Monat („2015“, „2015-06“). None, wenn es nicht lesbar ist."""
+    try:
+        return dt.datetime.fromisoformat(d + {4: "-01-01", 7: "-01"}.get(len(d), "")).replace(tzinfo=dt.timezone.utc)
+    except ValueError:
+        return None
+
+
 def property_value(it, now):
     own = num(it.get("value")) > 0
     v, g = num(it.get("value")) if own else num(it.get("buyPrice")), num(it.get("growth")) / 100
     d = (it.get("date") or it.get("buyDate")) if own else it.get("buyDate")
     if not g or not d:
         return v
-    start = dt.datetime.fromisoformat(d + "-01" if len(d) == 7 else d).replace(tzinfo=dt.timezone.utc)
+    start = day_start(d)
+    if not start:
+        return v
     yrs = (now - start).total_seconds() / (365.25 * 86400)
     return v * (1 + g) ** yrs if yrs > 0 else v
 
