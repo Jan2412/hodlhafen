@@ -60,6 +60,16 @@ const ids = l => (l || []).map(x => x.id).join();
   ok(ids(srv.store.purchases) === "a,b" && srv.store.cur === "CHF" && !("stackwise-offen" in disk), "gespeichert und bestätigt", srv.store);
   p.BN.store.del("cur"); await wait(350); ok(!("cur" in srv.store), "gelöscht");
 
+  // Alter Kurs ist nicht „live“, ältere Pläne bekommen ein Geburtsjahr
+  {
+    const q = (await open(addon({ plans: [{ id: "p", type: "fire", inputs: { age: 40 }, updated: "2026-12-10T10:00:00Z" }, { id: "d", type: "dca", inputs: { rate: 1 } }] }), {})).BN, spot = { USD: 1, EUR: 1, CHF: 1 }, D = { today: new Date() }, h = n => Date.now() / 1000 - n * 3600;
+    q.model = { D, birth: (I, y) => { I.birthYear = y - I.age; } };
+    q.applyMarket({ spot, spotTime: h(0.5) }); ok(D.live && q.priceStand() === "live", "Kurs: halbe Stunde alt ist live");
+    q.applyMarket({ spot, spotTime: h(72) }); ok(!D.live && /^Stand \d+\.\d+\.\d{4}, \d\d:\d\d$/.test(q.priceStand()), "Kurs: drei Tage alt zeigt den Stand", q.priceStand());
+    q.applyMarket({ spot }); ok(D.live, "Kurs: ohne Zeitangabe wie bisher live"); D.spotAt = Date.now() - 3 * 36e5; ok(!q.checkLive(), "Kurs: veraltet auch ohne neue Antwort");
+    ok(q.plans.list("fire")[0].inputs.birthYear === 1986 && !("birthYear" in q.plans.list("dca")[0].inputs), "Pläne: Geburtsjahr aus dem Alter von damals");
+  }
+
   // Seite geschlossen, bevor das Add-on die Änderung hatte
   p.BN.store.set("purchases", [{ id: "a" }, { id: "b" }, { id: "c" }]); p.close(); await wait(350);
   ok(ids(srv.store.purchases) === "a,b", "Änderung kam nicht an");

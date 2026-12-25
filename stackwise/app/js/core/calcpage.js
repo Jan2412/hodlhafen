@@ -132,14 +132,22 @@
 
   // Eingaben aus älteren Versionen auf den heutigen Stand bringen
   function upgrade(cfg, I) { return cfg.calc.upgrade ? cfg.calc.upgrade(I) : I; }
+  // Bis 1.38.0 war statt des Geburtsjahrs das Alter gespeichert, eingetragen im Jahr 2026
+  var AGE_YEAR = 2026;
+  function withBirth(cfg, I) { return "birthYear" in cfg.calc.DEFAULTS ? BN.model.birth(Object.assign({}, I), AGE_YEAR) : I; }
+  // Eingaben mit den Startwerten ergänzen, Alter passend zum Geburtsjahr
+  function filled(cfg, I) {
+    I = Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, I);
+    return "birthYear" in cfg.calc.DEFAULTS ? BN.model.ages(BN.model.birth(I, BN.model.currentYear())) : I;
+  }
   // Ohne geöffneten Plan bekommen laufende Eingaben auch geänderte Voreinstellungen (calc.renew), gespeicherte Pläne rechnen wie bisher
   function current(cfg, I) { return cfg.calc.renew && !BN.store.get("plan:" + cfg.id, null) ? cfg.calc.renew(I) : upgrade(cfg, I); }
 
   function load(cfg) {
-    var I = BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, current(cfg, BN.store.get("in:" + cfg.id, {}))));
+    var I = BN.shared.apply(cfg.id, filled(cfg, withBirth(cfg, current(cfg, BN.store.get("in:" + cfg.id, {})))));
     BN.holding.apply(cfg.id, I);
     var pre = BN.store.get("prefill:" + cfg.id, null);
-    if (pre) { Object.assign(I, pre); BN.store.del("prefill:" + cfg.id); Object.keys(pre).forEach(function (k) { BN.holding.mark(cfg.id, I, k); }); BN.store.set("in:" + cfg.id, I); }
+    if (pre) { BN.model.ages(Object.assign(I, pre)); BN.store.del("prefill:" + cfg.id); Object.keys(pre).forEach(function (k) { BN.holding.mark(cfg.id, I, k); }); BN.store.set("in:" + cfg.id, I); }
     if ("startYear" in I && I.startYear == null) I.startYear = BN.model.currentYear() + 1;
     return I;
   }
@@ -155,7 +163,7 @@
     }
     function set(id, v) {
       if (id === "plFloor") { BN.model.setFloor(v); BN.store.set("pl:floor", BN.model.PL.floor); draw(); return; }
-      S.I[id] = v;
+      S.I[id] = v; BN.model.ages(S.I);
       if (cfg.onInput) S.I = cfg.onInput(S.I, id) || S.I;
       BN.shared.push(cfg.id, id, S.I);
       BN.holding.mark(cfg.id, S.I, id);
@@ -203,7 +211,7 @@
       var plans = BN.plans.list(cfg.id), cur = plans.find(function (p) { return p.id === S.planId; });
       var sel = h("select", { "aria-label": "Gespeicherter Plan", onchange: function () {
         var p = plans.find(function (x) { return x.id === sel.value; });
-        if (p) { S.I = Object.assign({}, cfg.calc.DEFAULTS, upgrade(cfg, p.inputs)); S.planId = p.id; } else S.planId = null;
+        if (p) { S.I = filled(cfg, withBirth(cfg, upgrade(cfg, p.inputs))); S.planId = p.id; } else S.planId = null;
         BN.store.set("plan:" + cfg.id, S.planId); BN.store.set("in:" + cfg.id, S.I); BN.holding.mark(cfg.id, S.I); draw();
       } }, [h("option", { value: "" }, [cur ? "– neuer Plan –" : "Noch nicht gespeichert"])].concat(plans.map(function (p) { return h("option", { value: p.id, selected: p.id === S.planId }, [p.name]); })));
       var b = [];
@@ -329,7 +337,7 @@
     function inputsBlock(I, hero) {
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Weitere Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
-        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.holding.reset(cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}))); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
+        h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.holding.reset(cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, filled(cfg, {}))); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
       var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom" && (k !== "ownReturn" || S.I.model === "own"); });
       // Werte aus einem geöffneten Plan können abweichen; dann nicht behaupten, sie wären gemeinsam
       var sv = BN.shared.values();

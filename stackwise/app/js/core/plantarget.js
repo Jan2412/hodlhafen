@@ -35,7 +35,7 @@
      Rückgabe { type, start, end, cur, startBtc, months:[{month, btc, deposit, bought, price}], note, rate } */
   function target(plan, opts) {
     opts = opts || {};
-    var type = plan.type, K = BN.calc && BN.calc[type] || {}, I = Object.assign({}, K.DEFAULTS, K.upgrade ? K.upgrade(plan.inputs) : plan.inputs), cur = I.cur || "EUR";
+    var type = plan.type, K = BN.calc && BN.calc[type] || {}, I = BN.model.ages(Object.assign({}, K.DEFAULTS, K.upgrade ? K.upgrade(plan.inputs) : plan.inputs)), cur = I.cur || "EUR";
     var start = opts.start || defaultStart(plan), out = { type: type, start: start, cur: cur, months: [], note: null };
     if (type === "dca") {
       var C = BN.calc.dca, p = parse(start);
@@ -199,7 +199,7 @@
      Entnahmeplan: wie lange reicht der Bestand? BBD: höchster LTV und Margin-Call-Jahr mit dem Ist-Bestand. */
   function goal(plan, T, C) {
     if (!C || !C.last || !T.months.length) return null;
-    var K = BN.calc && BN.calc[plan.type] || {}, I = Object.assign({}, K.DEFAULTS, K.upgrade ? K.upgrade(plan.inputs || {}) : plan.inputs || {});
+    var K = BN.calc && BN.calc[plan.type] || {}, I = BN.model.ages(Object.assign({}, K.DEFAULTS, K.upgrade ? K.upgrade(plan.inputs || {}) : plan.inputs || {}));
     var diff = C.ist - C.soll;
     if (plan.type === "entnahme") {
       var r = BN.calc.entnahme.run(Object.assign({}, I, { btc: Math.max(0, (+I.btc || 0) + diff), tranchesOn: false }));

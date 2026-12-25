@@ -28,6 +28,11 @@
   function fx(cur) { cur = cur || "EUR"; return D.spot.USD ? D.spot[cur] / D.spot.USD : 1; }
   function currentYear() { return D.today.getUTCFullYear(); }
   function todayDay() { return daysSince(D.today.getTime()); }
+  /* Geburtsjahr statt Alter speichern, damit das Alter mit den Jahren mitwächst. ages setzt das Alter aus dem Geburtsjahr,
+     birth ergänzt das Geburtsjahr in älteren Eingaben; year = Jahr, in dem das Alter eingetragen wurde. */
+  var AGES = { birthYear: "age", partnerBirthYear: "partnerAge" };
+  function ages(I) { for (var b in AGES) if (+I[b] > 0) I[AGES[b]] = currentYear() - I[b]; return I; }
+  function birth(I, year) { for (var b in AGES) if (I[b] == null && I[AGES[b]] != null) I[b] = year - I[AGES[b]]; return I; }
 
   // Historischer USD-Kurs an Tag d (log-lineare Interpolation)
   function histUSD(d) {
@@ -51,6 +56,10 @@
   var CYCLE_DECAY = { Bull: 0.9594, Peak: 0.9702, Korrektur: 0.9579, Erholung: 0.9639 };
   function phase(year) { return PHASES[(((year - 2028) % 4) + 4) % 4]; }
 
+  /* Zyklus, nächster 1. Januar: Ein Jahr vorher gilt der Modellkurs, im letzten Monat der heutige Kurs, dazwischen ein gleitender Übergang.
+     So springt der Kurs eines Jahres nicht, wenn es zum nächsten Jahr wird. Rückgabe: Gewicht des Modellkurses, 0 bis 1. */
+  function startWeight(year) { return Math.max(0, Math.min(1, (jan1(year) - todayDay() - 31) / 334)); }
+
   /* Kursmodell-Optionen:
      model: 'cycle' | 'median' | 'floor' | 'own' (heutiger Kurs, der jedes Jahr um own % steigt)
      own (nur für 'own'): Rendite in % im Jahr, ohne Angabe OWN_DEFAULT
@@ -70,15 +79,15 @@
     else if (opt.model === "median") p = fair;
     else if (opt.model === "floor") p = fair * PL.floor;
     else if (opt.model === "own") p = D.spot.USD * ownFactor(opt.own, jan1(year) - todayDay());
-    else if (year === cy + 1) p = D.spot.USD;                // Zyklus: erstes Projektionsjahr = Kurs zum Start
     else {
       var ph = phase(year), m = CYCLE_M[ph] * Math.pow(CYCLE_DECAY[ph], year - 2028);
       if (c && c.peakAdj && ph === "Peak") m += Math.log(1 + c.peakAdj);
       p = fair * Math.exp(m);
       if (c && ph === "Korrektur") {
         if (c.correction === "floor") p = fair * PL.floor;
-        else if (c.correction === "drop") p = priceUSD(year - 1, opt) / (c.factor || 1) * (1 - (c.dropPct || 70) / 100);
+        else if (c.correction === "drop") p = priceUSD(year - 1, opt) / (year - 1 > cy ? c.factor || 1 : 1) * (1 - (c.dropPct || 70) / 100);
       }
+      if (year === cy + 1) { var w = startWeight(year); p = Math.pow(D.spot.USD, 1 - w) * Math.pow(p, w); }
     }
     if (c && c.factor && c.factor !== 1 && year > cy) p *= c.factor;
     if (opt.crashes && opt.crashes.length) p *= crashFactor(year, opt.crashes, p, opt);
@@ -121,7 +130,7 @@
   function fairToday(cur) { return fairUSD(todayDay()) * fx(cur); }
 
   BN.model = {
-    PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
+    PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay, ages: ages, birth: birth,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
     priceUSD: priceUSD, price: price, perYear: perYear, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,

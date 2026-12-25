@@ -30,7 +30,7 @@ except Exception:  # pragma: no cover
 
 import vermoegen as VM
 
-VERSION = "1.38.0"
+VERSION = "1.38.1"
 
 
 def env(name, default=""):
@@ -1204,8 +1204,9 @@ def news(prompt, max_tokens=2000, limit=30000):
 # Schlagzeilen werden archiviert (45 Tage), die KI bündelt sie zu Ereignissen mit Richtung und Einfluss.
 # Ereignisse bleiben dauerhaft im Archiv (live_events.json), damit Stackwise ab Installation eine eigene Chronik aufbaut.
 LIVE_LOCK = threading.Lock()
-LIVE_STATE = {"running": False, "error": None}
+LIVE_STATE = {"running": False, "error": None, "failed": 0}   # failed = Zeit des letzten Fehlers
 LIVE_TTL = 60 * 60
+LIVE_RETRY = 30 * 60   # nach einem Fehler so lange nicht von selbst neu versuchen, jeder Versuch kostet eine KI-Anfrage
 PRICE_CACHE = {}
 RANGES = {"24h": (900, 96, "15m"), "7d": (3600, 168, "1h"), "30d": (4 * 3600, 180, "4h")}
 LIVE_LEVELS = ("Deutlich schwächer", "Leicht schwächer", "Seitwärts", "Leicht fester", "Deutlich fester")
@@ -1379,9 +1380,9 @@ def run_live_analysis():
                 arc_e.append(e)
         arc_e.sort(key=lambda e: e["time"])
         save_json("live_events.json", arc_e[-5000:])
-        LIVE_STATE["error"] = None
+        LIVE_STATE["error"], LIVE_STATE["failed"] = None, 0
     except Exception as e:
-        LIVE_STATE["error"] = str(e)
+        LIVE_STATE["error"], LIVE_STATE["failed"] = str(e), time.time()
         log("Live-Analyse:", e)
     finally:
         LIVE_STATE["running"] = False
@@ -1392,7 +1393,8 @@ def live_payload(rng, force=False):
     cur = load_json("live.json", None)
     stale = not cur or time.time() - (ms_of(cur.get("time", "")) or 0) / 1000 > LIVE_TTL
     with LIVE_LOCK:
-        if ai_ready() and (stale or force) and not LIVE_STATE["running"]:
+        wait = time.time() - LIVE_STATE["failed"] < LIVE_RETRY
+        if ai_ready() and (force or (stale and not wait)) and not LIVE_STATE["running"]:
             LIVE_STATE["running"] = True
             threading.Thread(target=run_live_analysis, daemon=True).start()
     pts = prices(rng)

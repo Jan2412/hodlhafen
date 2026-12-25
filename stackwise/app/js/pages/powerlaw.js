@@ -53,7 +53,7 @@
           "<p>Das Modell ist eine Beschreibung der Vergangenheit (rund 15 Jahre Daten), kein Naturgesetz. Je weiter in die Zukunft, desto unsicherer.</p>" })])
       ]));
       el.appendChild(BN.ui.kpis([
-        { label: "Kurs heute", value: F().money(spotU * fx), sub: m.D.live ? "live" : "Stand " + m.D.today.toLocaleDateString("de-DE") },
+        { label: "Kurs heute", value: F().money(spotU * fx), sub: BN.priceStand() },
         { label: "Fair Value heute", value: F().money(fairT * fx), sub: "Power Law, Exponent 5,592" },
         { label: "Boden heute", value: F().money(fairT * m.PL.floor * fx), sub: m.floorTxt() + " Fair Value" },
         { label: "Oberes Band heute", value: F().money(fairT * m.PL.cap * fx), sub: "4 × Fair Value (Grenze der Simulation)" },

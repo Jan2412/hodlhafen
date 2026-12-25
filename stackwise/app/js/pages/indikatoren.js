@@ -173,7 +173,7 @@
           BN.ui.kpis([
             { label: "Gesamtsignal", value: BN.fmt.num(t.total, 2) + " / 5", sub: t.level.label, tone: t.level.tone },
             { label: "Günstig", value: t.favorable + " von 6", sub: "Indikatoren mit 4–5 Punkten" },
-            { label: "Stand", value: BN.model.D.today.toLocaleDateString("de-DE"), sub: BN.model.D.live ? "Kurs live, Rest Snapshot" : "Snapshot" }
+            { label: "Stand", value: BN.model.D.today.toLocaleDateString("de-DE"), sub: BN.model.D.live ? "Kurs live, Rest Snapshot" : BN.model.D.spotAt ? "Kurs: " + BN.priceStand() : "Snapshot" }
           ]),
           h("p", {}, [h("a", { class: "btn", href: "#profis" }, ["Indikatoren für Profis →"])])])
       ]));

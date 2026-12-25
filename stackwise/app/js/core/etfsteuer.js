@@ -120,13 +120,15 @@
     var good = pos.filter(function (p) { return p.ok; }), ys = good.reduce(function (a, p) { return a.concat(Object.keys(p.years).map(Number)); }, [cy]);
     var rows = [], carry = 0;
     for (var y = Math.max(2018, Math.min.apply(null, ys)); y <= cy + 1; y++) {
-      var r = { year: y, dist: 0, vp: 0, gain: 0, taxable: 0, est: false, noPrice: false, noCost: 0, planned: y > cy };
+      var r = { year: y, dist: 0, vp: 0, gain: 0, taxable: 0, est: false, noPrice: false, noCost: 0, planned: y > cy }, v = { year: y - 1, vp: 0, taxable: 0, est: false, due: dueDate(y - 1) };
       good.forEach(function (p) {
         var a = p.years[y], b = p.years[y - 1], k = 1 - p.free;
         if (a) { r.dist += a.dist; r.gain += a.gain; r.taxable += (a.dist + a.gain) * k; r.noCost += a.noCost; if (a.est && (a.dist || a.gain)) r.est = true; }
-        if (b) { r.vp += b.vp; r.taxable += b.vp * k; if (b.est && b.vp) r.est = true; if (b.noPrice) r.noPrice = true; if (b.noBase) r.noBase = true; }
+        if (b) { r.vp += b.vp; r.taxable += b.vp * k; v.taxable += b.vp * k; if (b.est && b.vp) r.est = v.est = true; if (b.noPrice) r.noPrice = true; if (b.noBase) r.noBase = true; }
       });
       r.allowance = Math.max(0, allowance(y, joint) - other); r.carryIn = carry;
+      // Vorabpauschale des Vorjahres für sich: Sie zählt am ersten Werktag, also vor allen anderen Erträgen des Jahres
+      v.vp = r.vp; v.noPrice = r.noPrice; v.noBase = !!r.noBase; v.lossUsed = Math.min(carry, v.taxable); v.used = Math.min(r.allowance, v.taxable - v.lossUsed); v.tax = (v.taxable - v.lossUsed - v.used) * rt; r.advance = v;
       if (r.taxable < 0) { carry -= r.taxable; r.lossUsed = 0; r.used = 0; r.base = 0; }
       else { r.lossUsed = Math.min(carry, r.taxable); carry -= r.lossUsed; r.used = Math.min(r.allowance, r.taxable - r.lossUsed); r.base = r.taxable - r.lossUsed - r.used; }
       r.carryOut = carry; r.left = r.allowance - r.used; r.tax = r.base * rt; rows.push(r);

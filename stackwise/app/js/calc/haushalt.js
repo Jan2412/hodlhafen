@@ -5,11 +5,11 @@
   var BN = root.BN = root.BN || {}; BN.calc = BN.calc || {};
 
   var DEFAULTS = {
-    age: 45, btc: 0.03, btcSave: 50, btcBasis: 0,
+    age: 45, birthYear: null, btc: 0.03, btcSave: 50, btcBasis: 0,
     etf: 120000, etfSave: 300, etfReturn: 5, other: 0, otherReturn: 2, saveIncrease: 0,
     rent: 650, rentIndex: true,
     pension1: 1400, pensionAge1: 67, pensionIndex: true,
-    partner: false, partnerAge: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67,   // partnerAge null = so alt wie du
+    partner: false, partnerAge: null, partnerBirthYear: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67,   // partnerAge null = so alt wie du; ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", ownReturn: 8, cur: "EUR", inflation: 2,
     taxIncome: 0, taxEtf: 0, taxBtc: 0,
@@ -27,7 +27,7 @@
     if (D.partner) {
       I = Object.assign({}, OLD, I);
       if (D.partnerRetire != null) I.retireAge = Math.max(+D.retireAge, +D.age + (D.partnerRetire - D.partnerAge));
-    } else for (var k in OLD) if (I[k] === OLD[k]) I[k] = DEFAULTS[k];   // nie mit Partner gerechnet: Beispielwerte weg
+    } else for (var k in OLD) if (I[k] === OLD[k]) { I[k] = DEFAULTS[k]; if (k === "partnerAge") I.partnerBirthYear = null; }   // nie mit Partner gerechnet: Beispielwerte weg
     return I;
   }
 
@@ -44,7 +44,7 @@
   }
 
   function run(inp, priceOverride) {
-    var m = BN.model, I = Object.assign({}, DEFAULTS, upgrade(inp));
+    var m = BN.model, I = m.ages(Object.assign({}, DEFAULTS, upgrade(inp)));
     if (I.partnerAge == null) I.partnerAge = I.age;
     var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
     var opt = { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
@@ -146,5 +146,5 @@
     };
   }
 
-  BN.calc.haushalt = { DEFAULTS: DEFAULTS, run: run, draw: draw, upgrade: upgrade };
+  BN.calc.haushalt = { restMonths: restMonths, DEFAULTS: DEFAULTS, run: run, draw: draw, upgrade: upgrade };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -228,7 +228,7 @@
       if (a.summary) lage.appendChild(h("p", { class: "lv-sum" }, [a.summary]));
     } else lage.appendChild(h("p", {}, [d.running ? "Die KI liest gerade die Meldungen der letzten Tage und bündelt sie zu Ereignissen. Das dauert etwa eine Minute." :
       d.ai ? "Noch keine Analyse vorhanden." : "Für die Analyse brauchst du einen KI-Anbieter mit Schlüssel in den Add-on-Einstellungen (Gemini und Groq haben ein kostenloses Kontingent). Kurs und Schlagzeilen siehst du trotzdem."]));
-    if (d.error && !d.running) lage.appendChild(h("p", { class: "note" }, ["Letzte Analyse hat nicht geklappt: " + d.error]));
+    if (d.error && !d.running) lage.appendChild(h("p", { class: "note" }, ["Letzte Analyse hat nicht geklappt: " + d.error + (/[.!?]$/.test(d.error) ? "" : ".") + " Der nächste Versuch startet frühestens nach einer halben Stunde oder mit „Neu analysieren“."]));
     wrap.appendChild(lage);
 
     // Diagramm mit Ereignissen
