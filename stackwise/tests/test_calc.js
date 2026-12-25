@@ -665,6 +665,17 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(eq(P.avgBuy([{ type: "buy", date: "2026-01-05", fiat: 600 }, { type: "buy", date: "2025-12-23", fiat: 999 }, { type: "sell", date: "2026-02-01", fiat: 50 }, { type: "buy", date: "2026-12-23", fiat: 600, cur: "EUR" }], T), 100), "Ausblick: Schnitt der Käufe aus zwölf Monaten");
 }
 
+// ---------------------------------------------------------------- Angenommene Rendite je Kursmodell
+{
+  const cy = m.currentYear(), end = cy + 20, yrs = (m.jan1(end) - m.todayDay()) / 365.25;
+  m.MODELS.concat([{ id: "cycle", custom: { factor: 0.8 } }]).forEach(x => {
+    const o = { model: x.id, custom: x.custom }, r = m.perYear(end, o);
+    near(m.D.spot.USD * Math.pow(1 + r / 100, yrs), m.priceUSD(end, o), 1e-9, "Rendite im Jahr führt zum Modellkurs: " + x.id);
+  });
+  ok(m.perYear(end, { model: "median" }) > m.perYear(end, { model: "floor" }), "Rendite: Median über unterem Band");
+  ok(m.perYear(cy, {}) === null && m.perYear(cy - 3, {}) === null, "Rendite: ohne Angabe unter einem Jahr und in der Vergangenheit");
+}
+
 // ---------------------------------------------------------------- Mein Plan
 {
   const A = BN.anlageplan, VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), last = a => a[a.length - 1];

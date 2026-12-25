@@ -53,7 +53,7 @@
           "<p><b>Immobilie (Eigenkapital-Sicht)</b>: Gekauft wird sofort zu Beginn, auch ohne Eigenkapital. Das Darlehen (" + F().num(I.immoRate, 1) + " % Zins) ist so groß, dass die Monatsrate gleich der Sparrate ist und es bis zum Ende genau getilgt wird; Kaufpreis = Startkapital + Darlehen. Der Wert ist der Objektwert (" + F().num(I.immoGrowth, 1) + " % Wertsteigerung p. a.) minus Restschuld. Vereinfacht: Miete bzw. gesparte Miete deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern. Ohne Eigenkapital verlangen Banken oft einen höheren Zins, den kannst du unter „Erweitert“ anpassen.</p>" +
           "<p>Steuern auf Erträge und Auszahlungen sind nicht berücksichtigt. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
       ]));
-      el.appendChild(inputs(cur));
+      el.appendChild(inputs(cur, R.endYear));
       if (!R.paths.length) { el.appendChild(h("p", { class: "note" }, ["Wähle mindestens einen Pfad aus."])); return; }
       el.appendChild(result(R, cur));
       el.appendChild(chartCard(R));
@@ -61,9 +61,9 @@
       el.appendChild(h("p", { class: "disc" }, ["Projektion, keine Prognose. Renditen und Förderregeln sind vereinfachte Annahmen (Stand 2025/26), keine Anlage-, Steuer- oder Rechtsberatung."]));
     }
 
-    function inputs(cur) {
+    function inputs(cur, endYear) {
       var allowed = A().COUNTRY_PATHS[I.country] || A().COUNTRY_PATHS.other, P = A().PRODUCTS;
-      var yrsPreset = [10, 20, 30].indexOf(+I.years) >= 0;
+      var mf = BN.ui.modelField(endYear), yrsPreset = [10, 20, 30].indexOf(+I.years) >= 0;
       var card = h("section", { class: "card vg-in" }, [
         h("p", { class: "sentence" }, ["Ich spare ", fld({ id: "rate", type: "money", label: "Sparrate pro Monat", min: 0, inline: true }), " im Monat für ",
           fld({ id: "years", type: "num", label: "Jahre", min: 1, max: 50, inline: true, suffix: "Jahre" }), "."]),
@@ -72,7 +72,7 @@
           h("div", { class: "seg small", role: "group", "aria-label": "Dauer" }, [10, 20, 30].map(function (y) { return h("button", { type: "button", class: +I.years === y ? "on" : "", onclick: function () { set("years", y); } }, [y + " J"]); })
             .concat(yrsPreset ? [] : [h("button", { type: "button", class: "on" }, [I.years + " J"])])),
           h("label", { for: "f-country" }, ["Land"]), fld({ id: "country", type: "select", label: "Land", options: COUNTRIES })]),
-        h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Kursmodell Bitcoin"]), fld({ id: "model", type: "seg", label: "Kursmodell", options: BN.model.MODELS.map(function (m) { return { v: m.id, l: m.label }; }) })]),
+        h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Kursmodell Bitcoin"]), fld(mf), mf.note ? h("small", { class: "mut" }, [mf.note]) : null]),
         h("div", { class: "vg-line" }, [fld({ id: "floorOnly", type: "check", text: "Bitcoin nur am unteren Band" }), fld({ id: "real", type: "check", text: "Real rechnen (Inflation " + F().num(+I.inflation, 1) + " %)" })]),
         h("div", { class: "chips", role: "group", "aria-label": "Pfade" }, allowed.map(function (id) {
           var on = I.paths.indexOf(id) >= 0;

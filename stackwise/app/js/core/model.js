@@ -101,6 +101,12 @@
   }
 
   function price(year, opt, cur) { return priceUSD(year, opt) * fx(cur || (opt && opt.cur) || "EUR"); }
+  /* Mittlere Veränderung des Kurses im Jahr in %, von heute bis zum 1.1. des Jahres year. null, wenn bis dahin weniger als ein Jahr bleibt:
+     Der Weg vom heutigen Kurs zum Modellkurs ergäbe dann hochgerechnet unsinnige Werte. */
+  function perYear(year, opt) {
+    var yrs = (jan1(year) - todayDay()) / 365.25;
+    return yrs >= 1 ? (Math.pow(priceUSD(year, opt) / D.spot.USD, 1 / yrs) - 1) * 100 : null;
+  }
   function fair(year, cur) { return fairUSD(jan1(year)) * fx(cur); }
   function floorPrice(year, cur) { return fair(year, cur) * PL.floor; }
   function series(y0, y1, opt, cur) { var o = []; for (var y = y0; y <= y1; y++) o.push(price(y, opt, cur)); return o; }
@@ -111,7 +117,7 @@
   BN.model = {
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
-    priceUSD: priceUSD, price: price, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    priceUSD: priceUSD, price: price, perYear: perYear, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
     MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }],
     TEMPLATES: {

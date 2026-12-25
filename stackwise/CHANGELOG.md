@@ -1,3 +1,8 @@
+## 1.37.0
+
+- Alle Rechner und der Altersvorsorge-Vergleich: Unter jedem Kursmodell steht jetzt, welche Rendite es für Bitcoin annimmt, im Schnitt pro Jahr von heute bis zum Ende deines Plans. Rechnest du mit eigenen Kursannahmen, sind sie eingerechnet.
+- Gesamtvermögen, Ausblick: Auch „Kurs wie heute“, „Unteres Band“ und „Median“ zeigen die angenommene Rendite direkt an der Auswahl. An den Berechnungen ändert sich nichts.
+
 ## 1.36.0
 
 - Mein Plan: Deine Töpfe stehen nur noch in einer Liste, der laufende Monat ganz oben. Jede Zeile zeigt, was diesen Monat schon eingezahlt ist, den Stand und das Ziel. Antippen öffnet den Topf zum Ändern und zum Eintragen einer Einzahlung. Spätere Änderungen und frühere Monate stehen eingeklappt darunter. Deine Töpfe, Aufgaben und Notizen bleiben unverändert.
