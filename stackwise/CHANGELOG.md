@@ -1,3 +1,8 @@
+## 1.39.1
+
+- ETF-Steuer: Liefert die Kursquelle einmal keine früheren Kurse, versucht Stackwise es beim nächsten Öffnen wieder. Bisher galt der leere Verlauf für den ganzen Monat, und der Kurs vom Jahresanfang fehlte so lange. Eine leere Antwort löscht auch keine Kurse mehr, die schon da sind.
+- Fehlt der Kurs vom Jahresanfang, steht oben jetzt, um welchen ETF es geht, oder dass die Kurse gerade noch geholt werden.
+
 ## 1.39.0
 
 - Alle Rechner und der Altersvorsorge-Vergleich: Die Tabelle hat eine neue Spalte „BTC-Rendite“. Sie zeigt für jedes Jahr, um wie viel Prozent der Bitcoin-Kurs laut Kursmodell zum Vorjahr steigt oder fällt, auch mit eigener Rendite und eigenen Kursannahmen.

@@ -158,7 +158,8 @@
   function applyHist(it, q, today, fxToEur) {
     var ks = Object.keys(q.prices || {}).sort(), p = {}, y = {};
     ks.forEach(function (d) { var v = q.prices[d], k = d.slice(0, 4); p[d.slice(0, 7)] = v; if (!y[k]) y[k] = { d: d, a: v }; y[k].z = v; });
-    it.hist = Object.assign({}, it.hist, { month: ym(today), ref: q.ref || null, early: q.early || null, p: p, y: y, d: q.dividends || {} });
+    if (ks.length || !Object.keys((it.hist || {}).y || {}).length)   // eine leere Antwort ersetzt keine vorhandenen Kurse
+      it.hist = Object.assign({}, it.hist, { month: ym(today), ref: q.ref || null, early: q.early || null, p: p, y: y, d: q.dividends || {} });
     var own = (q.early && q.early.to) || "", days = { cur: q.cur, ref: q.ref || null, own: own, list: ks.map(function (d) { return [d, q.prices[d]]; }) }, n = 0;
     if (ks.length && !q.ref) (it.txs || []).forEach(function (t) {
       if (!t.est || !t.plan || t.type === "sell" || !(+t.fiat > 0) || t.date < own) return;
@@ -192,7 +193,7 @@
     var cur = it.date ? [{ date: standDay(it, today), value: +it.value || 0, rate: +it.rate || 0, credit: it.credit, tax: it.tax }] : [];
     return (it.stands || []).filter(function (s) { return !cur.length || s.date !== cur[0].date; }).concat(cur).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
-  function histFresh(it, today) { return !!it.hist && it.hist.month === ym(today) && !!it.hist.y; }
+  function histFresh(it, today) { return !!it.hist && it.hist.month === ym(today) && Object.keys(it.hist.y || {}).length > 0; }
   function value(it, today, fxToEur) {
     if (hasTx(it)) return etfAt(it, isoDay(today), today, fxToEur).value;
     if (it.type === "kredit") return loan(it, today).now;
