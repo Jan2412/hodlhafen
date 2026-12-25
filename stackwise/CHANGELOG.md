@@ -1,3 +1,8 @@
+## 1.38.2
+
+- Gesamtvermögen: Hat eine Immobilie als Kaufdatum nur ein Jahr, etwa „2015“, bricht die Aktualisierung im Hintergrund nicht mehr ab. Bisher fehlten dadurch die Vermögenssensoren in Home Assistant, und das Add-on konnte ETF-Kurse, Sparplan-Käufe und Monatsstände nicht selbst speichern.
+- Monatsfelder im Gesamtvermögen verstehen jetzt auch Eingaben wie „6.2015“ oder „2015“, wenn der Browser dafür nur ein Textfeld zeigt.
+
 ## 1.38.1
 
 - Kursmodell „4-Jahres-Zyklus“: An Neujahr springt der Kurs nicht mehr. Bisher galt für den jeweils nächsten 1. Januar der heutige Kurs, am 1. Januar 2027 wäre der Kurs für 2028 dadurch von rund 171.000 € auf 43.600 € gefallen und mit ihm die Ergebnisse der Rechner. Jetzt geht der Kurs des nächsten Jahres übers Jahr gleitend vom Modell zum heutigen Kurs über. Bis Ende Dezember 2026 bleiben die Kurse wie bisher.
