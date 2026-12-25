@@ -168,9 +168,12 @@
     tableNote: "Entnahme-Zellen lassen sich anklicken und für einzelne Jahre ändern (leer = zurücksetzen).",
     columns: function (r, I, set) {
       var ltvCls = function (v) { return v >= I.liq / 100 ? "c-bad" : v >= I.mc / 100 ? "c-warn" : v >= I.mc / 100 - 0.1 ? "c-tight" : "c-good"; };
+      var parts = function (x) { return [[x.collateral, null], [-x.debt, +I.rate || 0]]; }; parts.note = "Bitcoin abzüglich Schulden, die Kreditzinsen sind abgezogen. Ein Strich steht auch da, wenn die Schulden höher sind als der Bitcoin-Wert";
       return [
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (I.model === "cycle" ? " · " + x.phase : ""); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); } },
+        BN.returnColumn(I),
+        BN.wealthColumn(I, r.rows, parts),
         { id: "btc", label: "BTC", fmt: function (x) { return F.num(x.btc, 4); }, def: false },
         { id: "collateral", label: "Sicherheit", fmt: function (x) { return F.money(x.collateral); } },
         { id: "ltv", label: "LTV", fmt: function (x) { return F.pct(x.ltv); }, cls: function (x) { return ltvCls(x.ltv); } },

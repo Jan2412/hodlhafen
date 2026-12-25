@@ -205,8 +205,10 @@
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (x.year === r.exitYear ? " · Ausstieg" : I.model === "cycle" ? " · " + x.phase : ""); } },
         { id: "age", label: "Alter", fmt: function (x) { return String(x.age); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); } },
+        BN.returnColumn(I)
+      ].concat(usesEtf(I) ? [BN.wealthColumn(I, r.rows, function (x) { return [[x.btcValue, null], [x.etfValue, +I.etfReturn || 0]]; })] : [], [   // ohne ETF wäre sie gleich der BTC-Rendite
         { id: "saved", label: r.totals.savedEtf > 0 ? "Gespart Bitcoin" : "Gespart", fmt: function (x) { return x.saved ? F.money(x.saved) : "–"; } }
-      ].concat(r.totals.savedEtf > 0 ? [{ id: "savedEtf", label: "Gespart ETF", fmt: function (x) { return x.savedEtf ? F.money(x.savedEtf) : "–"; } }] : [], [
+      ], r.totals.savedEtf > 0 ? [{ id: "savedEtf", label: "Gespart ETF", fmt: function (x) { return x.savedEtf ? F.money(x.savedEtf) : "–"; } }] : [], [
         { id: "need", label: "Bedarf", fmt: function (x) { return x.need ? F.money(x.need) : "–"; }, def: false },
         { id: "loan", label: "davon Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
         { id: "target", label: "Entnahme netto (Soll)", fmt: function (x) { return x.target ? F.money(x.target) : "–"; }, def: false },

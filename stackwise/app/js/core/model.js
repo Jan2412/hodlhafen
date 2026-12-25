@@ -122,6 +122,13 @@
     var yrs = (jan1(year) - todayDay()) / 365.25;
     return yrs >= 1 ? (Math.pow(priceUSD(year, opt) / D.spot.USD, 1 / yrs) - 1) * 100 : null;
   }
+  /* Veränderung des Kurses in % vom 1.1. des Vorjahres bis zum 1.1. des Jahres year. null im laufenden und im nächsten Jahr:
+     Dort steht der heutige Kurs, bis zum oder ab dem 1.1. ist es kein volles Jahr. */
+  function yearChange(year, opt) {
+    var cy = currentYear(); if (year === cy || year === cy + 1) return null;
+    var a = priceUSD(year - 1, opt), b = priceUSD(year, opt);
+    return a > 0 ? (b / a - 1) * 100 : null;
+  }
   function fair(year, cur) { return fairUSD(jan1(year)) * fx(cur); }
   function floorPrice(year, cur) { return fair(year, cur) * PL.floor; }
   function series(y0, y1, opt, cur) { var o = []; for (var y = y0; y <= y1; y++) o.push(price(y, opt, cur)); return o; }
@@ -132,7 +139,7 @@
   BN.model = {
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay, ages: ages, birth: birth,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
-    priceUSD: priceUSD, price: price, perYear: perYear, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
     MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }, { id: "own", label: "Eigene Rendite" }],
     label: function (id, own) {   // Name des Kursmodells für Texte, bei „Eigene Rendite“ samt Wert

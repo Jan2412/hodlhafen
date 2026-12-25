@@ -179,10 +179,13 @@
     },
     rowClass: function (x) { return x.gap > 0 ? "c-bad" : ""; },
     columns: function (r, I) {
+      var parts = function (x) { return [[x.btcValue, null], [x.etfValue - x.othValue, +I.etfReturn || 0], [x.othValue, +I.otherReturn || 0]]; }; parts.note = "Bitcoin, ETF und weitere Anlagen zusammen";
       return [
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (x.retired ? "" : " · spart"); } },
         { id: "age", label: "Alter", fmt: function (x) { return x.age + (x.age2 != null ? " / " + x.age2 : ""); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); }, def: false },
+        BN.returnColumn(I),
+        BN.wealthColumn(I, r.rows, parts),
         { id: "need", label: "Bedarf", fmt: function (x) { return F.money(x.need); } },
         { id: "loan", label: "davon Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
         { id: "p1", label: "Rente (du)", fmt: function (x) { return F.money(x.p1); } },

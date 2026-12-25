@@ -140,6 +140,7 @@
       return [
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (I.model === "cycle" ? " · " + x.phase : ""); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); } },
+        BN.returnColumn(I),
         { id: "portfolio", label: "Portfolio", fmt: function (x) { return F.money(x.portfolio); } },
         { id: "need", label: "Bedarf", fmt: function (x) { return F.money(x.need); }, def: false },
         { id: "gross", label: "Brutto", fmt: function (x) { return F.money(x.gross); } },

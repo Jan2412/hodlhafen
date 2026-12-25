@@ -723,6 +723,32 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(m.label("own", 7.5).includes("7,5") && m.label("floor") === "Unteres Band", "Name des Kursmodells", m.label("own", 7.5));
 }
 
+// ---------------------------------------------------------------- Rendite Jahr für Jahr
+{
+  const cy = m.currentYear(), o = { model: "own", own: 8 };
+  near(m.yearChange(cy + 5, o), 8, 1e-2, "Rendite zum Vorjahr: eigene Rendite");
+  ok(m.yearChange(cy, o) === null && m.yearChange(cy + 1, o) === null, "Rendite zum Vorjahr: nur volle Jahre");
+  near(m.yearChange(cy + 4, { model: "cycle", crashes: [{ year: cy + 4, depth: 0.75, recovery: 4 }] }), -75, 1e-9, "Rendite zum Vorjahr: Crash");
+  near(m.yearChange(cy - 2), (m.histUSD(m.jan1(cy - 2)) / m.histUSD(m.jan1(cy - 3)) - 1) * 100, 1e-12, "Rendite zum Vorjahr: echte Kurse in der Vergangenheit");
+  // Produkt der Jahre = Kurs am Ende, und jede Zeile passt zum Kurs in der Tabelle
+  const rows = BN.calc.bbd.run(Object.assign({}, BN.calc.bbd.DEFAULTS, { model: "median" })).rows;
+  ok(rows.slice(1).every((r, i) => r.year <= cy + 1 || Math.abs(r.price / rows[i].price - 1 - m.yearChange(r.year, { model: "median" }) / 100) < 1e-9), "Rendite zum Vorjahr passt zur Kursspalte");
+  // Ohne Ein- und Auszahlungen ist die Vermögensrendite genau die Veränderung des Vermögens
+  const R = BN.rowReturn, C = BN.calc, chk = (name, r, val, parts, from, end) => {
+    const list = r.rows.filter((x, i) => i && x.year >= from);
+    ok(list.length > 3 && list.every(x => Math.abs(val(x) / val(r.rows[r.rows.indexOf(x) - 1]) - 1 - R.wealth(r.input, r.rows, x, parts, end) / 100) < 1e-9), "Vermögensrendite: " + name);
+  };
+  const H = C.haushalt.run(Object.assign({}, C.haushalt.DEFAULTS, { partner: false, btc: 1, etf: 50000, other: 20000, otherReturn: 1, etfReturn: 6, etfSave: 0, btcSave: 0, model: "median" }));
+  chk("Haushaltsplan", { input: H.input, rows: H.rows.filter(x => !x.retired) }, x => x.wealth, x => [[x.btcValue, null], [x.etfValue - x.othValue, 6], [x.othValue, 1]], cy + 2);
+  const D = C.dca.run(Object.assign({}, C.dca.DEFAULTS, { startBtc: 1, etf: 40000, etfReturn: 5, rate: 0, etfSave: 0, startAmount: 0, startYear: cy + 1, startMonth: 1, years: 8 }));
+  chk("Sparplan-Rechner", D, x => x.total, x => [[x.value, null], [x.etf, 5]], cy + 2, true);
+  const B = C.bbd.run(Object.assign({}, C.bbd.DEFAULTS, { events: [{ type: "pause", year: cy + 2, to: cy + 30 }], wealthTax: false, reinvestMode: "none", payMode: "accrue", model: "floor" }));
+  chk("Buy Borrow Die", B, x => x.net, x => [[x.collateral, null], [-x.debt, B.input.rate]], cy + 2);
+  // Einzahlungen ändern sie nur über die Aufteilung: reines Bitcoin-Vermögen hat genau die Bitcoin-Rendite
+  const S = C.dca.run(Object.assign({}, C.dca.DEFAULTS, { rate: 500, startYear: cy + 1, years: 8 }));
+  ok(S.rows.slice(2).every(x => Math.abs(R.wealth(S.input, S.rows, x, z => [[z.value, null]], true) - R.btc(S.input, x, true)) < 1e-9), "Vermögensrendite: Sparraten zählen nicht als Gewinn");
+}
+
 // ---------------------------------------------------------------- Mein Plan
 {
   const A = BN.anlageplan, VM = BN.vermoegen, P = BN.prognose, T = new Date("2026-12-23T12:00:00Z"), one = () => 1, eq = (a, b, t) => Math.abs(a - b) < (t || 1e-6), last = a => a[a.length - 1];
