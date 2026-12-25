@@ -48,7 +48,7 @@
     }, 0);
   }
 
-  /* Feld-Definition: {id,label,type:'num'|'money'|'btc'|'pct'|'year'|'select'|'check'|'seg', options:[{v,l}], min,max,step,suffix,help,show(I)} */
+  /* Feld-Definition: {id,label,type:'num'|'money'|'btc'|'pct'|'year'|'select'|'check'|'seg', options:[{v,l,s}], min,max,step,suffix,help,note,show(I)}; s = kleine zweite Zeile im Knopf (seg), note = Hinweis unter dem Feld */
   function parseNum(s, kind) {
     if (typeof s === "number") return s;
     s = String(s).trim().replace(/[\s€$%]|CHF|BTC/gi, "");
@@ -77,7 +77,7 @@
     }
     if (fd.type === "seg") {
       return h("div", { class: "seg", role: "group", "aria-label": fd.label }, fd.options.map(function (o) {
-        return h("button", { type: "button", class: String(o.v) === String(v) ? "on" : "", "aria-pressed": String(o.v) === String(v) ? "true" : "false", onclick: function () { deferChange(function () { onChange(fd.id, o.v); }); } }, [o.l]);
+        return h("button", { type: "button", class: String(o.v) === String(v) ? "on" : "", "aria-pressed": String(o.v) === String(v) ? "true" : "false", onclick: function () { deferChange(function () { onChange(fd.id, o.v); }); } }, [o.l, o.s ? h("small", {}, [o.s]) : null]);
       }));
     }
     if (fd.type === "check") {
@@ -174,13 +174,25 @@
     out.push(text.slice(pos));
     return out.filter(function (x) { return x !== ""; });
   }
+  // Veränderung im Jahr in %, z. B. „+18 % im Jahr“
+  function perYear(v) { var r = Math.round(v); return (r > 0 ? "+" : r < 0 ? "−" : "") + f().num(Math.abs(r), 0) + "\u00a0% im Jahr"; }
+  // Auswahl der Kursmodelle, jedes mit der Rendite, die es bis zum 1.1. des Jahres end annimmt. custom = eigene Kursannahmen
+  function modelField(end, custom) {
+    var any = false, opts = BN.model.MODELS.map(function (m) {
+      var y = BN.model.perYear(end, { model: m.id, custom: custom || null }); if (y != null) any = true;
+      return { v: m.id, l: m.label, s: y == null ? null : perYear(y) };
+    });
+    return { id: "model", label: "Kursmodell", type: "seg", options: opts,
+      note: any ? "Prozent: So stark steigt oder fällt der Bitcoin-Kurs damit im Schnitt pro Jahr, von heute bis zum 1.1." + end + (custom ? ", mit deinen eigenen Kursannahmen" : "") + ". Die Inflation ist nicht abgezogen, einzelne Jahre weichen stark ab." : null };
+  }
   // Ein Formularfeld: Beschriftung, Eingabe, Zusatz. Kurze Hinweise stehen darunter, längere hinter dem Info-Symbol.
   function field(x, ctl, extra) {
     var long = x.help && x.help.length > 40, i = long ? info(x.help, x.label) : null, check = x.type === "check";
     return h("div", { class: "fld" + (check || x.type === "seg" ? " wide" : "") }, [
       check ? null : h("div", { class: "lbl" }, [h("label", { for: "f-" + x.id }, [x.label]), i]),
       check && i ? h("div", { class: "lbl" }, [ctl, i]) : ctl,
-      extra || (x.help && !long ? h("small", {}, [x.help]) : null)
+      extra || (x.help && !long ? h("small", {}, [x.help]) : null),
+      x.note ? h("small", {}, [x.note]) : null
     ]);
   }
   function form(fields, I, onChange) {
@@ -409,5 +421,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { perYear: perYear, modelField: modelField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);
