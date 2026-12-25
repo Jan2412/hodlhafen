@@ -1,21 +1,22 @@
 /* Ausblick im Gesamtvermögen: den Verlauf Monat für Monat in die Zukunft rechnen. Rechenlogik ohne DOM, Beträge in EUR.
    Konten mit ihren Zinsen, Kredite mit Rate und Sondertilgung, Immobilien mit ihrer Wertänderung rechnet er wie vermoegen.js.
    ETF wachsen mit einer angenommenen Rendite, auf Wunsch je ETF mit einer eigenen (it.ret), laufende Sparpläne kommen monatlich dazu.
-   Für Posten, die zu einem Topf in „Mein Plan“ gehören, gelten dessen Raten bis zum Ziel. Bezahlt der Topf Sondertilgungen, geht das Geld dort ab. Für Bitcoin gibt es drei Kursannahmen:
-   flat = Kurs bleibt wie heute, low = unteres Band des Kursmodells, mid = dessen Median (Fair Value). */
+   Für Posten, die zu einem Topf in „Mein Plan“ gehören, gelten dessen Raten bis zum Ziel. Bezahlt der Topf Sondertilgungen, geht das Geld dort ab. Für Bitcoin gibt es vier Kursannahmen:
+   flat = Kurs bleibt wie heute, own = eigene Rendite im Jahr, low = unteres Band des Kursmodells, mid = dessen Median (Fair Value). */
 (function (root) {
   var BN = root.BN = root.BN || {};
   var DAY = 864e5, YEAR = 365.25 * DAY, MAX = 480;   // Ziel höchstens 40 Jahre weit suchen
   var GLIDE = 48;   // in so vielen Monaten läuft der heutige Kurs auf das Modell zu, sonst spränge er im ersten Monat
-  var CASES = ["flat", "low", "mid"];
+  var CASES = ["flat", "own", "low", "mid"];
   var DEFAULTS = { years: 0, goal: 0, etfReturn: 5, btcSave: 0, real: true, inflation: 2 };
   function V() { return BN.vermoegen; }
   function iso(d) { return d.toISOString().slice(0, 10); }
   function monthEnd(m) { return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)); }
 
   // Bitcoin-Kurs in EUR nach k Monaten, am Tag day
-  function price(kind, k, day) {
+  function price(kind, k, day, own) {
     var M = BN.model, spot = M.spot("EUR"); if (kind === "flat" || k <= 0) return spot;
+    if (kind === "own") return spot * M.ownFactor(own, (day - M.D.today) / DAY);
     var fair = function (ms) { return M.fairUSD(M.daysSince(ms)) * M.fx("EUR"); };
     var aim = Math.log(kind === "low" ? M.PL.floor : 1), now = Math.log(spot / fair(M.D.today.getTime())), t = Math.min(1, k / GLIDE);
     return fair(day.getTime()) * Math.exp(now + (aim - now) * t);
@@ -71,8 +72,8 @@
     };
   }
 
-  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), btcSave (EUR im Monat), fx }
-     → [{ month, by: {konto, etf, …}, base (Nettovermögen ohne Bitcoin), btc: {flat, low, mid}, net: {…}, price: {…} }], erster Eintrag = heute */
+  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), btcSave (EUR im Monat), btcReturn (eigene Rendite, % im Jahr), fx }
+     → [{ month, by: {konto, etf, …}, base (Nettovermögen ohne Bitcoin), btc: {flat, own, low, mid}, net: {…}, price: {…} }], erster Eintrag = heute */
   function run(data, o, today) {
     today = today || new Date();
     var now = iso(today).slice(0, 7), T = V().TYPES, save = Math.max(0, +o.btcSave || 0), units = {}, out = [];
@@ -85,7 +86,7 @@
       var m = V().monthAdd(now, k), day = k ? monthEnd(m) : today, r = { month: m, by: {}, base: 0, btc: {}, net: {}, price: {} };
       items.forEach(function (x) { var v = k ? x.step(m, day) : x.now; r.by[x.type] = (r.by[x.type] || 0) + v; r.base += T[x.type].debt ? -v : v; });
       CASES.forEach(function (c) {
-        var p = r.price[c] = price(c, k, day); if (k && p > 0) units[c] += save / p;
+        var p = r.price[c] = price(c, k, day, o.btcReturn); if (k && p > 0) units[c] += save / p;
         r.btc[c] = units[c] * p; r.net[c] = r.base + r.btc[c];
       });
       out.push(r);
@@ -108,10 +109,10 @@
     CASES.forEach(function (c) { var r = rows.find(function (x) { return x.net[c] >= goal; }); out[c] = r ? r.month : null; });
     return out;
   }
-  // Mittlere Veränderung im Jahr in % zwischen heute und dem letzten Eintrag
-  function yearly(rows, c, today) {
+  // Mittlere Veränderung des Kurses im Jahr in % zwischen heute und dem letzten Eintrag, auf Wunsch nach Abzug der Inflation (% im Jahr)
+  function yearly(rows, c, today, inflation) {
     var a = rows[0], b = rows[rows.length - 1], yrs = (monthEnd(b.month) - (today || new Date())) / YEAR;
-    return rows.length > 1 && yrs > 0 ? (Math.pow(b.price[c] / a.price[c], 1 / yrs) - 1) * 100 : 0;
+    return rows.length > 1 && yrs > 0 ? (Math.pow(b.price[c] / a.price[c], 1 / yrs) / (1 + (+inflation || 0) / 100) - 1) * 100 : 0;
   }
   // Bitcoin-Käufe der letzten zwölf Monate, Schnitt im Monat in EUR
   function avgBuy(txs, today) {

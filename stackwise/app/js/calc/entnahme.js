@@ -12,7 +12,7 @@
   };
   var cy0 = BN.model && BN.model.D && BN.model.D.today ? BN.model.currentYear() + 4 : null;   // Standard: Start in 4 Jahren (2030)
   var DEFAULTS = {
-    btc: 1, years: 20, startYear: cy0, need: 40000, model: "cycle", cur: "EUR",
+    btc: 1, years: 20, startYear: cy0, need: 40000, model: "cycle", ownReturn: 8, cur: "EUR",
     inflationOn: true, inflation: 2, realTerms: false,
     needBase: "today",                // Bedarf in Kaufkraft von heute oder ('start') des Startjahrs; ohne Inflation gleich
     country: "DE", taxRate: 26, freigrenze: 1000,
@@ -120,7 +120,7 @@
   function run(inp, priceOverride) {
     var m = BN.model, I = Object.assign({}, DEFAULTS, inp);
     var cy = m.currentYear(), y0 = I.startYear || (cy + 1), cur = I.cur, fx = m.fx(cur);
-    var opt = { model: I.model, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var opt = { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var lots = buildLots(I, y0), btc0 = 0, k;
     for (k = 0; k < lots.length; k++) btc0 += lots[k].btc;
     var t = I.country === "CH" ? 0 : (I.taxRate || 0) / 100, thr = I.country === "DE" ? (I.freigrenze || 0) : 0;
@@ -158,7 +158,7 @@
       cum += net;
       tot.net += net; tot.netReal += net / defl; tot.tax += s.tax; tot.wealthTax += wtPaid; tot.gross += s.gross;
       rows.push({
-        year: y, phase: I.model === "cycle" && y > cy + 1 ? m.phase(y) : (I.model === "cycle" ? "Start" : I.model === "median" ? "Median" : "Unteres Band"),
+        year: y, phase: I.model === "cycle" && y > cy + 1 ? m.phase(y) : (I.model === "cycle" ? "Start" : BN.model.label(I.model).replace(" (Power Law)", "")),
         price: P, btcStart: btc, portfolio: value, need: need, gross: s.gross, tax: s.tax, gain: s.gain, net: net, cash: net / defl,
         sold: sold, taxFree: s.free, btc: left, valueLeft: left * P, wealthTax: wtPaid, cumNet: cum, shortfall: Math.max(0, need - net), covered: covered
       });

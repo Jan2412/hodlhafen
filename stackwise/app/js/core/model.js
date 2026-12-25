@@ -2,6 +2,7 @@
 (function (root) {
   var BN = root.BN = root.BN || {};
   var DAY = 864e5, GENESIS = Date.UTC(2009, 0, 1);
+  var OWN_DEFAULT = 8;       // eigene Rendite, solange nichts eingetragen ist (% im Jahr)
   var FLOOR_DEFAULT = 0.3;   // Original: 0,35 – seit Dezember 2026 liegt der Kurs darunter, deshalb tiefer; einstellbar
   var PL = { a: -16.180, b: 5.592, floor: FLOOR_DEFAULT, cap: 4 };
   function setFloor(v) { v = +v; if (isFinite(v) && v >= 0.05 && v <= 1) PL.floor = Math.round(v * 100) / 100; return PL.floor; }
@@ -39,6 +40,9 @@
     return Math.exp(Math.log(h[lo][1]) * (1 - f) + Math.log(h[hi][1]) * f);
   }
 
+  // Eigene Rendite: Faktor auf den heutigen Kurs nach so vielen Tagen
+  function ownFactor(rate, days) { return Math.pow(Math.max(0.01, 1 + (rate == null ? OWN_DEFAULT : +rate) / 100), days / 365.25); }
+
   // Zyklus-Phasen (Halving-Rhythmus, 2028 = Bull)
   var PHASES = ["Bull", "Peak", "Korrektur", "Erholung"];
   // Abstand zum Fair Value (ln) im Jahr 2028 und jährliches Abklingen je Phase.
@@ -48,7 +52,8 @@
   function phase(year) { return PHASES[(((year - 2028) % 4) + 4) % 4]; }
 
   /* Kursmodell-Optionen:
-     model: 'cycle' | 'median' | 'floor'
+     model: 'cycle' | 'median' | 'floor' | 'own' (heutiger Kurs, der jedes Jahr um own % steigt)
+     own (nur für 'own'): Rendite in % im Jahr, ohne Angabe OWN_DEFAULT
      custom (optional, Pro): { factor:1, peakAdj:0 (z.B. 0.3), correction:'cycle'|'floor'|'drop', dropPct:70, damping:0 (Exponent-Abzug, z.B. 0.3) }
      crashes (optional): [{year, depth:0.75, recovery:4}] – im Crashjahr Vorjahreskurs × (1 − depth), danach log-linear zurück zum Modellkurs
      override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien) */
@@ -64,6 +69,7 @@
     if (year === cy) p = D.spot.USD;                         // aktuelles Jahr = heutiger Kurs
     else if (opt.model === "median") p = fair;
     else if (opt.model === "floor") p = fair * PL.floor;
+    else if (opt.model === "own") p = D.spot.USD * ownFactor(opt.own, jan1(year) - todayDay());
     else if (year === cy + 1) p = D.spot.USD;                // Zyklus: erstes Projektionsjahr = Kurs zum Start
     else {
       var ph = phase(year), m = CYCLE_M[ph] * Math.pow(CYCLE_DECAY[ph], year - 2028);
@@ -117,9 +123,13 @@
   BN.model = {
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
-    priceUSD: priceUSD, price: price, perYear: perYear, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    priceUSD: priceUSD, price: price, perYear: perYear, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
-    MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }],
+    MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }, { id: "own", label: "Eigene Rendite" }],
+    label: function (id, own) {   // Name des Kursmodells für Texte, bei „Eigene Rendite“ samt Wert
+      var x = this.MODELS.find(function (m) { return m.id === id; });
+      return !x ? String(id) : id === "own" && own != null ? x.label + " (" + String(Math.round(own * 10) / 10).replace(".", ",").replace("-", "−") + "\u00a0% im Jahr)" : x.label;
+    },
     TEMPLATES: {
       zyklus: { label: "Wie Zyklusmodell", custom: { factor: 1 } },
       vorsichtig: { label: "Vorsichtig", custom: { factor: 0.8, correction: "floor" } },

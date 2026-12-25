@@ -174,16 +174,20 @@
     out.push(text.slice(pos));
     return out.filter(function (x) { return x !== ""; });
   }
-  // Veränderung im Jahr in %, z. B. „+18 % im Jahr“
-  function perYear(v) { var r = Math.round(v); return (r > 0 ? "+" : r < 0 ? "−" : "") + f().num(Math.abs(r), 0) + "\u00a0% im Jahr"; }
-  // Auswahl der Kursmodelle, jedes mit der Rendite, die es bis zum 1.1. des Jahres end annimmt. custom = eigene Kursannahmen
-  function modelField(end, custom) {
-    var any = false, opts = BN.model.MODELS.map(function (m) {
-      var y = BN.model.perYear(end, { model: m.id, custom: custom || null }); if (y != null) any = true;
-      return { v: m.id, l: m.label, s: y == null ? null : perYear(y) };
+  // Veränderung im Jahr in %, z. B. „+18 % im Jahr“. exact = eine Nachkommastelle, wenn es eine gibt
+  function perYear(v, exact) { var k = exact ? 10 : 1, r = Math.round(v * k) / k; return (r > 0 ? "+" : r < 0 ? "−" : "") + f().num(Math.abs(r), r % 1 ? 1 : 0) + "\u00a0% im Jahr"; }
+  // Auswahl der Kursmodelle, jedes mit der Rendite, die es bis zum 1.1. des Jahres end annimmt. I = Eingaben mit ownReturn und custom
+  function modelField(end, I) {
+    var any = false, c = I.custom || null, opts = BN.model.MODELS.map(function (m) {
+      var own = m.id === "own", y = own && !c ? I.ownReturn : BN.model.perYear(end, { model: m.id, own: I.ownReturn, custom: c }); if (y != null && !own) any = true;
+      return { v: m.id, l: m.label, s: y == null ? null : perYear(y, own) };
     });
     return { id: "model", label: "Kursmodell", type: "seg", options: opts,
-      note: any ? "Prozent: So stark steigt oder fällt der Bitcoin-Kurs damit im Schnitt pro Jahr, von heute bis zum 1.1." + end + (custom ? ", mit deinen eigenen Kursannahmen" : "") + ". Die Inflation ist nicht abgezogen, einzelne Jahre weichen stark ab." : null };
+      note: any ? "Prozent: So stark steigt oder fällt der Bitcoin-Kurs damit im Schnitt pro Jahr, von heute bis zum 1.1." + end + (c ? ", mit deinen eigenen Kursannahmen" : "") + ". Die Inflation ist nicht abgezogen" + (I.model === "own" ? "." : ", einzelne Jahre weichen stark ab.") : null };
+  }
+  function ownField() {
+    return { id: "ownReturn", label: "Eigene Bitcoin-Rendite pro Jahr", type: "pct", dec: 1, min: -50, max: 100, show: function (I) { return I.model === "own"; },
+      help: "Der Kurs steigt ab heute jedes Jahr um diesen Satz, ohne Zyklen und Abstürze. Gemeint ist die Rendite vor Abzug der Inflation. Mit einem Minus davor fällt der Kurs." };
   }
   // Ein Formularfeld: Beschriftung, Eingabe, Zusatz. Kurze Hinweise stehen darunter, längere hinter dem Info-Symbol.
   function field(x, ctl, extra) {
@@ -421,5 +425,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { perYear: perYear, modelField: modelField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { perYear: perYear, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

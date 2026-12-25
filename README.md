@@ -15,10 +15,10 @@ Stackwise rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entne
 - **Sparplan nach Bewertung:** Rückblick seit 2013, ob es sich gelohnt hätte, unter dem Fair Value mehr und darüber weniger zu kaufen
 - **Passenden Rechner finden:** führt mit wenigen Fragen zum passenden Rechner
 
-Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle Rechner. Jeder Rechner bietet drei Kursmodelle (4-Jahres-Zyklus, Median, unteres Band), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
+Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle Rechner. Jeder Rechner bietet vier Kursmodelle (4-Jahres-Zyklus, Median, unteres Band, eigene Rendite), eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
 
 ### Mein Vermögen
-- **Gesamtvermögen:** Konten mit Zinsen, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung, Zinsbindung und Sondertilgung neben deinem Bitcoin, Nettovermögen mit Verlauf (auch Bitcoin und ETFs einzeln) und Ausblick auf 5, 10 oder 20 Jahre mit drei Annahmen zum Bitcoin-Kurs und Ziel, Rendite je Anlagegruppe (TWROR, IZF, Inflation, Realrendite) und Bitcoin-Anteil mit Ziel
+- **Gesamtvermögen:** Konten mit Zinsen, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung, Zinsbindung und Sondertilgung neben deinem Bitcoin, Nettovermögen mit Verlauf (auch Bitcoin und ETFs einzeln) und Ausblick auf 5, 10 oder 20 Jahre mit vier Annahmen zum Bitcoin-Kurs und Ziel, Rendite je Anlagegruppe (TWROR, IZF, Inflation, Realrendite) und Bitcoin-Anteil mit Ziel
 - **Mein Plan:** monatliche Aufteilung auf Töpfe mit Budget, Zielen, Aufgaben und Notizen, dazu für jeden Monat der Vergleich mit den tatsächlichen Einzahlungen
 - **Bitcoin-Käufe:** Buchungsliste mit Wallets, Umbuchungen, Kontostand-Abgleich und Herkunftsnachweis. CSV-Import für Bitvavo, Bitpanda, Kraken, Coinbase, Relai, Pocket, CoinTracking, Blockpit und Koinly.
 - **Steuerplaner:** FIFO je Wallet, Haltefrist, Freigrenze, Verlustrücktrag und Verlustvortrag über die Jahre, Erträge aus Staking/Zinsen/Mining (256-€-Freigrenze), Steuerjahr, Verkauf durchspielen und Steuer-Anhang als CSV

@@ -1,3 +1,9 @@
+## 1.38.0
+
+- Neue Kursprognose „Eigene Rendite“ in allen Rechnern, im Altersvorsorge-Vergleich und im Ausblick des Gesamtvermögens: Du trägst ein, um wie viel Prozent Bitcoin pro Jahr steigt, voreingestellt sind 8 %. So planst du vorsichtiger als mit den Kursmodellen. Der Wert gilt für die Rechner und den Ausblick gemeinsam, solange „Gemeinsame Annahmen“ eingeschaltet ist. Der Altersvorsorge-Vergleich hat seinen eigenen.
+- Gesamtvermögen, Ausblick: Zeigst du die Beträge in heutiger Kaufkraft, ist die Inflation jetzt auch bei der Rendite je Prognose abgezogen. „Kurs wie heute“ zeigt dann ein Minus, weil der gleiche Kurs später weniger wert ist.
+- FIRE-Rechner: Änderst du den Faktor fürs untere Band, rechnet er das früheste Ausstiegsjahr sofort neu. Bisher konnte ein älteres Ergebnis stehen bleiben.
+
 ## 1.37.0
 
 - Alle Rechner und der Altersvorsorge-Vergleich: Unter jedem Kursmodell steht jetzt, welche Rendite es für Bitcoin annimmt, im Schnitt pro Jahr von heute bis zum Ende deines Plans. Rechnest du mit eigenen Kursannahmen, sind sie eingerechnet.

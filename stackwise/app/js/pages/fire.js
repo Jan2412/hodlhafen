@@ -223,7 +223,7 @@
       ]);
     },
     whatif: [
-      { id: "floor", label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
+      { id: "floor", show: function (I) { return I.model !== "own"; }, label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
       { id: "life5", label: function (I) { return "5 Jahre länger leben (bis " + (I.endAge + 5) + ")"; }, apply: function (I) { return Object.assign({}, I, { endAge: I.endAge + 5 }); } }
     ],
     events: [

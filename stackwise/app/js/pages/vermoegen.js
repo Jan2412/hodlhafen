@@ -17,7 +17,7 @@
     "@media(max-width:640px){.vm-ret thead{display:none}.vm-ret table.data,.vm-ret tbody{display:block}.vm-ret tr{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.vm-ret tr.sum{border-top:2px solid var(--line)}.vm-ret table.data td,.vm-ret tr.sum td{display:block;text-align:left;border:0;padding:0}.vm-ret table.data td:first-child{grid-column:1/-1;font-weight:600}.vm-ret td[data-l]::before{content:attr(data-l);display:block;font-size:12px;font-weight:400;color:var(--mut)}}",
     ".vm-loan h3{margin:18px 0 6px}.vm-cmp{display:flex;align-items:center;gap:12px;padding:10px 14px}.vm-cmp+.vm-cmp{border-top:1px solid var(--line)}.vm-cmp .lst-nm{flex:1;min-width:0}.vm-warn{border-left:4px solid var(--warn,#e8a317);padding:6px 12px;margin:10px 0}",
     ".vm-segs{display:flex;flex-wrap:wrap;gap:10px 24px}.vm-segs>div>small{display:block;color:var(--mut);margin-bottom:4px}.vm-out{margin-top:14px}.vm-out .mine{margin-top:4px}.vm-out td small{display:block;font-size:12px;color:var(--mut);font-weight:400}.vm-out tr.sum td{font-weight:600;border-top:2px solid var(--line)}",
-    "@media(max-width:640px){.vm-out table.data{font-size:13px}.vm-out table.data th,.vm-out table.data td{padding-left:4px;padding-right:4px}.vm-out table.data th,.vm-out td small{white-space:normal}}",
+    "@media(max-width:640px){.vm-out table.data{font-size:13px}.vm-out table.data th,.vm-out table.data td{padding-left:2px;padding-right:2px}.vm-out table.data th,.vm-out td small{white-space:normal}}",
     ".vm-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}"
   ].join("\n");
   function injectCss() { if (document.getElementById("vm-css")) return; var s = document.createElement("style"); s.id = "vm-css"; s.textContent = CSS; document.head.appendChild(s); }
@@ -489,12 +489,25 @@
     function outlook(s, b) {
       var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
       if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
-      var all = P.run(D, { btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
+      o.btcReturn = ownReturn();
+      var all = P.run(D, { btcReturn: o.btcReturn, btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
       if (o.real) all = P.real(all, o.inflation, T);
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
     function setOutlook(k, v) { D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
-    var CASE = { flat: "Kurs wie heute", low: "Unteres Band", mid: "Median" };
+    // Eigene Bitcoin-Rendite: dieselbe wie in den Rechnern, solange dort gemeinsame Annahmen gelten
+    function ownReturn() {
+      var g = BN.shared.on() ? (BN.shared.get().v || {}).ownReturn : null, x = g != null ? g : (D.outlook || {}).btcReturn;
+      return x != null ? +x : BN.model.OWN_DEFAULT;
+    }
+    function setOwnReturn(v) {
+      if (BN.shared.on()) { var g = BN.shared.get(); g.v = Object.assign({}, g.v, { ownReturn: v }); BN.store.set("shared:assumptions", g); }
+      setOutlook("btcReturn", v);
+    }
+    // Rendite je Annahme, passend zu den Beträgen: in heutiger Kaufkraft nach Abzug der Inflation
+    function rate(X, c) { return BN.prognose.yearly(X.rows, c, new Date(), X.o.real ? X.o.inflation : 0); }
+    function rateTxt(X, c) { return BN.ui.perYear(rate(X, c), c === "own" || c === "flat"); }
+    var CASE = { flat: "Kurs wie heute", own: "Eigene Rendite", low: "Unteres Band", mid: "Median" };
     function outlookPart(X, b) {
       var P = BN.prognose, o = X.o, rows = X.rows, z = rows[rows.length - 1], cs = X.span ? P.CASES : ["flat"], T = new Date(), pc = function (v) { return F().num(v, 0) + "\u00a0%"; };
       var box = h("div", { class: "vm-out" }, [h("h3", {}, ["Ausblick bis " + mTxt(z.month)])]), g = [], nw = o.real ? " Nettovermögen in heutiger Kaufkraft." : " Nettovermögen.";
@@ -504,7 +517,10 @@
       var etf = D.items.some(function (x) { return x.type === "etf"; }); if (etf) g.push(inp("etfReturn", { type: "pct", label: "ETF-Rendite pro Jahr (Annahme)", dec: 1, min: -10, max: 20 }));
       var sv = inp("btcSave", money("Bitcoin-Sparrate im Monat")), avg = b.src === "ledger" ? Math.round(P.avgBuy(BN.ledger.store.ownTxs(), T)) : 0;
       if (avg > 0) sv.appendChild(Math.round(o.btcSave) === avg ? h("small", { class: "mine on" }, ["✓ Schnitt deiner Käufe aus 12 Monaten"]) : h("button", { type: "button", class: "mine", onclick: function () { setOutlook("btcSave", avg); } }, ["Schnitt aus 12 Monaten übernehmen: " + eur(avg)]));
-      g.push(sv); g.push(inp("inflation", { type: "pct", label: "Inflation pro Jahr (Annahme)", dec: 1, min: 0, max: 20 })); box.appendChild(h("div", { class: "vm-grid" }, g));
+      g.push(sv);
+      if (X.span) g.push(h("div", {}, [h("label", { for: "f-vm-o-btcReturn" }, ["Eigene Bitcoin-Rendite pro Jahr (Annahme" + (o.real ? ", vor Inflation" : "") + ")"]),
+        BN.ui.input({ id: "vm-o-btcReturn", type: "pct", label: "Eigene Bitcoin-Rendite pro Jahr", dec: 1, min: -50, max: 100 }, { "vm-o-btcReturn": o.btcReturn }, function (id, v) { setOwnReturn(v); })]));
+      g.push(inp("inflation", { type: "pct", label: "Inflation pro Jahr (Annahme)", dec: 1, min: 0, max: 20 })); box.appendChild(h("div", { class: "vm-grid" }, g));
       box.appendChild(h("p", {}, [BN.ui.input({ id: "vm-o-real", type: "check", label: "Beträge in heutiger Kaufkraft zeigen" }, { "vm-o-real": o.real }, function (id, v) { setOutlook("real", v); })]));
 
       if (X.reach) box.appendChild(BN.ui.kpis(cs.map(function (c) {
@@ -515,14 +531,14 @@
       var line = function (name, f, sub, cls) { return h("tr", { class: cls || "" }, [h("td", {}, [].concat(name))].concat(cs.map(function (c) { return h("td", {}, [f(c), sub ? h("small", {}, [sub(c)]) : null]); }))); };
       var sh = function (v) { var c = BN.state.cur; return F().short(v * BN.model.fx(c) / BN.model.fx("EUR"), c); }, body = [];
       if (X.span) {
-        body.push(line(["Bitcoin-Kurs", o.real ? h("small", {}, ["Inflation nicht abgezogen"]) : null], function (c) { return sh(z.price[c]); }, function (c) { return c === "flat" ? "gleich" : BN.ui.perYear(P.yearly(rows, c, T)); }));
+        body.push(line(["Bitcoin-Kurs", h("small", {}, [o.real ? "Kurs vor, Prozent im Jahr nach Inflation" : "Prozent im Jahr"])], function (c) { return sh(z.price[c]); }, function (c) { return c === "flat" && !o.real ? "gleich" : rateTxt(X, c).replace(" im Jahr", ""); }));
         body.push(line("Bitcoin", function (c) { return sh(z.btc[c]); }));
       }
       ["etf", "konto", "immobilie", "sonstiges", "kredit"].forEach(function (k) { if (D.items.some(function (x) { return x.type === k; })) body.push(line({ etf: "ETFs", konto: "Konten" }[k] || V().TYPES[k].plural, function () { return sh(k === "kredit" && z.by[k] > 0.5 ? -z.by[k] : z.by[k]); })); });
       body.push(line("Nettovermögen", function (c) { return sh(z.net[c]); }, null, "sum"));
       box.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, [h("th", { scope: "col" }, ["Ende " + mTxt(z.month)])].concat(cs.map(function (c) { return h("th", { scope: "col" }, [X.span ? CASE[c] : "Wert"]); })))]), h("tbody", {}, body)])]));
 
-      if (X.span) box.appendChild(h("p", { class: "vm-warn" }, [P.yearly(rows, "low", T) < 1 ? "Der Median ist ein sehr optimistisches Kursmodell. Bitcoin kann auch unter das untere Band fallen." : "Die Kursmodelle sind sehr optimistisch: Schon das untere Band heißt, dass Bitcoin bis dahin im Schnitt um " + pc(P.yearly(rows, "low", T)) + " im Jahr steigt, der Median um " + pc(P.yearly(rows, "mid", T)) + ". Plane eher mit dem gleichbleibenden Kurs. Bitcoin kann auch fallen."]));
+      if (X.span) box.appendChild(h("p", { class: "vm-warn" }, [rate(X, "low") < 1 ? "Der Median ist ein sehr optimistisches Kursmodell. Bitcoin kann auch unter das untere Band fallen." : "Die Kursmodelle sind sehr optimistisch: Schon das untere Band heißt, dass Bitcoin bis dahin im Schnitt um " + pc(rate(X, "low")) + " im Jahr steigt, der Median um " + pc(rate(X, "mid")) + (o.real ? ", jeweils nach Inflation" : "") + ". Plane eher mit dem gleichbleibenden Kurs oder einer niedrigen eigenen Rendite. Bitcoin kann auch fallen."]));
       var plans = V().forCalc(D, T, toEur).etfSave, n = [];
       var AP = BN.anlageplan, AD = AP.data(), pots = AD.pots.filter(function (p) { return AP.item(p, D.items) && AP.first(p); }), ret = D.items.filter(function (x) { return x.type === "etf" && x.ret != null; });
       if (pots.length) n.push("Für " + pots.map(function (p) { return p.name || "einen Topf"; }).join(", ") + " gelten die Beträge aus „Mein Plan“" + (pots.some(function (p) { return +p.goal > 0; }) ? ", höchstens bis zum Ziel" : "") + "." + (pots.some(function (p) { return AP.loan(p, D.items); }) ? " Sondertilgungen gehen vom Topf dafür ab. Reicht er nicht, kommt der Rest von außerhalb." : ""));
@@ -552,7 +568,7 @@
         if (on) all = all.slice(-on - 1);
       }
       if (s.gross > 0 || s.debt > 0) seg("Ausblick", "vm-years", [[0, "Aus"], [5, "5 Jahre"], [10, "10 Jahre"], [20, "20 Jahre"]], X.o.years, function (v) { setOutlook("years", v); });
-      if (fut && X.span) seg("Bitcoin-Kurs im Ausblick", "vm-case", BN.prognose.CASES.map(function (c) { return [c, CASE[c], BN.ui.perYear(BN.prognose.yearly(fut, c, new Date()))]; }).concat([["all", "Vergleich", "alle drei"]]), view, function (v) { view = v; draw(); });
+      if (fut && X.span) seg("Bitcoin-Kurs im Ausblick", "vm-case", BN.prognose.CASES.map(function (c) { return [c, CASE[c], rateTxt(X, c)]; }).concat([["all", "Vergleich", "alle vier"]]), view, function (v) { view = v; draw(); });
       if (segs.firstChild) card.appendChild(segs);
       if (few && !fut) return card;
       var h0 = all.length, next = fut ? fut.slice(1) : [], cmp = !!fut && X.span && view === "all", kind = X.span && !cmp ? view : "flat";
@@ -563,10 +579,10 @@
           segment: { borderDash: function (c) { return c.p1DataIndex >= h0 ? [2, 3] : all[c.p0DataIndex].saved && all[c.p1DataIndex].saved ? undefined : [5, 4]; } } };
       };
       var sets = [line("Nettovermögen", "net", "blue", 2.5, function (r) { return r.net[kind]; })], marks = [];
-      if (cmp) {   // eine Größe, drei Annahmen: je Annahme eine Farbe, der Name steht am Ende der Linie
+      if (cmp) {   // eine Größe, vier Annahmen: je Annahme eine Farbe, der Name steht am Ende der Linie
         var lead = all.slice(1).map(function () { return null; });
-        BN.prognose.CASES.forEach(function (c, i) {
-          var co = BN.ui.col(["teal", "#e8590c", "grey"][i]);
+        BN.prognose.CASES.forEach(function (c) {
+          var co = BN.ui.col({ flat: "teal", own: "violet", low: "#e8590c", mid: "grey" }[c]);
           sets.push({ label: CASE[c], data: lead.concat(fut.map(function (r) { return r.net[c] * k; })), borderColor: co, backgroundColor: co, borderWidth: 2, borderDash: [2, 3], pointRadius: 0, pointHoverRadius: 5, ahead: true });
         });
       } else {
@@ -590,7 +606,7 @@
         options: { scales: { y: { ticks: { callback: function (v) { return F().short(v, cur); } } } }, plugins: { tooltip: { filter: function (c) { return c.dataIndex !== h0 - 1 || !c.dataset.ahead; }, callbacks: {
           title: function (t) { var i = t.length ? t[0].dataIndex : -1; return i < 0 ? "" : t[0].label + (i >= h0 ? " (Ausblick" + (X.span && !cmp ? ", " + CASE[kind] : "") + ")" : all[i].saved ? "" : " (zurückgerechnet)"); },
           label: function (c) { return c.dataset.label + ": " + F().money(c.parsed.y, cur); } } } } } }, fut ? 340 : 300));
-      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick" + (X.o.real ? " in heutiger Kaufkraft" : "") + ", " + (cmp ? "hier das Nettovermögen bei allen drei Annahmen zum Bitcoin-Kurs." : { flat: "wenn der Bitcoin-Kurs bleibt wie heute.", low: "wenn Bitcoin dem unteren Band des Kursmodells folgt.", mid: "wenn Bitcoin dem Median des Kursmodells folgt." }[kind]) + (kind === "mid" || cmp ? " Der Median ist sehr optimistisch." : "") + " Die Prozente oben sind die angenommene Rendite von Bitcoin: So stark ändert sich der Kurs im Schnitt pro Jahr bis " + mTxt(fut[fut.length - 1].month) + ", ohne Abzug der Inflation."]));
+      if (fut && X.span) card.appendChild(h("p", { class: "mut sm" }, ["Gepunktet ist der Ausblick" + (X.o.real ? " in heutiger Kaufkraft" : "") + ", " + (cmp ? "hier das Nettovermögen bei allen vier Annahmen zum Bitcoin-Kurs." : { flat: "wenn der Bitcoin-Kurs bleibt wie heute.", own: "wenn Bitcoin jedes Jahr um " + F().num(X.o.btcReturn, X.o.btcReturn % 1 ? 1 : 0) + "\u00a0% steigt.", low: "wenn Bitcoin dem unteren Band des Kursmodells folgt.", mid: "wenn Bitcoin dem Median des Kursmodells folgt." }[kind]) + (kind === "mid" || cmp ? " Der Median ist sehr optimistisch." : "") + " Die Prozente oben sind die angenommene Rendite von Bitcoin: So stark ändert sich der Kurs im Schnitt pro Jahr bis " + mTxt(fut[fut.length - 1].month) + (X.o.real ? ", nach Abzug von " + F().num(X.o.inflation, 1) + "\u00a0% Inflation." : ", ohne Abzug der Inflation.")]));
       if (est) {
         var has = function (f) { return D.items.some(f); }, fix = [];
         if (has(function (x) { return x.type === "konto"; })) fix.push("Konten");
