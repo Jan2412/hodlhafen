@@ -208,10 +208,11 @@
       inflation: { type: "pct", dec: 1, min: 0, max: 20, unit: "im Jahr" }, etfReturn: { type: "pct", dec: 1, min: -10, max: 20, unit: "im Jahr" }, etfTax: {},
       taxCountry: { type: "select", options: Object.keys(T).map(function (c) { return { v: c, l: T[c].label }; }) }, taxRate: { type: "pct", dec: 2, min: 0, max: 60, unit: v.taxCountry === "DE" ? "nur bei Verkauf innerhalb eines Jahres nach dem Kauf, dein persönlicher Einkommensteuersatz" : "auf Bitcoin-Gewinne" }, hold: { type: "check", text: "1 Jahr gilt", unit: SH.holdField().note(v) },
       birthYear: { type: "year", min: cy - 100, max: cy - 18 }, planAge: { type: "num", min: 50, max: 110 }, need: { type: "money", min: 0, unit: "heutige Kaufkraft, ohne extra eingetragene Krankenversicherung" },
-      pension1: { type: "money", min: 0, unit: "Auszahlbetrag, heutige Kaufkraft" }, pensionAge1: { type: "num", min: 50, max: 80 }, kv1: { type: "money", min: 0, unit: "vom Ruhestand bis zum Rentenalter, kommt zum Bedarf dazu" },
+      pension1: { type: "money", min: 0, unit: "heutige Kaufkraft, bei Beiträgen bis zum Rentenalter" }, pensionAge1: { type: "num", min: 50, max: 80 }, kv1: { type: "money", min: 0, unit: "vom Ruhestand bis zum Rentenalter, kommt zum Bedarf dazu" },
       partner: { type: "check", text: "ja" }, partnerBirthYear: { type: "year", min: cy - 100, max: cy - 18 },
-      pension2: { type: "money", min: 0, unit: "Auszahlbetrag, heutige Kaufkraft" }, pensionAge2: { type: "num", min: 50, max: 80 }, kv2: { type: "money", min: 0, unit: "vom Ruhestand bis zum Rentenalter, kommt zum Bedarf dazu" },
-      taxIncome: { type: "pct", dec: 1, min: 0, max: 60, unit: "0 %, wenn die Renten schon nach Abzügen eingetragen sind" }, pensionIndex: { type: "check", text: "ja" }
+      pension2: { type: "money", min: 0, unit: "heutige Kaufkraft, bei Beiträgen bis zum Rentenalter" }, pensionAge2: { type: "num", min: 50, max: 80 }, kv2: { type: "money", min: 0, unit: "vom Ruhestand bis zum Rentenalter, kommt zum Bedarf dazu" },
+      taxIncome: { type: "pct", dec: 1, min: 0, max: 60, unit: "0 %, wenn die Renten schon nach Abzügen eingetragen sind" }, pensionIndex: { type: "check", text: "ja" },
+      pensionHave1: { type: "money", min: 0, unit: +v.pensionHave1 > 0 ? "Rente ohne weitere Beiträge" : "0 = der Plan schätzt den Betrag" }, pensionHave2: { type: "money", min: 0, unit: +v.pensionHave2 > 0 ? "Rente ohne weitere Beiträge" : "0 = der Plan schätzt den Betrag" }, pensionCut: { type: "check", text: "ja", unit: "weil ab dem Ruhestand keine Beiträge mehr fließen" }
     };
     var name = function (id) { return id === "vermoegen" ? "Ausblick im Gesamtvermögen" : (pages[id] || {}).title || id; };
     var put = function (k, x) { var n = {}; n[k] = x; SH.set(k === "taxCountry" ? SH.country(x) : n); BN.route(true); };
@@ -234,10 +235,10 @@
       }));
     };
     var dev = SH.others(), open = SH.get().open || {};
-    var rows = Object.keys(SH.FIELDS).filter(function (k) { return k === "hold" ? v.taxCountry === "DE" : ["partnerBirthYear", "pension2", "pensionAge2", "kv2"].indexOf(k) < 0 || v.partner; }).map(function (k) {
+    var rows = Object.keys(SH.FIELDS).filter(function (k) { return k === "hold" ? v.taxCountry === "DE" : (["partnerBirthYear", "pension2", "pensionAge2", "kv2", "pensionHave2"].indexOf(k) < 0 || v.partner) && (k.indexOf("pensionHave") < 0 || v.pensionCut); }).map(function (k) {
       var has = k in v, d = EDIT[k], unit = d && d.unit || "";
       return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, (d ? [edit(k)] : has ? [SH.show(k, v[k])] : []).concat(
-        has ? h("small", { class: "mut" }, [(k === "etfTax" ? "abgezogen werden " + SH.show(k, v[k]) + " vom Gewinn" : d ? unit : "") + (SH.isStd(k) ? " (Standard)" : "")]) : open[k] ? pick(k) : h("small", { class: "mut" }, ["noch nicht eingetragen" + (SH.RENTE.indexOf(k) < 0 ? ", die Rechner nehmen Beispielwerte" : "")])))]);
+        has ? h("small", { class: "mut" }, [(k === "etfTax" ? "abgezogen werden " + SH.show(k, v[k]) + " vom Gewinn" : d ? unit : "") + (SH.isStd(k) ? " (Standard)" : "")]) : open[k] ? pick(k) : h("small", { class: "mut" }, [k.indexOf("pensionHave") === 0 ? "nicht eingetragen, der Plan schätzt den Betrag" : "noch nicht eingetragen" + (SH.RENTE.indexOf(k) < 0 ? ", die Rechner nehmen Beispielwerte" : "")])))]);
     });
     return h("section", { class: "card", id: "gemeinsam" }, [h("h2", {}, ["Gemeinsame Annahmen"]),
       h("p", { class: "mut sm" }, ["Diese Werte gelten in allen Rechnern, im Ausblick und im Altersvorsorge-Vergleich. Änderst du einen davon hier oder in einem Rechner, übernehmen ihn alle anderen. Ein geöffneter gespeicherter Plan behält seine Werte, beim Ergebnis steht dann, wo er abweicht. Der Faktor fürs untere Band gilt immer überall."]),

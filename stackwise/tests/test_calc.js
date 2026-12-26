@@ -760,6 +760,25 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(BN.rente.GKV.of(1376.67) === 282 && BN.rente.GKV.of(6375) === 1307 && BN.rente.GKV.of(1376.67, true) === 295, "Mindest- und Höchstbeitrag 2027");
 }
 
+// ---------------------------------------------------------------- Rente bei frühem Ruhestand kürzen
+{
+  const cy = m.currentYear(), R = BN.rente, I = { age: 41, partner: true, partnerAge: 45, pension1: 1500, pension2: 1000, pensionAge1: 67, pensionAge2: 67, pensionHave1: 700, pensionHave2: 0, pensionCut: true };
+  near(R.pension(I, cy + 1, false), 700, 1e-12, "Ruhestand nächstes Jahr: nur der erreichte Anspruch");
+  near(R.pension(I, cy + 10, false), 700 + 800 * 9 / 25, 1e-12, "Erreichter Anspruch und Anteil der Jahre bis zum Ruhestand");
+  ok(R.pension(I, cy + 26, false) === 1500 && R.pension(I, cy + 40, false) === 1500 && R.pension(I, cy - 5, false) === 700, "Volle Rente ab dem Rentenalter, nie unter dem Anspruch");
+  near(R.pension(I, cy + 10, true), 1000 * (55 - 20) / 47, 1e-12, "Ohne Angabe: gleichmäßig ab 20, eigenes Alter des Partners");
+  ok(R.pension(Object.assign({}, I, { pensionHave1: 2000 }), cy + 3, false) === 1500 && R.pension(Object.assign({}, I, { pensionCut: false }), cy + 1, false) === 1500, "Anspruch höchstens die ganze Rente, ohne Schalter keine Kürzung");
+  ok(R.pension(Object.assign({}, I, { age: 70 }), cy + 1, false) === 1500 && R.pension(Object.assign({}, I, { age: 66 }), cy + 1, false) === 1500, "Schon im Rentenalter: keine Kürzung");
+  const b = { birthYear: 1985, partner: true, partnerBirthYear: 1981, pension1: 1500, pension2: 1000, pensionHave1: 700, pensionCut: true, taxIncome: 10, inflation: 0, model: "own", ownReturn: 4, etf: 900000, etfSave: 1000, rent: 0, btc: 0 };
+  const h = BN.calc.haushalt.run(Object.assign({}, b, { btcSave: 0, retireAge: 51, need: 4000, planAge: 90 })), F = o => BN.calc.fire.run(Object.assign({}, b, { calcMode: "exit", saveRate: 0, needMonthly: 4000, endAge: 90 }, o)), f = F({ exitMode: "fixed", exitYear: 2036 });
+  const J = h.input, soll = 12 * 0.9 * (R.pension(J, 2036, false) + R.pension(J, 2036, true)), at = (r, y) => r.rows.find(x => x.year === y);
+  near(at(h, 2060).p1 + at(h, 2060).p2, soll, 1e-9, "Haushaltsplan rechnet mit gekürzten Renten"); near(at(f, 2060).pension, soll, 1e-9, "FIRE rechnet mit gekürzten Renten");
+  near(at(F({ exitMode: "fixed", exitYear: 2045 }), 2060).pension, 12 * 0.9 * (R.pension(J, 2045, false) + R.pension(J, 2045, true)), 1e-9, "FIRE: späterer Ausstieg, höhere Rente");
+  ok(F({}).exitYear >= F({ pensionCut: false }).exitYear && F({ exitMode: "fixed", exitYear: 2036 }).endValue < F({ exitMode: "fixed", exitYear: 2036, pensionCut: false }).endValue, "FIRE: Kürzung macht den Plan nicht günstiger");
+  const none = BN.planhalt.rows(Object.assign({}, h.input, { btc: 0.01, etf: 1100000 })).slice(-1)[0], full = BN.planhalt.rows(Object.assign({}, h.input, { btc: 0.01, etf: 1100000, pensionCut: false })).slice(-1)[0];
+  ok(none.ok ? none.endReal < full.endReal : none.gapReal > full.gapReal || none.reach < full.reach, "Kürzung kommt in „Hält der Plan?“ an", [none, full]);
+}
+
 // ---------------------------------------------------------------- Rendite Jahr für Jahr
 {
   const cy = m.currentYear(), o = { model: "own", own: 8 };
