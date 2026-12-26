@@ -1,3 +1,14 @@
+## 1.43.0
+
+- Gemeinsame Annahmen: Alles, was dort steht, gilt jetzt wirklich für alle Rechner. „je Rechner“ gibt es nicht mehr. Steuer-Land und Steuersatz legst du direkt unter „Meine Daten“ fest. Ist nichts eingetragen, gilt überall derselbe Standard.
+- Hatten deine Rechner verschiedene Werte, überschreibt Stackwise keinen davon. Unter „Meine Daten“ stehen sie nebeneinander, und du wählst einen für alle. Bis dahin behält jeder Rechner seinen.
+- Auch der Altersvorsorge-Vergleich nimmt jetzt Land, Kursmodell und eigene Rendite aus den gemeinsamen Annahmen. Rechnete er bisher anders, bleibt es dabei, bis du die gemeinsamen Werte übernimmst.
+- Änderst du Inflation oder ETF-Rendite in einem Rechner, im Ausblick oder im Vergleich, gilt das jetzt überall. Bisher galt eine andere Inflation nur an dieser Stelle.
+- ETF-Steuer: Du gibst jetzt den Steuersatz ein, in Deutschland 26,375 %, und hakst an, ob die Teilfreistellung von 30 % für Aktien-ETFs gilt. Daneben steht, wie viel Prozent vom Gewinn abgezogen werden. Mit Teilfreistellung sind es 18,46 % statt der bisher gerundeten 18,5 %. Hast du selbst einen Satz eingetragen, gilt er unverändert weiter, ohne Teilfreistellung.
+- Der Steuersatz für Bitcoin heißt jetzt auch so, damit er nicht mit dem für ETFs verwechselt wird.
+- „Standardwerte wiederherstellen“ lässt Geburtsjahr, Planungsalter und Bedarf stehen.
+- Geöffnete gespeicherte Pläne behalten ihre Werte.
+
 ## 1.42.1
 
 - FIRE-Rechner, „Frühester Ausstieg“: Rechnest du mit Sicherheitsfaktor oder Puffer, stehen jetzt beide Jahre da, das früheste mit dieser Reserve und das früheste ohne sie. So siehst du, wie viele Jahre dich die Reserve kostet. An der Berechnung ändert sich nichts.

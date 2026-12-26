@@ -6,7 +6,7 @@
 
   // rate = Bitcoin-Gewinne, etf = ETF-Gewinne (Deutschland: Abgeltungsteuer nach 30 % Teilfreistellung); ohne etf gilt der eingetragene Steuersatz
   var TAX = {
-    DE: { label: "Deutschland", rate: 26, etf: 18.5 },
+    DE: { label: "Deutschland", rate: 26, etf: 18.4625 },
     AT: { label: "Österreich", rate: 27.5, etf: 27.5 },
     CH: { label: "Schweiz", rate: 0, etf: 0 },
     US: { label: "USA", rate: 15, etf: 15 },

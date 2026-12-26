@@ -202,34 +202,50 @@
   // Meine Daten: Sicherung, Import
   // Gemeinsame Annahmen aller Rechner (BN.shared aus calcpage.js)
   function sharedCard() {
-    var SH = BN.shared, g = SH.get(), own = g.v || {}, v = SH.values();
+    var SH = BN.shared, v = SH.values(), T = BN.calc.fire.TAX;
     var on = h("input", { type: "checkbox", id: "shared-on", checked: SH.on(), onchange: function () { SH.setOn(on.checked); BN.route(true); } });
     var cy = BN.model.currentYear(), EDIT = {   // direkt hier festlegen
-      inflation: { type: "pct", dec: 1, min: 0, max: 20, unit: "im Jahr" }, etfReturn: { type: "pct", dec: 1, min: -10, max: 20, unit: "im Jahr" }, etfTax: { type: "pct", dec: 1, min: 0, max: 60, unit: "auf Gewinne" },
+      inflation: { type: "pct", dec: 1, min: 0, max: 20, unit: "im Jahr" }, etfReturn: { type: "pct", dec: 1, min: -10, max: 20, unit: "im Jahr" }, etfTax: {},
+      taxCountry: { type: "select", options: Object.keys(T).map(function (c) { return { v: c, l: T[c].label }; }) }, taxRate: { type: "pct", dec: 2, min: 0, max: 60, unit: "auf Bitcoin-Gewinne" },
       birthYear: { type: "year", min: cy - 100, max: cy - 18 }, planAge: { type: "num", min: 50, max: 110 }, need: { type: "money", min: 0, unit: "heutige Kaufkraft" }
     };
+    var name = function (id) { return id === "vermoegen" ? "Ausblick im Gesamtvermögen" : (pages[id] || {}).title || id; };
+    var put = function (k, x) { var n = {}; n[k] = x; SH.set(k === "taxCountry" ? SH.country(x) : n); BN.route(true); };
     var edit = function (k) {
-      var d = EDIT[k], I = {}, each = k in v ? [] : SH.each(k), c; I["shared-" + k] = v[k];
-      c = BN.ui.input(Object.assign({ id: "shared-" + k, label: SH.FIELDS[k].label }, d), I, function (id, x) { var n = {}; n[k] = x; SH.set(n); BN.route(true); });
-      if (!(k in v)) { c.querySelector("input").value = ""; c.querySelector("input").placeholder = "–"; }
-      return [h("div", { class: "sh-in" }, [c]), h("small", { class: "mut" }, [k in v ? (d.unit || "") + (k in own ? "" : " (Standard)") :
-        each.length ? "je Rechner: " + each.map(function (e) { return pages[e.id].title + " " + SH.show(k, e.x); }).join(", ") : "je Rechner"])];
+      var d = EDIT[k], I = {}, has = k in v, c; I["shared-" + k] = v[k];
+      if (k === "etfTax") return h("div", { class: "sh-tax" }, SH.etfFields(v).map(function (f) {   // Steuersatz und Teilfreistellung, daraus der wirksame Satz
+        if (!f.show(Object.assign({ tax: v.taxCountry }, v))) return null;
+        var c = BN.ui.input(f, v, function (id, x) { var I = { etfGross: v.etfGross, etfTf: v.etfTf }; I[id] = x; SH.etfInput(I, id); SH.set({ etfTax: I.taxEtf, etfTf: !!I.etfTf }); BN.route(true); });
+        return h("div", { class: f.type === "check" ? "" : "sh-in" }, [c]);
+      }));
+      if (d.type === "select" && !has) return null;   // erst einen der Werte wählen
+      c = BN.ui.input(Object.assign({ id: "shared-" + k, label: SH.FIELDS[k].label }, d), I, function (id, x) { put(k, x); });
+      if (!has) { c.querySelector("input").value = ""; c.querySelector("input").placeholder = "–"; }
+      return h("div", { class: "sh-in" }, [c]);
     };
-    var dev = SH.others();
+    // Die Rechner hatten verschiedene Werte: einen für alle wählen
+    var pick = function (k) {
+      return [h("div", {}, [h("b", {}, ["Noch verschieden"]), ", wähle einen Wert für alle:"])].concat(SH.choices(k).map(function (c) {
+        return h("div", {}, [h("button", { class: "lnk", onclick: function () { put(k, c.x); } }, [SH.show(k, c.x)]), h("small", { class: "mut" }, [" bisher in: " + c.ids.map(name).join(", ")])]);
+      }));
+    };
+    var dev = SH.others(), open = SH.get().open || {};
     var rows = Object.keys(SH.FIELDS).map(function (k) {
-      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, EDIT[k] ? edit(k) : [k in v ? SH.show(k, v[k]) : h("span", { class: "mut" }, ["je Rechner"])])]);
+      var has = k in v, d = EDIT[k], unit = d && d.unit || "";
+      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, (d ? [edit(k)] : has ? [SH.show(k, v[k])] : []).concat(
+        has ? h("small", { class: "mut" }, [(k === "etfTax" ? "abgezogen werden " + SH.show(k, v[k]) + " vom Gewinn" : d ? unit : "") + (SH.isStd(k) ? " (Standard)" : "")]) : open[k] ? pick(k) : h("small", { class: "mut" }, ["noch nicht eingetragen, die Rechner nehmen Beispielwerte"])))]);
     });
     return h("section", { class: "card", id: "gemeinsam" }, [h("h2", {}, ["Gemeinsame Annahmen"]),
-      h("p", { class: "mut sm" }, ["Kursmodell, eigene Rendite, „Ab heutigem Kurs rechnen“, eigene Kursannahmen, ETF-Rendite, Steuern, Geburtsjahr, Planungsalter und Bedarf gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Steht hier „je Rechner“, ist noch nichts festgelegt. Nur eine andere Inflation gilt allein in dem Rechner, in dem du sie einträgst. Inflation, ETF-Rendite und ETF-Steuer gelten auch im Ausblick und im Altersvorsorge-Vergleich. Ein geöffneter gespeicherter Plan behält seine Werte. Der Faktor fürs untere Band gilt ohnehin überall."]),
+      h("p", { class: "mut sm" }, ["Diese Werte gelten in allen Rechnern, im Ausblick und im Altersvorsorge-Vergleich. Änderst du einen davon hier oder in einem Rechner, übernehmen ihn alle anderen. Ein geöffneter gespeicherter Plan behält seine Werte, beim Ergebnis steht dann, wo er abweicht. Der Faktor fürs untere Band gilt immer überall."]),
       h("label", { class: "chk" }, [on, " Annahmen in allen Rechnern gemeinsam verwenden"]),
       SH.on() ? h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("tbody", {}, rows)])])]) : null,
       dev.length ? h("div", { class: "note", id: "abweichungen", style: "margin:14px 0" }, [h("b", {}, ["Hier gelten gerade andere Werte"]),
         h("ul", {}, dev.map(function (x) {
-          return h("li", {}, [h("a", { href: "#" + x.id }, [x.id === "vermoegen" ? "Ausblick im Gesamtvermögen" : (pages[x.id] || {}).title || x.id]), (x.plan ? " (geöffneter Plan)" : "") + ": " +
+          return h("li", {}, [h("a", { href: "#" + x.id }, [name(x.id)]), (x.plan ? " (geöffneter Plan)" : "") + ": " +
             x.keys.map(function (k) { return SH.FIELDS[k].label + " " + SH.show(k, SH.val(k, x.id, x.I)) + " statt " + SH.show(k, v[k]); }).join(", ")]);
         })),
         h("button", { class: "lnk", onclick: function () { SH.everywhere(); BN.route(true); BN.ui.toast("Überall gelten jetzt die gemeinsamen Werte. Gespeicherte Pläne bleiben unverändert."); } }, ["Überall die gemeinsamen Werte verwenden"])]) : null,
-      SH.on() && Object.keys(own).length ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); } }, ["Gemeinsame Werte vergessen"]) : null]);
+      SH.on() && SH.canReset() ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); BN.ui.toast("Es gelten wieder die Standardwerte. Geburtsjahr, Planungsalter und Bedarf bleiben."); } }, ["Standardwerte wiederherstellen"]) : null]);
   }
 
   BN.page("daten", {

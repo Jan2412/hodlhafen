@@ -30,19 +30,19 @@
   function render(el) {
     injectCss();
     var I = Object.assign({}, A().VDEFAULTS, BN.store.get("vergleich:in", {}));
-    I.ret = Object.assign({}, I.ret || {});
+    BN.shared.takeV(I); I.ret = Object.assign({}, I.ret || {});
     var ownInfl = BN.shared.ownVergleich(BN.store.get("vergleich:in", {}));   // selbst eingetragen, sonst gilt der Wert aus „Meine Daten“
     I.inflation = BN.shared.inflation(ownInfl);
     var ownEtf = I.ret.etf != null ? +I.ret.etf : null;   // ebenso die ETF-Rendite; ist auch dort nichts festgelegt, gilt der Startwert
     function useEtf(v) { ownEtf = v != null && v !== BN.shared.etfReturn() ? v : null; var x = ownEtf != null ? ownEtf : BN.shared.etfReturn(); if (x != null) I.ret.etf = x; else delete I.ret.etf; }
     useEtf(ownEtf);
-    function setInfl(v) { ownInfl = BN.shared.on() && +v === BN.shared.inflation() ? null : +v; I.inflation = BN.shared.inflation(ownInfl); }
+    function setInfl(v) { if (BN.shared.on()) BN.shared.set({ inflation: +v }); ownInfl = BN.shared.on() ? null : +v; I.inflation = BN.shared.inflation(ownInfl); }
     function keep() { var o = Object.assign({}, I); delete o.inflation; delete o.inflOwn; o.ret = Object.assign({}, I.ret); if (ownEtf == null) delete o.ret.etf; if (ownInfl != null) { o.inflation = ownInfl; o.inflOwn = true; } BN.store.set("vergleich:in", o); }
     var S = { scale: BN.store.get("vergleich:scale", "lin") };
-    function set(id, v) { I[id] = v; keep(); draw(); }
+    function set(id, v) { I[id] = v; BN.shared.pushV(id, I); keep(); draw(); }
     BN.onChange(function () { if (el.isConnected) draw(); });
 
-    function fld(fd) { var o = {}; o[fd.id] = fd.get ? fd.get() : I[fd.id]; return BN.ui.input(fd, o, function (id, v) { if (fd.set) fd.set(v); else I[id] = v; keep(); draw(); }, !!fd.inline); }
+    function fld(fd) { var o = {}; o[fd.id] = fd.get ? fd.get() : I[fd.id]; return BN.ui.input(fd, o, function (id, v) { if (fd.set) fd.set(v); else { I[id] = v; BN.shared.pushV(id, I); } keep(); draw(); }, !!fd.inline); }
 
     function draw() {
       BN.ui.clearCharts();
@@ -94,7 +94,7 @@
       var adv = [];
       allowed.forEach(function (id) {
         var p = P[id]; if (p.kind !== "rate") return;
-        adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { if (id === "etf") useEtf(v); else I.ret[id] = v; } }));
+        adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { if (id === "etf") { if (BN.shared.on()) BN.shared.set({ etfReturn: v }); useEtf(v); } else I.ret[id] = v; } }));
       });
       adv.push(fldBox("Immobilie: Zins", { id: "immoRate", type: "pct", label: "Zins", min: 0, max: 15 }));
       adv.push(fldBox("Immobilie: Wertsteigerung", { id: "immoGrowth", type: "pct", label: "Wertsteigerung", min: -5, max: 15 }));
@@ -122,7 +122,7 @@
         if (p.extra.overCap && p.extra.excessEtf) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über der gesetzlichen Grenze von " + F().money(p.extra.capDisplay) + ". Ins Produkt fließen " + F().money(p.extra.inRate) + "/Monat, die übrigen " + F().money(p.extra.excessRate) + "/Monat in den ETF (" + F().num(I.ret.etf != null ? +I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
         else if (p.extra.overCap) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über dem Förderdeckel von " + F().money(p.extra.capDisplay) + ". Alles fließt ins Produkt, gefördert wird aber nur der Teil bis dahin.");
         if (p.hardCap && R.start > 0) notes.push(p.label + ": Das Startkapital von " + F().money(R.start) + " geht wegen der gesetzlichen Einzahlungsgrenze in den ETF.");
-        if (p.id === "etf" && BN.shared.etfTax(I.country) > 0) notes.push(p.label + ": nach " + F().num(BN.shared.etfTax(I.country), 1) + " % Steuer auf den Gewinn. Bei den anderen Wegen ist keine Steuer abgezogen.");
+        if (p.id === "etf" && BN.shared.etfTax(I.country) > 0) notes.push(p.label + ": nach " + BN.shared.show("etfTax", BN.shared.etfTax(I.country)) + " Steuer auf den Gewinn. Bei den anderen Wegen ist keine Steuer abgezogen.");
         if (p.id === "immo") notes.push("Immobilie: Kauf sofort, Kaufpreis " + F().money(p.extra.price) + ", davon Eigenkapital " + F().money(p.extra.equity0) + " (" + F().pct(p.extra.price > 0 ? 1 - p.extra.ltvActual : 0, 0) + ") und Darlehen " + F().money(p.extra.loan) + ", Rate = Sparrate " + F().money(+I.rate) + "/Monat.");
         if (p.id === "mix") notes.push("Mix: " + Math.round(p.extra.share * 100) + " % des Geldes in Bitcoin, Rest in den ETF (" + F().num(I.ret.etf != null ? I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
       });
