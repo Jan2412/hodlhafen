@@ -11,10 +11,14 @@
   var perMonth = function (v) { return F.money(v) + " / Monat"; };
   var endTxt = function (r, I) { return r.ok ? "Dein Geld reicht bis " + I.endAge + " (" + r.endYear + "), am Ende bleiben " + F.money(r.endValue) + (r.bufferOk ? "." : " – weniger als der gewünschte Puffer von " + F.money(r.bufferNeed) + ".") : "Das Geld " + lasts(r) + "."; };
 
+  // Reserve = Sicherheitsfaktor und Puffer; genannt wird immer auch das Jahr ohne sie
+  var reserve = function (I) { return [+I.safety > 1 ? "Bedarf × " + String(Math.round(I.safety * 100) / 100).replace(".", ",") : "", +I.bufferYears > 0 ? F.num(+I.bufferYears, 1).replace(/,0$/, "") + (+I.bufferYears === 1 ? " Jahresbedarf" : " Jahresbedarfe") + " Puffer" : ""].filter(Boolean).join(", "); };
+  var yearAge = function (y, I) { return y + " (mit " + (I.age + y - cy()) + ")"; };
+
   BN.calcPage({
     id: "fire", title: "FIRE-Rechner", group: "Rechner",
     lead: "Wie viel musst du sparen, um mit Bitcoin in Rente zu gehen – oder ab wann kannst du aufhören? ETF und Miete rechnest du auf Wunsch mit.",
-    help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt.</p>" +
+    help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt. Mit Sicherheitsfaktor oder Puffer zeigt er auch das Jahr ohne diese Reserve.</p>" +
       "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Vom laufenden Jahr zählen die Monate, die noch kommen, zum heutigen Kurs; die Rate dieses Monats steckt schon in deinem Bestand. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
       "<p>ETF und Miete sind optional. In ETFs sparst du bis zum Ausstieg weiter, das Depot wächst jedes Jahr um die angegebene Rendite. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und erst danach aus Bitcoin, wie im Haushaltsplan. Miete über deinem Bedarf zählt nicht als Vermögen. Mieteinnahmen vor dem Ausstieg fließen in deinen Alltag, nicht in den Plan. Auf ETF-Gewinne rechnet der Plan vereinfacht 18,5 % in Deutschland (nach Teilfreistellung), 27,5 % in Österreich, 0 % in der Schweiz und 15 % in den USA. Der heutige Depotwert gilt dabei als Einstand: Steuer auf bisherige Gewinne, Sparerpauschbetrag und Vorabpauschale fehlen.</p>" +
       "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ausstieg zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation, der Sicherheitsfaktor gilt auch für sie. Auf Wunsch löst der Plan die Restschuld am 1. Januar des Ausstiegsjahres ab. Vor dem Ausstieg zahlst du die Rate aus deinem laufenden Einkommen.</p>" +
@@ -105,12 +109,13 @@
         var t = "Mit diesen Angaben reicht kein Ausstiegsjahr bis zum Planungsalter. ";
         t += r.brokeYear ? "Hörst du mit " + r.exitAge + " (" + r.exitYear + ") auf, " + lasts(r).replace("reicht", "reicht das Geld") + "." :
           "Hörst du mit " + r.exitAge + " (" + r.exitYear + ") auf, reicht das Geld zwar, aber der Puffer von " + F.money(r.bufferNeed) + " am Ende fehlt.";
+        if (r.noReserve && r.noReserve.year != null) t += " Ohne Reserve (" + reserve(I) + ") ginge es ab " + yearAge(r.noReserve.year, I) + ".";
         t += " Mehr sparen, weniger Bedarf oder ein späteres Planungsziel helfen.";
         return { value: "Noch nicht", label: "kein tragfähiges Ausstiegsjahr", tone: "bad", text: t };
       }
       var now = r.exitYear <= cy() + 1;
       var head = now ? "Du kannst schon " + r.exitYear + " (mit " + r.exitAge + ") aufhören" : "Du kannst ab " + r.exitYear + " (mit " + r.exitAge + ") aufhören";
-      var txt = (r.auto ? "Frühestes tragfähiges Jahr. " : "Von dir festgelegtes Ausstiegsjahr. ") + retireTxt();
+      var txt = (r.noReserve ? "Frühestes tragfähiges Jahr mit Reserve (" + reserve(I) + "). " + (r.noReserve.year < r.exitYear ? "Ohne Reserve ginge es schon ab " + yearAge(r.noReserve.year, I) + ". " : "Ohne Reserve wäre es dasselbe Jahr. ") : r.auto ? "Frühestes tragfähiges Jahr. " : "Von dir festgelegtes Ausstiegsjahr. ") + retireTxt();
       if (!r.ok) return { value: r.exitYear + " · " + r.exitAge, label: head.replace("Du kannst", "Geplant:"), tone: "bad", text: txt + "Aber: " + endTxt(r, I) };
       return { value: r.exitYear + " · " + r.exitAge, label: head, tone: r.bufferOk ? "good" : "warn", text: txt + endTxt(r, I) };
     },
@@ -124,9 +129,8 @@
         atRet, income, end
       ];
       return [
-        { label: "Ausstieg", value: r.exitYear + " (mit " + r.exitAge + ")", sub: ys <= 0 ? "sofort" : "noch " + ys + (ys === 1 ? " Jahr" : " Jahre") + " sparen, gesamt " + F.money(r.totals.saved + r.totals.savedEtf), tone: r.auto && !r.found ? "bad" : null },
-        atRet, income, end
-      ];
+        { label: r.noReserve && r.found ? "Ausstieg mit Reserve" : "Ausstieg", value: r.exitYear + " (mit " + r.exitAge + ")", sub: ys <= 0 ? "sofort" : "noch " + ys + (ys === 1 ? " Jahr" : " Jahre") + " sparen, gesamt " + F.money(r.totals.saved + r.totals.savedEtf), tone: r.auto && !r.found ? "bad" : null }
+      ].concat(r.noReserve ? [{ label: "Ausstieg ohne Reserve", value: r.noReserve.year != null ? yearAge(r.noReserve.year, I) : "keiner", sub: r.noReserve.year == null ? "reicht auch so nicht" : !r.found ? "mit Reserve kein Jahr" : r.noReserve.year < r.exitYear ? (r.exitYear - r.noReserve.year) + (r.exitYear - r.noReserve.year === 1 ? " Jahr" : " Jahre") + " früher" : "dasselbe Jahr" }] : [], [atRet, income, end]);
     },
     compareKpis: function (r, I) {
       return [
