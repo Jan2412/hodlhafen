@@ -1,6 +1,6 @@
 ## 1.40.1
 
-- Tabellen: Spaltennamen werden nicht mehr mitten im Wort getrennt. Sie stehen möglichst in einer Zeile, bei wenig Platz mit kürzerem Namen, etwa „Verm.-Rendite“. Reicht auch das nicht, bricht ein Name nur am Leerzeichen oder nach dem Schrägstrich um. Der volle Name erscheint, wenn du mit der Maus auf den Spaltennamen zeigst.
+- Tabellen: Spaltennamen stehen auf dem Bildschirm immer in einer Zeile. Bei wenig Platz steht ein kürzerer Name da, etwa „Verm.-Rendite“ statt „Vermögensrendite“ oder „Anlagen“ statt „ETF/Anlagen“. Der volle Name erscheint, wenn du mit der Maus auf den Spaltennamen zeigst.
 - Jahrestabellen: Die Spalten sind gleichmäßiger breit. Schmale Spalten wie Alter oder Lücke bekommen weniger Platz, und breiter ist eine Spalte nur, wenn ihre Beträge das brauchen.
 
 ## 1.40.0

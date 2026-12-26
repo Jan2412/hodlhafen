@@ -239,7 +239,7 @@
      Was ausgeblendet ist, klappt ein Tippen auf die Zeile auf. Gilt für jede table.data in einem .scroll.
      data-keep = Nummern der Spalten, die zuerst stehen bleiben (die erste Spalte bleibt immer); ohne Angabe zählt die Reihenfolge.
      data-keep="all" = Vergleich nebeneinander: statt Spalten auszublenden, stehen die Werte untereinander (stack). */
-  // Spaltenkopf: short = kürzerer Name, wenn es eng wird. Umbrechen darf ein Name nur am Leerzeichen und nach „/“, nie im Wort
+  // Spaltenkopf: short = kürzerer Name, wenn es eng wird. Der Name bleibt immer in einer Zeile, nur auf Papier und als letzter Ausweg (brk) bricht er um, dann am Leerzeichen oder nach „/“
   function colHead(c) { return h("th", c.short ? { "data-long": c.label, "data-short": c.short } : {}, [c.label]); }
   function longName(th) { return th.getAttribute("data-long") || th.textContent; }
   function setHead(th, text) {
@@ -283,24 +283,22 @@
     tr.classList.add("open"); tr.querySelector(".rowx").setAttribute("aria-expanded", "true");
   }
   /* Gleichmäßige Spalten (data-even): Die erste Spalte ist so breit wie ihr Inhalt, die übrigen teilen sich den Platz gleich auf.
-     Schmale wie Alter oder Lücke bekommen weniger. Geht es nur auf, wenn Namen umbrechen, brechen sie um. */
+     Schmale wie Alter oder Lücke bekommen weniger. */
   function evenCols(t) {
-    var W = t.parentNode.clientWidth, heads = t.tHead ? Array.prototype.filter.call(t.tHead.rows[0].cells, function (c) { return !c.hidden; }) : [], wrap = t.classList.contains("wrap");
+    var W = t.parentNode.clientWidth, heads = t.tHead ? Array.prototype.filter.call(t.tHead.rows[0].cells, function (c) { return !c.hidden; }) : [];
     if (heads.length < 3 || t.classList.contains("stack") || t.classList.contains("brk")) return;
-    var sum = function (l) { return l.reduce(function (a, b) { return a + b; }, 0); };
-    var least = function (on) { t.classList.toggle("wrap", on); t.style.width = "1px"; var l = heads.map(function (c) { return c.getBoundingClientRect().width + 0.05; }); t.style.width = ""; return l; };
-    var a = least(false), b = least(true), first = Math.min(a[0], W - sum(b.slice(1))), R = W - first, mid = b.slice(1).sort(function (x, y) { return x - y; })[Math.floor((b.length - 1) / 2)];
-    var share = function (l) {   // Breite x, bei der alles aufgeht; keine Spalte wird schmaler als ihr Inhalt
-      var part = b.slice(1).map(function (v) { return v < 0.7 * mid ? 0.6 : 1; }), lo = 0, hi = W, k, at = function (x) { return l.map(function (v, i) { return Math.max(v, part[i] * x); }); };
-      for (k = 0; k < 30; k++) { var x = (lo + hi) / 2; if (sum(at(x)) > R) hi = x; else lo = x; }
-      return { w: at(lo), even: l.every(function (v, i) { return part[i] < 1 || v <= lo + 0.5; }) };
-    };
-    // Umbrechen sollen nur Namen, die sonst breiter wären als jede andere Spalte
-    var top = Math.max.apply(null, b.slice(1)), some = a.slice(1).map(function (v, i) { return v <= top ? v : b[i + 1]; });
-    var one = sum(a.slice(1)) <= R ? share(a.slice(1)) : null, two = one && one.even ? null : share(sum(some) <= R ? some : b.slice(1)), use = two || one;
-    if (first < 1 || sum(use.w) > R + 1) { t.classList.toggle("wrap", wrap); return; }
-    t.classList.toggle("wrap", use === two || first < a[0]);
-    heads.forEach(function (c, i) { c.style.width = (i ? use.w[i - 1] : first) + "px"; });
+    var sum = function (l) { return l.reduce(function (a, b) { return a + b; }, 0); }, wrap = t.classList.contains("wrap");
+    var least = function () { t.style.width = "1px"; var l = heads.map(function (c) { return c.getBoundingClientRect().width + 0.05; }); t.style.width = ""; return l; };
+    t.classList.remove("wrap");
+    var l = least(), first = l.shift();
+    if (first + sum(l) > W && wrap) { t.classList.add("wrap"); first = W - sum(l); if (first < least()[0] - 1) return; }   // nur die erste Spalte darf umbrechen
+    var R = W - first, mid = l.slice().sort(function (x, y) { return x - y; })[Math.floor(l.length / 2)];
+    if (sum(l) > R + 1) return;
+    // Breite x, bei der alles aufgeht; keine Spalte wird schmaler als ihr Inhalt
+    var lo = 0, hi = W, k, at = function (x) { return l.map(function (v) { return Math.max(v, (v < 0.62 * mid ? 0.6 : 1) * x); }); };
+    for (k = 0; k < 30; k++) { var x = (lo + hi) / 2; if (sum(at(x)) > R) hi = x; else lo = x; }
+    var w = [first].concat(at(lo));
+    heads.forEach(function (c, i) { c.style.width = w[i] + "px"; });
     t.style.tableLayout = "fixed";
   }
   function fitTable(t) { fitCols(t); if (t.hasAttribute("data-even") && t.parentNode.clientWidth) evenCols(t); }
@@ -329,6 +327,8 @@
       var hide = function (i) { heads[i].hidden = true; rows.forEach(function (tr) { if (tr.cells[i]) tr.cells[i].hidden = true; }); };
       off.forEach(hide);
       while (keep.length > 1 && over()) { i = keep.pop(); off.push(i); hide(i); }
+      // Bei vielen Spalten lieber eine weniger, als dass „2027 · spart“ jede Zeile doppelt so hoch macht
+      if (keep.length > 5) { t.classList.remove("wrap"); while (keep.length > 5 && over()) { i = keep.pop(); off.push(i); hide(i); } if (over()) t.classList.add("wrap"); }
       if (off.length) {
         var names = off.sort(function (a, b) { return a - b; }).map(function (i) { return longName(heads[i]); }).filter(Boolean);
         box.parentNode.insertBefore(h("p", { class: "fit-hint mut sm" }, ["Tippe auf eine Zeile" + (names.length ? " für " + (names.length > 4 ? names.slice(0, 3).join(", ") + " und " + (names.length - 3) + " weitere Werte" : names.join(", ").replace(/, ([^,]*)$/, " und $1")) : ", um mehr zu sehen") + "."]), box);
@@ -391,7 +391,7 @@
         h("thead", {}, [h("tr", {}, cs.map(colHead))]),
         h("tbody", {}, rows.map(function (r, i) {
           return h("tr", { class: opts.rowClass ? opts.rowClass(r) : "" }, cs.map(function (c) {
-            var td = h("td", { class: c.cls ? c.cls(r) : "" }, [c.fmt(r, i)]);
+            var v, td = h("td", { class: c.cls ? c.cls(r) : "" }, [typeof (v = c.fmt(r, i)) === "string" ? v.replace(/ · /g, "\u00a0· ") : v]);   // bricht „2027 · spart“ um, bleibt der Punkt beim Jahr
             if (c.edit) {
               td.classList.add("ed"); td.title = "Klicken zum Ändern";
               td._edit = function (el) {   // el = die Zelle oder ihr Platz in der aufgeklappten Zeile
