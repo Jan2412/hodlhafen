@@ -207,7 +207,7 @@
     },
     whatif: [
       { id: "nobtc", label: function () { return "Ganz ohne Bitcoin"; }, show: hasBtc, apply: noBtc },
-      { id: "floor", show: function (I) { return I.model !== "own"; }, label: function () { return "Kurs nur entlang des unteren Bands"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
+      { id: "floor", show: function (I) { return I.model !== "own"; }, label: function () { return "Kurs nur entlang des unteren Bands"; }, apply: function (I) { return Object.assign({}, I, { model: "floor", fromToday: false }); } },
       { id: "longer", label: function (I) { return "5 Jahre länger leben (bis " + (I.planAge + 5) + ")"; }, apply: function (I) { return Object.assign({}, I, { planAge: I.planAge + 5 }); } }
     ],
     events: [

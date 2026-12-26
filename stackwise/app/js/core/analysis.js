@@ -148,7 +148,7 @@
     other: ["btc", "etf", "immo", "gold", "mix"]
   };
   var VDEFAULTS = {
-    rate: 500, years: 20, country: "DE", model: "cycle", ownReturn: 8, cur: "EUR", floorOnly: false, real: false, inflation: 2,
+    rate: 500, years: 20, country: "DE", model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR", floorOnly: false, real: false, inflation: 2,
     paths: ["btc", "etf", "immo", "gold", "avd"], ret: {}, mixShare: 50,
     start: 0,                        // Startkapital: fließt zu Beginn in jeden Pfad, bei der Immobilie ist es das Eigenkapital
     immoRate: 3.5, immoGrowth: 2
@@ -209,7 +209,7 @@
     var n = Math.max(1, Math.min(50, Math.round(+I.years || 1))), rate = Math.max(0, +I.rate || 0), start = Math.max(0, +I.start || 0), cur = I.cur || "EUR";
     var allowed = COUNTRY_PATHS[I.country] || COUNTRY_PATHS.other;
     var ids = (I.paths || []).filter(function (id) { return allowed.indexOf(id) >= 0; });
-    var opt = { model: I.floorOnly ? "floor" : I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var opt = { model: I.floorOnly ? "floor" : I.model, own: I.ownReturn, fromToday: I.fromToday && !I.floorOnly, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var infl = I.real ? (+I.inflation || 0) / 100 : 0;
     function ret(id) { var r = I.ret && I.ret[id] != null ? +I.ret[id] : PRODUCTS[id].ret; return isFinite(r) ? r : 0; }
     var btcRows = null;

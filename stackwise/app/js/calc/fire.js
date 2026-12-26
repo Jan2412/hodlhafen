@@ -23,7 +23,7 @@
     etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
     bufferYears: 0, safety: 1, floorCheck: false,
     exitMode: "auto", exitYear: null,
-    model: "cycle", ownReturn: 8, cur: "EUR",
+    model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR",
     loans: [], loanMode: "run",   // Kredite aus dem Gesamtvermögen in EUR, siehe core/kredit.js
     events: [],          // [{type:'expense'|'income'|'parttime', year, to, amount}]
     custom: null, crashes: null
@@ -161,7 +161,7 @@
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
     return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree, I.atAlt,
-      I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.ownReturn, BN.model.PL.floor, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD, BN.model.todayDay()]);
+      I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.ownReturn, I.fromToday, BN.model.PL.floor, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD, BN.model.todayDay()]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
   /* Tragfähig = das Geld reicht auch dann, wenn jedes Jahr Sicherheitsfaktor × Bedarf entnommen wird (wie die Referenz).
@@ -177,7 +177,7 @@
   function searchRate(I, X, y0, n, fx, crashes) {
     var key = keyOf("rate", I, y0, n, fx, crashes ? [X, crashes] : X);
     if (cache.has(key)) return cache.get(key);
-    var base = priceArray({ model: I.model, own: I.ownReturn, custom: I.custom, crashes: crashes || null }, y0, n, fx);
+    var base = priceArray({ model: I.model, own: I.ownReturn, fromToday: I.fromToday, custom: I.custom, crashes: crashes || null }, y0, n, fx);
     var floor = I.floorCheck ? priceArray({ model: "floor" }, y0, n, fx) : null;
     var J = Object.assign({}, I), test = function (r) { J.saveRate = r; return viableAt(J, X, base, floor, y0, n); };
     if (test(0)) return remember(key, 0);
@@ -192,7 +192,7 @@
   function search(I, y0, n, fx) {
     var key = keyOf("exit", I, y0, n, fx, null);
     if (cache.has(key)) return cache.get(key);
-    var base = priceArray({ model: I.model, own: I.ownReturn, custom: I.custom }, y0, n, fx);
+    var base = priceArray({ model: I.model, own: I.ownReturn, fromToday: I.fromToday, custom: I.custom }, y0, n, fx);
     var floor = I.floorCheck ? priceArray({ model: "floor" }, y0, n, fx) : null;
     var found = null;
     for (var X = y0; X <= y0 + n - 1; X++) if (viableAt(I, X, base, floor, y0, n)) { found = X; break; }
@@ -217,7 +217,7 @@
       var fallback = Math.min(y0 + n - 1, Math.max(y0, cy + Math.max(0, 67 - +I.age)));
       X = auto ? (found != null ? found : fallback) : Math.max(y0, Math.min(y0 + n, +I.exitYear));
     }
-    var opt = { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var opt = { model: I.model, own: I.ownReturn, fromToday: I.fromToday, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var prices = priceArray(opt, y0, n, fx), rows = [];
     var s = simulate(I, X, prices, y0, n, rows);
     for (var k = 0; k < rows.length; k++) rows[k].phase = I.model === "cycle" ? (rows[k].year > cy + 1 ? m.phase(rows[k].year) : "Start") : BN.model.label(I.model).replace(" (Power Law)", "");

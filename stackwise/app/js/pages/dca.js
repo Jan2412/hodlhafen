@@ -142,7 +142,7 @@
       ]);
     },
     whatif: [
-      { id: "floor", show: function (I) { return I.model !== "own" && !C.run(I).endInPast; }, label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
+      { id: "floor", show: function (I) { return I.model !== "own" && !C.run(I).endInPast; }, label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor", fromToday: false }); } },
       { id: "endcrash", show: function (I) { return C.run(I).endYear > BN.model.currentYear(); }, label: function (I) { var r = C.run(I); return "Kurs halbiert sich im letzten Planjahr (" + r.endYear + ")"; },
         apply: function (I) { var r = C.run(I); return Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: r.endYear, depth: 0.5, recovery: 1 }]) }); } }
     ],

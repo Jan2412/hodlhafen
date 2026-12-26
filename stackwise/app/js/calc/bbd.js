@@ -10,7 +10,7 @@
     sygnum: { label: "Sygnum (CH)", mc: 60, liq: 75, rate: 7 }
   };
   var DEFAULTS = {
-    btc: 2, income: 50000, startYear: null, years: 20, model: "cycle", ownReturn: 8, cur: "EUR",
+    btc: 2, income: 50000, startYear: null, years: 20, model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR",
     lender: "manuell", mc: 70, liq: 80, rate: 10, payMode: "capitalize",   // 'capitalize' | 'pay' (Zinsen jährlich zahlen, ohne Verkauf)
     interestFrom: "draw",                                                   // bei 'pay': 'draw' (geht von der Auszahlung ab) | 'other' (aus anderem Einkommen)
     inflation: 0, realTerms: false,
@@ -27,13 +27,13 @@
     var m = BN.model, I = Object.assign({}, DEFAULTS, inp);
     I.years = Math.max(1, I.years | 0);
     var y0 = I.startYear || (m.currentYear() + 1), cur = I.cur, fx = m.fx(cur);
-    var opt = { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var opt = { model: I.model, own: I.ownReturn, fromToday: I.fromToday, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var btc = I.btc, debt = 0, rows = [], tot = { income: 0, interest: 0, tax: 0, reinvest: 0, shortfall: 0 };
     var maxLtv = { v: 0, year: y0 }, maxFloor = { v: 0, year: y0 }, mcYear = null, liqYear = null, shortYear = null, reinvCutYear = null;
     var r = I.rate / 100;
     for (var i = 0; i < I.years; i++) {
       var y = y0 + i, P = m.priceUSD(y, opt) * fx, floorP = m.floorPrice(y, cur);
-      if (I.model === "own") floorP = Math.min(floorP, P);   // eine kleine eigene Rendite liegt später unter dem Band, der Absturz darf dann nicht besser aussehen
+      if (I.model === "own" || I.fromToday) floorP = Math.min(floorP, P);   // so gerechnet kann der Kurs auch unter dem Band liegen, der Absturz darf dann nicht besser aussehen
       var w = I.overrides && I.overrides[y] != null ? +I.overrides[y] : I.income * Math.pow(1 + I.inflation / 100, i);
       var extraLoan = 0;
       (I.events || []).forEach(function (e) {

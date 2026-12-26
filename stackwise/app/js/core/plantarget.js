@@ -28,7 +28,7 @@
   }
 
   function pricer(I, y0, y1) {
-    return BN.calc.dca.monthPricer({ model: I.model || "cycle", own: I.ownReturn, custom: I.custom || null }, y0, y1, BN.model.fx(I.cur || "EUR"));
+    return BN.calc.dca.monthPricer({ model: I.model || "cycle", own: I.ownReturn, fromToday: I.fromToday, custom: I.custom || null }, y0, y1, BN.model.fx(I.cur || "EUR"));
   }
 
   /* Soll-Reihe. opts.start = 'YYYY-MM' überschreibt den Start.

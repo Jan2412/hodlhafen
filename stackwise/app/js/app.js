@@ -206,6 +206,7 @@
     var show = {
       model: function (x) { return BN.model.label(x); },
       ownReturn: function (x) { return F.num(+x, 1) + " % im Jahr"; },
+      fromToday: function (x) { return x ? "an" : "aus"; },
       custom: function (x) { return x ? "an (Faktor " + F.num(x.factor || 1, 2) + ")" : "aus"; },
       inflation: function (x) { return F.num(+x, 1) + " % im Jahr"; },
       taxCountry: function (x) { var t = BN.calc.fire.TAX[x]; return t ? t.label : x; },
@@ -216,7 +217,7 @@
       return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, [k in v ? show[k](v[k]) + (k === "inflation" && !(k in own) ? " (Standard)" : "") : h("span", { class: "mut" }, ["je Rechner"])])]);
     });
     return h("section", { class: "card", id: "gemeinsam" }, [h("h2", {}, ["Gemeinsame Annahmen"]),
-      h("p", { class: "mut sm" }, ["Kursmodell, eigene Rendite, eigene Kursannahmen, Inflation und Steuer gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Steht hier „je Rechner“, ist noch nichts festgelegt. Der Faktor fürs untere Band gilt ohnehin überall."]),
+      h("p", { class: "mut sm" }, ["Kursmodell, eigene Rendite, „Ab heutigem Kurs rechnen“, eigene Kursannahmen, Inflation und Steuer gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Steht hier „je Rechner“, ist noch nichts festgelegt. Der Faktor fürs untere Band gilt ohnehin überall."]),
       h("label", { class: "chk" }, [on, " Annahmen in allen Rechnern gemeinsam verwenden"]),
       SH.on() ? h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("tbody", {}, rows)])])]) : null,
       SH.on() && Object.keys(own).length ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); } }, ["Gemeinsame Werte vergessen"]) : null]);

@@ -66,6 +66,7 @@
      custom (optional, Pro): { factor:1, peakAdj:0 (z.B. 0.3), correction:'cycle'|'floor'|'drop', dropPct:70, damping:0 (Exponent-Abzug, z.B. 0.3) }
      crashes (optional): [{year, depth:0.75, recovery:4}] – im Crashjahr Vorjahreskurs × (1 − depth), danach log-linear zurück zum Modellkurs
      override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien)
+     fromToday (optional, nicht für 'own'): Start beim heutigen Kurs, der jedes Jahr so stark steigt oder fällt wie die Modellkurve
      pure (optional): nur die Modellkurve, ohne echte Kurse und ohne Übergang vom heutigen Kurs (für yearChange) */
   function priceUSD(year, opt) {
     opt = opt || {};
@@ -77,6 +78,7 @@
     var p;
     if (opt.override && opt.override[year] != null) return opt.override[year];
     if (year === cy) p = D.spot.USD;                         // aktuelles Jahr = heutiger Kurs
+    else if (opt.fromToday && !opt.pure && opt.model !== "own") p = curveUSD(year, opt) * todayGap(opt);
     else if (opt.model === "median") p = fair;
     else if (opt.model === "floor") p = fair * PL.floor;
     else if (opt.model === "own") p = D.spot.USD * ownFactor(opt.own, jan1(year) - todayDay());
@@ -93,6 +95,13 @@
     if (c && c.factor && c.factor !== 1 && year > cy) p *= c.factor;
     if (opt.crashes && opt.crashes.length) p *= crashFactor(year, opt.crashes, p, opt);
     return p;
+  }
+  // Reine Modellkurve am 1.1. des Jahres, ohne Faktor aus den eigenen Annahmen und ohne Crashs
+  function curveUSD(year, opt) { return priceUSD(year, { model: opt.model, custom: opt.custom ? Object.assign({}, opt.custom, { factor: 1 }) : null, pure: true }); }
+  // Heutiger Kurs im Verhältnis zur Modellkurve von heute (zwischen den Jahreswerten log-linear verbunden): 1,2 = 20 % darüber
+  function todayGap(opt) {
+    var cy = currentYear(), a = jan1(cy), f = (todayDay() - a) / (jan1(cy + 1) - a);
+    return D.spot.USD / (Math.pow(curveUSD(cy, opt), 1 - f) * Math.pow(curveUSD(cy + 1, opt), f));
   }
   /* Crash: Im Crashjahr fällt der Kurs auf (1 − depth) × Kurs des Vorjahres („Tief“), wie bei der Referenz.
      In den R Jahren danach erholt er sich log-linear vom Tief zum jeweiligen Modellkurs: Kurs = Tief^(1 − k/R) × Modell^(k/R).
@@ -142,7 +151,7 @@
   BN.model = {
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay, ages: ages, birth: birth,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
-    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, todayGap: todayGap, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
     MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }, { id: "own", label: "Eigene Rendite" }],
     label: function (id, own) {   // Name des Kursmodells für Texte, bei „Eigene Rendite“ samt Wert

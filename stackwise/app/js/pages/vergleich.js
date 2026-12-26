@@ -63,7 +63,7 @@
 
     function inputs(cur, endYear) {
       var allowed = A().COUNTRY_PATHS[I.country] || A().COUNTRY_PATHS.other, P = A().PRODUCTS;
-      var mf = BN.ui.modelField(endYear, I), of = BN.ui.ownField(), yrsPreset = [10, 20, 30].indexOf(+I.years) >= 0;
+      var mf = BN.ui.modelField(endYear, I), of = BN.ui.ownField(), tf = BN.ui.fromTodayField(), tOn = tf.show(I) && !I.floorOnly, yrsPreset = [10, 20, 30].indexOf(+I.years) >= 0;
       var card = h("section", { class: "card vg-in" }, [
         h("p", { class: "sentence" }, ["Ich spare ", fld({ id: "rate", type: "money", label: "Sparrate pro Monat", min: 0, inline: true }), " im Monat für ",
           fld({ id: "years", type: "num", label: "Jahre", min: 1, max: 50, inline: true, suffix: "Jahre" }), "."]),
@@ -73,6 +73,7 @@
             .concat(yrsPreset ? [] : [h("button", { type: "button", class: "on" }, [I.years + " J"])])),
           h("label", { for: "f-country" }, ["Land"]), fld({ id: "country", type: "select", label: "Land", options: COUNTRIES })]),
         h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Kursmodell Bitcoin"]), fld(mf), I.model === "own" ? h("label", { for: "f-ownReturn" }, [of.label]) : null, I.model === "own" ? fld(of) : null, mf.note ? h("small", { class: "mut" }, [mf.note]) : null]),
+        tOn ? h("div", { class: "vg-line" }, [fld(tf), BN.ui.info(tf.help, tf.label), tf.note(I) ? h("small", { class: "mut" }, [tf.note(I)]) : null]) : null,
         h("div", { class: "vg-line" }, [fld({ id: "floorOnly", type: "check", text: "Bitcoin nur am unteren Band" }), fld({ id: "real", type: "check", text: "Real rechnen (Inflation " + F().num(+I.inflation, 1) + " %)" })]),
         h("div", { class: "chips", role: "group", "aria-label": "Pfade" }, allowed.map(function (id) {
           var on = I.paths.indexOf(id) >= 0;
@@ -138,7 +139,7 @@
     }
 
     function tableCard(R) {
-      var ps = R.paths, rc = ps.some(function (p) { return p.id === "btc" || p.id === "mix"; }) ? BN.returnColumn(Object.assign({}, I, I.floorOnly ? { model: "floor" } : {})) : null;
+      var ps = R.paths, rc = ps.some(function (p) { return p.id === "btc" || p.id === "mix"; }) ? BN.returnColumn(Object.assign({}, I, I.floorOnly ? { model: "floor", fromToday: false } : {})) : null;
       var t = h("table", { class: "data", "data-keep": "2,3", "data-even": "" }, [
         h("thead", {}, [h("tr", {}, [h("th", {}, ["Planjahr"]), h("th", {}, ["Einzahlungen"])].concat(ps.map(function (p) { return h("th", {}, [p.label]); }), rc ? [h("th", {}, [rc.label])] : []))]),
         h("tbody", {}, ps[0].rows.map(function (r, i) {

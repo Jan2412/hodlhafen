@@ -149,7 +149,7 @@
       var atFloor = r.rows.every(function (x) { return Math.abs(x.ltv - x.ltvFloor) < 1e-6; });   // Kursmodell ist schon das untere Band
       var top = Math.max(110, Math.min(300, Math.ceil(Math.max.apply(null, r.rows.map(function (x) { return x.ltvFloor * 100; })) / 10) * 10 + 10));
       return [
-        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation." + (atFloor ? (I.model === "own" ? " Mit deiner eigenen Rendite liegt der Kurs nie über dem unteren Band." : " Der Plan rechnet schon mit dem unteren Band.") : " Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt."), config: {
+        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation." + (atFloor ? (I.model === "own" ? " Mit deiner eigenen Rendite liegt der Kurs nie über dem unteren Band." : " " + (I.fromToday ? "Im Plan liegt der Kurs nie über dem unteren Band." : "Der Plan rechnet schon mit dem unteren Band.")) : " Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt."), config: {
           type: "line", data: { labels: years, datasets: [
             { label: "LTV", data: r.rows.map(function (x) { return x.ltv * 100; }), borderColor: "#228be6", backgroundColor: "#228be6", pointRadius: 2, borderWidth: 2.5, tension: 0.2 },
             { label: "LTV am unteren Band", data: r.rows.map(function (x) { return x.ltvFloor * 100; }), borderColor: ui.col("violet"), borderDash: [3, 4], pointRadius: 0, borderWidth: 2 },
@@ -196,7 +196,7 @@
     },
     whatif: [
       { id: "floor", label: function (I) { return "Kurs fällt im Korrekturjahr (" + BN.model.nextCorrectionYear((I.startYear || BN.model.currentYear() + 1)) + ") aufs untere Band"; },
-        apply: function (I) { var y = BN.model.nextCorrectionYear(I.startYear || BN.model.currentYear() + 1); return Object.assign({}, I, { crashes: (I.crashes || []).concat([BN.model.floorCrash(y, { model: I.model, own: I.ownReturn, custom: I.custom })]) }); } },
+        apply: function (I) { var y = BN.model.nextCorrectionYear(I.startYear || BN.model.currentYear() + 1); return Object.assign({}, I, { crashes: (I.crashes || []).concat([BN.model.floorCrash(y, { model: I.model, own: I.ownReturn, fromToday: I.fromToday, custom: I.custom })]) }); } },
       { id: "rate2", label: function (I) { return "Zinsen 2 Punkte höher (" + F.num(I.rate + 2, 1) + " %)"; }, apply: function (I) { return Object.assign({}, I, { rate: I.rate + 2 }); } }
     ],
     events: [
