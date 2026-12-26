@@ -40,7 +40,7 @@
     return { id: "btcReturn", label: "BTC-Rendite", added: true, fmt: function (x) { return pctText(BN.rowReturn.btc(I, x, yearEnd)); } };
   };
   BN.wealthColumn = function (I, rows, parts, yearEnd) {
-    return { id: "wealthReturn", label: "Vermögensrendite", added: true, note: "Vermögensrendite: " + (parts.note || "Bitcoin und ETF zusammen") + ". Einzahlungen, Entnahmen und Steuern zählen nicht mit.",
+    return { id: "wealthReturn", label: "Vermögensrendite", short: "Verm.-Rendite", added: true, note: "Vermögensrendite: " + (parts.note || "Bitcoin und ETF zusammen") + ". Einzahlungen, Entnahmen und Steuern zählen nicht mit.",
       fmt: function (x) { return pctText(BN.rowReturn.wealth(I, rows, x, parts, yearEnd)); } };
   };
   BN.returnNote = "BTC-Rendite: So stark ändert sich der Bitcoin-Kurs zum Vorjahr, ohne Abzug der Inflation. „–“ steht dort, wo kein volles Jahr zum Vergleich da ist.";
@@ -943,7 +943,7 @@
     body.appendChild(h("h3", {}, ["Jahr für Jahr"]));
     var cols = cfg.columns(res, I, function () { }).filter(function (c) { return c.def !== false; });
     var rows = cfg.rows ? cfg.rows(res) : res.rows;
-    body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, cols.map(function (c) { return h("th", {}, [c.label]); }))]),
+    body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data", "data-even": "" }, [h("thead", {}, [h("tr", {}, cols.map(BN.ui.colHead))]),
       h("tbody", {}, rows.map(function (r, i) { return h("tr", {}, cols.map(function (c) { return h("td", {}, [String(c.fmt(r, i))]); })); }))])]));
     lines.push("", cols.map(function (c) { return c.label; }).join("\t"));
     rows.forEach(function (r, i) { lines.push(cols.map(function (c) { return c.fmt(r, i); }).join("\t")); });

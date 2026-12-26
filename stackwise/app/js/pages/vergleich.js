@@ -139,7 +139,7 @@
 
     function tableCard(R) {
       var ps = R.paths, rc = ps.some(function (p) { return p.id === "btc" || p.id === "mix"; }) ? BN.returnColumn(Object.assign({}, I, I.floorOnly ? { model: "floor" } : {})) : null;
-      var t = h("table", { class: "data", "data-keep": "2,3" }, [
+      var t = h("table", { class: "data", "data-keep": "2,3", "data-even": "" }, [
         h("thead", {}, [h("tr", {}, [h("th", {}, ["Planjahr"]), h("th", {}, ["Einzahlungen"])].concat(ps.map(function (p) { return h("th", {}, [p.label]); }), rc ? [h("th", {}, [rc.label])] : []))]),
         h("tbody", {}, ps[0].rows.map(function (r, i) {
           return h("tr", {}, [h("td", {}, [String(r.year)]), h("td", {}, [F().money(R.start + +I.rate * 12 * r.k)])].concat(ps.map(function (p) { return h("td", {}, [F().money(p.rows[i].shown)]); }), rc ? [h("td", {}, [rc.fmt(r)])] : []));

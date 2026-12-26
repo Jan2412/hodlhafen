@@ -149,10 +149,10 @@
         { id: "net", label: "Netto", fmt: function (x) { return F.money(x.net); } },
         { id: "cash", label: "Netto (in " + base(I, r.startYear) + ")", fmt: function (x) { return F.money(x.cash); }, def: false },
         { id: "sold", label: "Verkauft", fmt: function (x) { return F.num(x.sold, 4) + " BTC"; } },
-        { id: "taxFree", label: "davon steuerfrei", fmt: function (x) { return F.money(x.taxFree); } },
+        { id: "taxFree", label: "davon steuerfrei", short: "steuerfrei", fmt: function (x) { return F.money(x.taxFree); } },
         { id: "btc", label: "Verbleibend", fmt: function (x) { return F.num(x.btc, 4) + " BTC"; } },
         { id: "valueLeft", label: "Restwert", fmt: function (x) { return F.money(x.valueLeft); }, def: false },
-        { id: "wealthTax", label: "Vermögenssteuer", fmt: function (x) { return F.money(x.wealthTax); }, def: !!I.wealthTax },
+        { id: "wealthTax", label: "Vermögenssteuer", short: "Verm.-Steuer", fmt: function (x) { return F.money(x.wealthTax); }, def: !!I.wealthTax },
         { id: "shortfall", label: "Fehlt", fmt: function (x) { return x.shortfall > 0.5 ? F.money(x.shortfall) : "–"; }, def: false }
       ];
     },
