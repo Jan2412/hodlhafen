@@ -51,7 +51,7 @@ pre,.scroll{overflow-x:auto}
 /* Kopf */
 .phead{padding:4px 0 14px}
 .crumb{font-size:13px;color:var(--mut)}
-.lead{font-size:16.5px;color:var(--mut);max-width:70ch;margin:0}
+.lead{font-size:16.5px;color:var(--mut);margin:0}
 .help summary{cursor:pointer;color:var(--acc);margin-top:10px}.help>div{max-width:72ch}
 .pro{display:inline-block;font:600 11px Inter,sans-serif;background:var(--btc);color:#1a1200;border-radius:5px;padding:1px 6px;margin-left:8px;vertical-align:middle}
 
@@ -82,7 +82,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .kpi b{font:500 24px Spectral,serif}.kl{font-size:13px;color:var(--mut)}.kpi small{color:var(--mut);font-size:13px}
 .t-good b,.c-good{color:var(--good)}.t-warn b,.c-warn,.c-tight{color:var(--warn)}.t-bad b,.c-bad{color:var(--bad)}
 .hero{border-radius:var(--r);padding:20px 22px;background:var(--acc2);margin:6px 0}
-.hero .hv{font:500 clamp(40px,6vw,64px)/1 Spectral,serif}.hero .hl{font-weight:600;margin-top:6px}.hero p{margin:.6em 0 0;max-width:75ch}
+.hero .hv{font:500 clamp(40px,6vw,64px)/1 Spectral,serif}.hero .hl{font-weight:600;margin-top:6px}.hero p{margin:.6em 0 0}
 .hero.t-good{background:light-dark(#e6f6ea,#10291a)}.hero.t-good .hv{color:var(--good)}
 .hero.t-warn{background:light-dark(#fff5d6,#2c2508)}.hero.t-warn .hv{color:var(--warn)}
 .hero.t-bad{background:light-dark(#fde8ef,#32121f)}.hero.t-bad .hv{color:var(--bad)}
@@ -130,7 +130,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 
 /* Eingaben */
 .ihead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.ihead h2{margin:0}.ihead .tabs{margin:0}.card>.ihead{margin-bottom:12px}
-.sentence{font:400 clamp(19px,2.2vw,23px)/2 Spectral,serif;max-width:64ch;margin:0}.ask{padding:12px 18px;border-color:var(--btc)}.ask .mine-row{margin:4px 0 0}
+.sentence{font:400 clamp(19px,2.2vw,23px)/2 Spectral,serif;margin:0}.ask{padding:12px 18px;border-color:var(--btc)}.ask .mine-row{margin:4px 0 0}
 .inlw{display:inline-flex;align-items:baseline;gap:4px;border-bottom:2px solid var(--btc);margin:0 2px}
 .inlw input,select.inl{border:0;background:transparent;font:600 1em Inter,sans-serif;padding:0 2px;min-height:0;text-align:right;color:var(--ink)}
 .inlw .sx{font:500 .8em Inter,sans-serif;color:var(--mut)}
