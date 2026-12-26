@@ -206,7 +206,7 @@
     var on = h("input", { type: "checkbox", id: "shared-on", checked: SH.on(), onchange: function () { SH.setOn(on.checked); BN.route(true); } });
     var cy = BN.model.currentYear(), EDIT = {   // direkt hier festlegen
       inflation: { type: "pct", dec: 1, min: 0, max: 20, unit: "im Jahr" }, etfReturn: { type: "pct", dec: 1, min: -10, max: 20, unit: "im Jahr" }, etfTax: {},
-      taxCountry: { type: "select", options: Object.keys(T).map(function (c) { return { v: c, l: T[c].label }; }) }, taxRate: { type: "pct", dec: 2, min: 0, max: 60, unit: "auf Bitcoin-Gewinne" },
+      taxCountry: { type: "select", options: Object.keys(T).map(function (c) { return { v: c, l: T[c].label }; }) }, taxRate: { type: "pct", dec: 2, min: 0, max: 60, unit: v.taxCountry === "DE" ? "nur bei Verkauf innerhalb eines Jahres nach dem Kauf, dein persönlicher Einkommensteuersatz" : "auf Bitcoin-Gewinne" }, hold: { type: "check", text: "1 Jahr gilt", unit: SH.holdField().note(v) },
       birthYear: { type: "year", min: cy - 100, max: cy - 18 }, planAge: { type: "num", min: 50, max: 110 }, need: { type: "money", min: 0, unit: "heutige Kaufkraft" }
     };
     var name = function (id) { return id === "vermoegen" ? "Ausblick im Gesamtvermögen" : (pages[id] || {}).title || id; };
@@ -221,7 +221,7 @@
       if (d.type === "select" && !has) return null;   // erst einen der Werte wählen
       c = BN.ui.input(Object.assign({ id: "shared-" + k, label: SH.FIELDS[k].label }, d), I, function (id, x) { put(k, x); });
       if (!has) { c.querySelector("input").value = ""; c.querySelector("input").placeholder = "–"; }
-      return h("div", { class: "sh-in" }, [c]);
+      return h("div", { class: d.type === "check" ? "sh-tax" : "sh-in" }, [c]);
     };
     // Die Rechner hatten verschiedene Werte: einen für alle wählen
     var pick = function (k) {
@@ -230,7 +230,7 @@
       }));
     };
     var dev = SH.others(), open = SH.get().open || {};
-    var rows = Object.keys(SH.FIELDS).map(function (k) {
+    var rows = Object.keys(SH.FIELDS).filter(function (k) { return k !== "hold" || v.taxCountry === "DE"; }).map(function (k) {
       var has = k in v, d = EDIT[k], unit = d && d.unit || "";
       return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, (d ? [edit(k)] : has ? [SH.show(k, v[k])] : []).concat(
         has ? h("small", { class: "mut" }, [(k === "etfTax" ? "abgezogen werden " + SH.show(k, v[k]) + " vom Gewinn" : d ? unit : "") + (SH.isStd(k) ? " (Standard)" : "")]) : open[k] ? pick(k) : h("small", { class: "mut" }, ["noch nicht eingetragen, die Rechner nehmen Beispielwerte"])))]);

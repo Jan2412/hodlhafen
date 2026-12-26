@@ -77,22 +77,23 @@
     };
   }
 
-  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), etfTax (% auf Gewinne ab heute, als würde dann verkauft), btcSave (EUR im Monat), btcReturn (eigene Rendite, % im Jahr), fx }
+  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), etfTax (% auf Gewinne ab heute, als würde dann verkauft), btcSave (EUR im Monat), btcReturn (eigene Rendite, % im Jahr), hold (false = Käufe ab 2027 ohne Haltefrist), fx }
      → [{ month, by: {konto, etf, …}, base (Nettovermögen ohne Bitcoin), btc: {flat, own, low, mid}, net: {…}, price: {…} }], erster Eintrag = heute */
   function run(data, o, today) {
     today = today || new Date();
-    var now = iso(today).slice(0, 7), T = V().TYPES, save = Math.max(0, +o.btcSave || 0), units = {}, out = [];
+    var now = iso(today).slice(0, 7), T = V().TYPES, save = Math.max(0, +o.btcSave || 0), units = {}, late = {}, paid = 0, out = [];
     var growth = Math.max(0, 1 + (+o.etfReturn || 0) / 100), n = Math.max(0, Math.min(MAX, Math.round(o.months)));
     var items = (data.items || []).filter(function (it) { return T[it.type]; }).map(function (it) {
       var v = V().value(it, today, o.fx); return { type: it.type, now: isFinite(v) ? v : +it.value || 0, step: stepper(it, today, o.fx, growth, o.plan, data.items, Math.max(0, +o.etfTax || 0) / 100) };
     });
-    CASES.forEach(function (c) { units[c] = +o.btc || 0; });
+    CASES.forEach(function (c) { units[c] = +o.btc || 0; late[c] = 0; });
     for (var k = 0; k <= n; k++) {
       var m = V().monthAdd(now, k), day = k ? monthEnd(m) : today, r = { month: m, by: {}, base: 0, btc: {}, net: {}, price: {} };
       items.forEach(function (x) { var v = k ? x.step(m, day) : x.now; r.by[x.type] = (r.by[x.type] || 0) + v; r.base += T[x.type].debt ? -v : v; });
+      var nt = k ? BN.model.holdTax(o, +m.slice(0, 4)) : 0; if (nt) paid += save;
       CASES.forEach(function (c) {
-        var p = r.price[c] = price(c, k, day, o.btcReturn); if (k && p > 0) units[c] += save / p;
-        r.btc[c] = units[c] * p; r.net[c] = r.base + r.btc[c];
+        var p = r.price[c] = price(c, k, day, o.btcReturn); if (k && p > 0) { units[c] += save / p; if (nt) late[c] += save / p; }
+        r.btc[c] = units[c] * p - nt * Math.max(0, late[c] * p - paid); r.net[c] = r.base + r.btc[c];
       });
       out.push(r);
     }

@@ -40,10 +40,10 @@
           { id: "years", label: "Laufzeit", type: "num", suffix: "Jahre", min: 1, max: 60 }
         ] },
         Object.assign(BN.modelFields(), { inSimple: true }),
-        { label: "Steuern", inSimple: true, open: false, sub: function (I) { return C.COUNTRIES[I.country].label + (I.country === "CH" ? "" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
+        { label: "Steuern", inSimple: true, open: false, sub: function (I) { return C.COUNTRIES[I.country].label + (I.country === "CH" ? "" : I.country === "DE" ? " · Haltefrist " + BN.shared.show("hold", I.hold) : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "country", label: "Land", type: "select", options: Object.keys(C.COUNTRIES).map(function (k) { return { v: k, l: C.COUNTRIES[k].label }; }) },
-          { id: "taxRate", label: "Steuersatz auf Bitcoin-Gewinne", type: "pct", dec: 2, min: 0, max: 60, show: function (I) { return I.country !== "CH"; },
-            help: "DE: Einkommensteuersatz inkl. Soli/Kirchensteuer, Standard 26 %. AT: 27,5 %. US vereinfacht 15 % (langfristig 0/15/20 %)." },
+          Object.assign({ id: "taxRate", type: "pct", dec: 2, min: 0, max: 60, show: function (I) { return I.country !== "CH"; } }, BN.shared.btcRate(I)),
+          BN.shared.holdField(),
           { id: "freigrenze", label: "Freigrenze pro Jahr", type: "money", min: 0, show: function (I) { return I.country === "DE"; }, help: "Freigrenze, kein Freibetrag: Ab dieser Summe ist der ganze Gewinn steuerpflichtig. Zusammen veranlagt und der Bestand gehört beiden je zur Hälfte: 2.000 €." },
           { id: "buyPrice", label: "Einstandskurs (optional)", type: "money", min: 0, show: function (I) { return !tranchesActive(I) && I.country !== "CH"; }, help: "Durchschnittlicher Kaufkurs je BTC. 0 = unbekannt." },
           { id: "buyYear", label: "Kaufjahr (optional)", type: "num", min: 0, max: cy + 1, show: function (I) { return !tranchesActive(I) && (I.country === "DE" || I.country === "AT"); }, help: "0 = unbekannt. In Deutschland zählt der Kauf nur mit Kurs und Jahr, sonst gilt der Bestand als über ein Jahr alt." },

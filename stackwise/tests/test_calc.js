@@ -971,5 +971,25 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   near(l(P(18.5)), l(P(0)) - 0.185 * (l(P(0)) - 10000), 1e-9, "Ausblick: Steuer auf Gewinne ab heute"); ok(P(18.5)[0].by.etf === P(0)[0].by.etf, "Ausblick: heutiger Wert unverändert");
 }
 
+// ---------------------------------------------------------------- Haltefrist: ohne sie kosten Käufe ab 2027 immer Steuer, der heutige Bestand nicht
+{
+  const T = 0.26375, off = { hold: false }, D = o => BN.calc.dca.run(Object.assign({ rate: 500, startBtc: 1, startYear: 2027, years: 10, spOn: false }, o)), d0 = D({}), d1 = D(off);
+  near(d0.valueEnd - d1.valueEnd, T * (d0.boughtBtc * d0.endPrice - d0.invested), 1e-6, "Haltefrist DCA: Steuer nur auf neue Käufe"); ok(d1.btc === d0.btc && D({ rate: 0, startBtc: 1, hold: false }).valueEnd === D({ rate: 0, startBtc: 1 }).valueEnd, "Haltefrist DCA: Bestand bleibt frei");
+  const H = o => BN.calc.haushalt.run(Object.assign({ btc: 1, btcSave: 0, etf: 0, etfSave: 0, rent: 0, pension1: 0, need: 3000, retireAge: 50 }, o)).totals.wealthEnd;
+  ok(H(off) === H({}) && H({ btc: 0.05, btcSave: 1500, need: 1500, hold: false }) < H({ btc: 0.05, btcSave: 1500, need: 1500 }), "Haltefrist Haushaltsplan", [H({}), H(off)]);
+  const F = o => BN.calc.fire.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: 2037, btc: 1, saveRate: 0, needMonthly: 3000 }, o));
+  ok(F(off).endValue === F({}).endValue && F(off).totals.tax === 0, "Haltefrist FIRE: Bestand bleibt frei"); const f0 = F({ btc: 0, saveRate: 3000, needMonthly: 1000 }), f1 = F({ btc: 0, saveRate: 3000, needMonthly: 1000, hold: false });
+  ok(f1.totals.tax > f0.totals.tax && f1.endBtc < f0.endBtc, "Haltefrist FIRE: neue Käufe kosten Steuer", [f0.totals.tax, f1.totals.tax]);
+  ok(BN.calc.fire.run({ btc: 0, needMonthly: 2000, hold: false }).needRate > BN.calc.fire.run({ btc: 0, needMonthly: 2000 }).needRate, "Haltefrist FIRE: höhere Sparrate, nicht aus dem Speicher");
+  ok(F({ tax: "AT", taxRate: 27.5, hold: false }).endValue === F({ tax: "AT", taxRate: 27.5 }).endValue, "Haltefrist: andere Länder unberührt");
+  const E = o => BN.calc.entnahme.run(Object.assign({ btc: 1, startYear: 2035, need: 30000 }, o)); ok(E(off).totals.tax === 0 && E(off).totals.btcLeft === E({}).totals.btcLeft, "Haltefrist Entnahme: Bestand bleibt auch bei spätem Start frei");
+  const lots = () => [{ btc: 0.2, k: 2026, c: 40000 }, { btc: 0.1, k: 2039, c: 50000 }, { btc: 1, k: 2030, c: 50000 }], nt = k => (k > 2026 ? T : 0), P = 100000;
+  for (const N of [5000, 20000, 27000, 32000, 60000]) { const s = BN.calc.entnahme.sellFor(N, lots(), P, 2040, "DE", 0.4, 1000, nt), g = Math.max(0, s.gross - 20000) * 0.5; near(s.net, N, 1e-6, "Haltefrist Verkauf netto " + N); near(s.tax, T * g, 1e-6, "Haltefrist Verkauf Steuer " + N); }
+  { const s = BN.calc.entnahme.sellFor(30000, [{ btc: 0.1, k: 2026, c: 50000 }, { btc: 1, k: 2027, c: 50000 }], P, 2027, "DE", 0.4, 1000, nt); near(s.net, 30000, 1e-6, "Haltefrist: alte und neue Regel zusammen"); near(s.tax, 0.4 * 5000 + T * (s.gross - 10000) * 0.5, 1e-6, "Haltefrist: beide Steuern"); }
+  const C = o => BN.analysis.compare(Object.assign({ paths: ["btc"], rate: 300, start: 5000, years: 10 }, o)).btc.final; ok(C(off) < C({}) && BN.analysis.compare({ paths: ["btc"], rate: 0, start: 5000, years: 10, hold: false }).btc.final === BN.analysis.compare({ paths: ["btc"], rate: 0, start: 5000, years: 10 }).btc.final, "Haltefrist Vergleich");
+  const Q = o => { const r = BN.prognose.run({ items: [] }, Object.assign({ btc: 1, months: 60, btcReturn: 8, btcSave: 100, fx: () => 1 }, o), new Date("2026-12-22T00:00:00Z")); return r[r.length - 1].btc; };
+  ok(Q(off).own < Q({}).own && Q({ btcSave: 0, hold: false }).own === Q({ btcSave: 0 }).own && Q(off).flat === Q({}).flat, "Haltefrist Ausblick: nur Gewinne aus neuen Käufen", [Q({}), Q(off)]);
+}
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);

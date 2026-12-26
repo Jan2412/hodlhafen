@@ -19,7 +19,7 @@
     age: 40, birthYear: null, btc: 0,   // ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 60, needMonthly: 3000, endAge: 80,
     saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "today",   // Bedarf in Kaufkraft von heute oder ('retire') des ersten Rentenjahrs
-    tax: "DE", taxRate: 26, taxEtf: null, costBasis: 0, startTaxFree: true, atAlt: false,   // taxEtf null = üblicher Satz des Landes; costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
+    tax: "DE", taxRate: 26, taxEtf: null, hold: true, costBasis: 0, startTaxFree: true, atAlt: false,   // taxEtf null = üblicher Satz des Landes; costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
     etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
     bufferYears: 0, safety: 1, floorCheck: false,
     exitMode: "auto", exitYear: null,
@@ -66,13 +66,13 @@
 
     // Verkauf: netto-Betrag beschaffen; mutate=false = Probelauf
     function sell(net, P, y, r, mutate) {
-      var got = 0, gross = 0, tax = 0, gain = 0, sold = 0, i = head, rest;
+      var got = 0, gross = 0, tax = 0, gain = 0, sold = 0, i = head, rest;   // gain: nur Gewinne, für die die Freigrenze gilt
       while (got < net - 1e-9 && i < lotB.length) {
         var b = lotB[i]; if (b <= 0) { i++; continue; }
-        var tx = taxable(country, lotY[i], y), g = Math.max(0, P - lotC[i]), perNet = P - (tx ? r * g : 0);
+        var nw = country === "DE" ? BN.model.holdTax(I, lotY[i]) : 0, q = nw || (taxable(country, lotY[i], y) ? r : 0), g = Math.max(0, P - lotC[i]), perNet = P - q * g;
         var need = (net - got) / perNet, take = need < b ? need : b;
         got += take * perNet; gross += take * P; sold += take;
-        if (tx) { tax += take * r * g; gain += take * g; }
+        tax += take * q * g; if (!nw && taxable(country, lotY[i], y)) gain += take * g;
         if (mutate) { lotB[i] = b - take; if (lotB[i] <= 1e-12) { lotB[i] = 0; } }
         if (take >= b) i++;
       }
@@ -160,7 +160,7 @@
   // Suche des frühesten tragfähigen Ausstiegsjahrs (ohne Crash/Override → bleibt im Stress-Test fest)
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
-    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.taxEtf, I.costBasis, I.startTaxFree, I.atAlt,
+    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.taxEtf, I.hold, I.costBasis, I.startTaxFree, I.atAlt,
       I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.ownReturn, I.fromToday, BN.model.PL.floor, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD, BN.model.todayDay()]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }
