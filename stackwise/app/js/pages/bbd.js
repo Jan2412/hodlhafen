@@ -174,7 +174,7 @@
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (I.model === "cycle" ? " · " + x.phase : ""); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); } },
         BN.returnColumn(I),
-        BN.wealthColumn(I, r.rows, parts),
+        BN.wealthColumn(I, r.rows, parts, function (p) { return [[(+I.btc || 0) * p, null]]; }),
         { id: "btc", label: "BTC", fmt: function (x) { return F.num(x.btc, 4); }, def: false },
         { id: "collateral", label: "Sicherheit", fmt: function (x) { return F.money(x.collateral); } },
         { id: "ltv", label: "LTV", fmt: function (x) { return F.pct(x.ltv); }, cls: function (x) { return ltvCls(x.ltv); } },

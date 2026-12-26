@@ -135,7 +135,7 @@
         { id: "etfDeposit", label: "Eingezahlt ETF", fmt: function (x) { return F.money(x.etfDeposit) + (x.etfOneOff ? " (inkl. Einmalkauf)" : ""); } },
         { id: "etf", label: "Wert ETF", fmt: function (x) { return F.money(x.etf); } },
         { id: "total", label: "Zusammen", fmt: function (x) { return F.money(x.total); } },
-        BN.wealthColumn(I, r.rows, function (x) { return [[x.value, null], [x.etf, +I.etfReturn || 0]]; }, true)
+        BN.wealthColumn(I, r.rows, function (x) { return [[x.value, null], [x.etf, +I.etfReturn || 0]]; }, function (p) { return [[(+I.startBtc || 0) * p, null], [+I.etf || 0, +I.etfReturn || 0]]; }, true)
       ] : [], [
         { id: "sp", label: "S&P 500", fmt: function (x) { return F.money(x.sp); }, def: false },
         { id: "multiple", label: "Faktor", fmt: function (x) { return F.num(x.multiple, 2) + "×"; } }

@@ -65,10 +65,11 @@
      own (nur für 'own'): Rendite in % im Jahr, ohne Angabe OWN_DEFAULT
      custom (optional, Pro): { factor:1, peakAdj:0 (z.B. 0.3), correction:'cycle'|'floor'|'drop', dropPct:70, damping:0 (Exponent-Abzug, z.B. 0.3) }
      crashes (optional): [{year, depth:0.75, recovery:4}] – im Crashjahr Vorjahreskurs × (1 − depth), danach log-linear zurück zum Modellkurs
-     override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien) */
+     override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien)
+     pure (optional): nur die Modellkurve, ohne echte Kurse und ohne Übergang vom heutigen Kurs (für yearChange) */
   function priceUSD(year, opt) {
     opt = opt || {};
-    var cy = currentYear();
+    var cy = opt.pure ? -Infinity : currentYear();
     if (year < cy) return histUSD(jan1(year));
     var c = opt.custom || null;
     var b = PL.b - (c && c.damping ? c.damping : 0);
@@ -122,11 +123,13 @@
     var yrs = (jan1(year) - todayDay()) / 365.25;
     return yrs >= 1 ? (Math.pow(priceUSD(year, opt) / D.spot.USD, 1 / yrs) - 1) * 100 : null;
   }
-  /* Veränderung des Kurses in % vom 1.1. des Vorjahres bis zum 1.1. des Jahres year. null im laufenden und im nächsten Jahr:
-     Dort steht der heutige Kurs, bis zum oder ab dem 1.1. ist es kein volles Jahr. */
+  /* Veränderung des Kurses in % vom 1.1. des Vorjahres bis zum 1.1. des Jahres year.
+     Laufendes Jahr: echter Kurs seit dem 1.1. Nächstes Jahr: was die Modellkurve selbst vorsieht. Der heutige Kurs liegt selten auf der Kurve,
+     ein Vergleich damit zeigte vor allem den Wechsel auf das Modell und keine Rendite. */
   function yearChange(year, opt) {
-    var cy = currentYear(); if (year === cy || year === cy + 1) return null;
-    var a = priceUSD(year - 1, opt), b = priceUSD(year, opt);
+    var cy = currentYear(), a, b;
+    if (year === cy) { a = histUSD(jan1(cy)); b = D.spot.USD; }
+    else { if (year === cy + 1) opt = Object.assign({}, opt, { pure: true }); a = priceUSD(year - 1, opt); b = priceUSD(year, opt); }
     return a > 0 ? (b / a - 1) * 100 : null;
   }
   function fair(year, cur) { return fairUSD(jan1(year)) * fx(cur); }

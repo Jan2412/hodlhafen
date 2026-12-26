@@ -1,3 +1,7 @@
+## 1.40.2
+
+- Tabellen der Rechner: „BTC-Rendite“ und „Vermögensrendite“ stehen jetzt auch in der ersten Zeile, etwa für 2027. Dort zählt die Rendite, die das gewählte Kursmodell für das Jahr vorsieht. Der Abstand zwischen dem heutigen Kurs und dem Modell zählt in dieser Zeile nicht mit. Für das laufende Jahr zeigt die Spalte, wie sich der echte Kurs seit dem 1. Januar verändert hat.
+
 ## 1.40.1
 
 - Tabellen: Spaltennamen stehen auf dem Bildschirm immer in einer Zeile. Bei wenig Platz steht ein kürzerer Name da, etwa „Verm.-Rendite“ statt „Vermögensrendite“ oder „Anlagen“ statt „ETF/Anlagen“. Der volle Name erscheint, wenn du mit der Maus auf den Spaltennamen zeigst.

@@ -16,21 +16,23 @@
     };
   };
 
-  /* Rendite je Tabellenzeile in %, null ohne volles Jahr.
+  /* Rendite je Tabellenzeile in %, null ohne Vergleichswert.
      btc: Veränderung des Bitcoin-Kurses zum Vorjahr laut Kursmodell. yearEnd: Vergangene Jahre stehen zum Kurs am Jahresende
      (Sparplan-Rechner), dann zählt dort das Jahr selbst.
      wealth: Rendite des ganzen Vermögens. parts(Zeile) → [[Betrag, Rendite in % oder null für Bitcoin], …], Schulden mit negativem Betrag.
-     Gerechnet wird mit dem Bestand der Vorjahreszeile, so zählen Einzahlungen und Entnahmen nicht als Gewinn oder Verlust. */
+     Gerechnet wird mit dem Bestand der Vorjahreszeile, so zählen Einzahlungen und Entnahmen nicht als Gewinn oder Verlust.
+     Für die erste Zeile gilt der Bestand zu Planbeginn: start(Bitcoin-Kurs davor) → wie parts */
   BN.rowReturn = {
     btc: function (I, x, yearEnd) {
       var m = BN.model, y = x.year;
       if (yearEnd && y < m.currentYear()) return (m.histUSD(m.jan1(y + 1)) / m.histUSD(m.jan1(y)) - 1) * 100;
       return m.yearChange(y, { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes });
     },
-    wealth: function (I, rows, x, parts, yearEnd) {
-      var prev = rows[rows.indexOf(x) - 1], rb = this.btc(I, x, yearEnd), sum = 0, gain = 0;
-      if (!prev || rb == null) return null;
-      parts(prev).forEach(function (p) { sum += p[0]; gain += p[0] * (p[1] == null ? rb : p[1]); });
+    wealth: function (I, rows, x, parts, yearEnd, start) {
+      var m = BN.model, prev = rows[rows.indexOf(x) - 1], rb = this.btc(I, x, yearEnd), sum = 0, gain = 0, y = x.year, before;
+      if (rb == null || !prev && !start) return null;
+      if (!prev) before = m.fx(I.cur) * (yearEnd && y <= m.currentYear() ? m.histUSD(m.jan1(y)) : m.priceUSD(y - 1, { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes }));
+      (prev ? parts(prev) : start(before)).forEach(function (p) { sum += p[0]; gain += p[0] * (p[1] == null ? rb : p[1]); });
       return sum > 0.5 ? gain / sum : null;
     }
   };
@@ -39,11 +41,17 @@
   BN.returnColumn = function (I, yearEnd) {
     return { id: "btcReturn", label: "BTC-Rendite", added: true, fmt: function (x) { return pctText(BN.rowReturn.btc(I, x, yearEnd)); } };
   };
-  BN.wealthColumn = function (I, rows, parts, yearEnd) {
+  BN.wealthColumn = function (I, rows, parts, start, yearEnd) {
     return { id: "wealthReturn", label: "Vermögensrendite", short: "Verm.-Rendite", added: true, note: "Vermögensrendite: " + (parts.note || "Bitcoin und ETF zusammen") + ". Einzahlungen, Entnahmen und Steuern zählen nicht mit.",
-      fmt: function (x) { return pctText(BN.rowReturn.wealth(I, rows, x, parts, yearEnd)); } };
+      fmt: function (x) { return pctText(BN.rowReturn.wealth(I, rows, x, parts, yearEnd, start)); } };
   };
-  BN.returnNote = "BTC-Rendite: So stark ändert sich der Bitcoin-Kurs zum Vorjahr, ohne Abzug der Inflation. „–“ steht dort, wo kein volles Jahr zum Vergleich da ist.";
+  // Erklärung über der Tabelle, für die Jahre, die darin vorkommen
+  BN.returnNote = function (rows, I) {
+    var cy = BN.model.currentYear(), has = function (y) { return rows.some(function (x) { return x.year === y; }); };
+    return "BTC-Rendite: So stark ändert sich der Bitcoin-Kurs zum Vorjahr, ohne Abzug der Inflation." + (has(cy) ? " Für " + cy + " zählt der echte Kurs seit dem 1. Januar." : "") +
+      (has(cy + 1) ? " Für " + (cy + 1) + " steht da, was das Kursmodell für das Jahr vorsieht" + (I.model === "cycle" ? ". Der Plan rechnet da noch mit dem heutigen Kurs und wechselt " + (cy + 2) + " auf die Modellkurve, dieser Sprung steckt in der Rendite für " + (cy + 2) + "." :
+        ", nicht der Abstand zum heutigen Kurs.") : "");
+  };
 
   // Feld für Kredite aus dem Gesamtvermögen; angezeigt wird es im Kreditblock (box), hier steht es für Bericht und Vergleich
   BN.loanFields = function (word) {
@@ -285,7 +293,8 @@
         if (c.note) box.appendChild(h("p", { class: "mut sm" }, T(c.note)));
       } else {
         var tc = cfg.columns(res, I, set), wc = tc.find(function (c) { return c.id === "wealthReturn"; });
-        box.appendChild(BN.ui.table(cfg.id, tc, cfg.rows ? cfg.rows(res) : res.rows, { note: (cfg.tableNote ? cfg.tableNote + " " : "") + BN.returnNote + (wc ? " " + wc.note : ""), rowClass: cfg.rowClass, keep: cfg.keep }));
+        var trows = cfg.rows ? cfg.rows(res) : res.rows;
+        box.appendChild(BN.ui.table(cfg.id, tc, trows, { note: (cfg.tableNote ? cfg.tableNote + " " : "") + BN.returnNote(trows, I) + (wc ? " " + wc.note : ""), rowClass: cfg.rowClass, keep: cfg.keep }));
       }
       return box;
     }
