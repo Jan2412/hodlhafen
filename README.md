@@ -15,7 +15,7 @@ Stackwise rechnet durch, wie weit dein Bitcoin trägt: beim Ansparen, beim Entne
 - **Sparplan nach Bewertung:** Rückblick seit 2013, ob es sich gelohnt hätte, unter dem Fair Value mehr und darüber weniger zu kaufen
 - **Passenden Rechner finden:** führt mit wenigen Fragen zum passenden Rechner
 
-Kursmodell, Inflation und Steuer sind auf Wunsch gemeinsame Annahmen für alle Rechner. Jeder Rechner bietet vier Kursmodelle (4-Jahres-Zyklus, Median, unteres Band, eigene Rendite), auf Wunsch ab dem heutigen Kurs gerechnet, eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
+Kursmodell, Inflation, Steuer und Geburtsjahr sind auf Wunsch gemeinsame Annahmen für alle Rechner. Rechnet ein Rechner oder ein geöffneter Plan mit anderen Werten, steht das beim Ergebnis. Jeder Rechner bietet vier Kursmodelle (4-Jahres-Zyklus, Median, unteres Band, eigene Rendite), auf Wunsch ab dem heutigen Kurs gerechnet, eigene Kursannahmen, Lebensereignisse, einen Stress-Test mit festen und eigenen Crash-Szenarien, Monte Carlo mit 10.000 Verläufen, den Vergleich von bis zu vier Varianten und einen Bericht zum Drucken.
 
 ### Mein Vermögen
 - **Gesamtvermögen:** Konten mit Zinsen, Depot (mit Kursabruf per ISIN, Käufen und Sparplan), Immobilien und Kredite mit Tilgung, Zinsbindung und Sondertilgung neben deinem Bitcoin, Nettovermögen mit Verlauf (auch Bitcoin und ETFs einzeln) und Ausblick auf 5, 10 oder 20 Jahre mit vier Annahmen zum Bitcoin-Kurs und Ziel, Rendite je Anlagegruppe (TWROR, IZF, Inflation, Realrendite) und Bitcoin-Anteil mit Ziel

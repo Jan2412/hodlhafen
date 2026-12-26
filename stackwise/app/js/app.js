@@ -202,24 +202,23 @@
   // Meine Daten: Sicherung, Import
   // Gemeinsame Annahmen aller Rechner (BN.shared aus calcpage.js)
   function sharedCard() {
-    var SH = BN.shared, g = SH.get(), own = g.v || {}, v = SH.values(), F = BN.fmt;
-    var show = {
-      model: function (x) { return BN.model.label(x); },
-      ownReturn: function (x) { return F.num(+x, 1) + " % im Jahr"; },
-      fromToday: function (x) { return x ? "an" : "aus"; },
-      custom: function (x) { return x ? "an (Faktor " + F.num(x.factor || 1, 2) + ")" : "aus"; },
-      inflation: function (x) { return F.num(+x, 1) + " % im Jahr"; },
-      taxCountry: function (x) { var t = BN.calc.fire.TAX[x]; return t ? t.label : x; },
-      taxRate: function (x) { return F.num(+x, 1) + " %"; }
-    };
+    var SH = BN.shared, g = SH.get(), own = g.v || {}, v = SH.values();
     var on = h("input", { type: "checkbox", id: "shared-on", checked: SH.on(), onchange: function () { SH.setOn(on.checked); BN.route(true); } });
+    var infl = BN.ui.input({ id: "shared-inflation", type: "pct", label: "Inflation im Jahr", dec: 1, min: 0, max: 20 }, { "shared-inflation": v.inflation }, function (id, x) { SH.set({ inflation: x }); BN.route(true); });
+    var dev = SH.others();
     var rows = Object.keys(SH.FIELDS).map(function (k) {
-      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, [k in v ? show[k](v[k]) + (k === "inflation" && !(k in own) ? " (Standard)" : "") : h("span", { class: "mut" }, ["je Rechner"])])]);
+      return h("tr", {}, [h("td", {}, [SH.FIELDS[k].label]), h("td", {}, k === "inflation" ? [h("div", { class: "sh-infl" }, [infl]), h("small", { class: "mut" }, [" im Jahr" + (k in own ? "" : " (Standard)")])] : [k in v ? SH.show(k, v[k]) : h("span", { class: "mut" }, ["je Rechner"])])]);
     });
     return h("section", { class: "card", id: "gemeinsam" }, [h("h2", {}, ["Gemeinsame Annahmen"]),
-      h("p", { class: "mut sm" }, ["Kursmodell, eigene Rendite, „Ab heutigem Kurs rechnen“, eigene Kursannahmen, Inflation und Steuer gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Steht hier „je Rechner“, ist noch nichts festgelegt. Der Faktor fürs untere Band gilt ohnehin überall."]),
+      h("p", { class: "mut sm" }, ["Kursmodell, eigene Rendite, „Ab heutigem Kurs rechnen“, eigene Kursannahmen, Steuer und Geburtsjahr gelten in allen Rechnern gleich. Änderst du einen Wert in einem Rechner, übernehmen ihn die anderen beim nächsten Öffnen. Steht hier „je Rechner“, ist noch nichts festgelegt. Die Inflation legst du hier fest, auch für den Ausblick und den Altersvorsorge-Vergleich. Trägst du in einem Rechner eine andere ein, gilt sie nur dort. Ein geöffneter gespeicherter Plan behält seine Werte. Der Faktor fürs untere Band gilt ohnehin überall."]),
       h("label", { class: "chk" }, [on, " Annahmen in allen Rechnern gemeinsam verwenden"]),
       SH.on() ? h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("tbody", {}, rows)])])]) : null,
+      dev.length ? h("div", { class: "note", id: "abweichungen", style: "margin:14px 0" }, [h("b", {}, ["Hier gelten gerade andere Werte"]),
+        h("ul", {}, dev.map(function (x) {
+          return h("li", {}, [h("a", { href: "#" + x.id }, [x.id === "vermoegen" ? "Ausblick im Gesamtvermögen" : (pages[x.id] || {}).title || x.id]), (x.plan ? " (geöffneter Plan)" : "") + ": " +
+            x.keys.map(function (k) { return SH.FIELDS[k].label + " " + SH.show(k, x.I[SH.FIELDS[k].ids[x.id] || k]) + " statt " + SH.show(k, v[k]); }).join(", ")]);
+        })),
+        h("button", { class: "lnk", onclick: function () { SH.everywhere(); BN.route(true); BN.ui.toast("Überall gelten jetzt die gemeinsamen Werte. Gespeicherte Pläne bleiben unverändert."); } }, ["Überall die gemeinsamen Werte verwenden"])]) : null,
       SH.on() && Object.keys(own).length ? h("button", { class: "lnk", onclick: function () { SH.reset(); BN.route(true); } }, ["Gemeinsame Werte vergessen"]) : null]);
   }
 

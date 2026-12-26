@@ -493,19 +493,23 @@
     function outlook(s, b) {
       var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
       if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
-      o.btcReturn = ownReturn();
+      o.btcReturn = ownReturn(); o.inflation = BN.shared.inflation((D.outlook || {}).inflation);
       var all = P.run(D, { btcReturn: o.btcReturn, btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
       if (o.real) all = P.real(all, o.inflation, T);
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
     function setOutlook(k, v) { D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
+    // Inflation: die gemeinsame aus „Meine Daten“, ein anderer Wert gilt nur im Ausblick
+    function setInflation(v) {
+      D.outlook = Object.assign({}, D.outlook); if (BN.shared.on() && +v === BN.shared.inflation()) delete D.outlook.inflation; else D.outlook.inflation = v; save();
+    }
     // Eigene Bitcoin-Rendite: dieselbe wie in den Rechnern, solange dort gemeinsame Annahmen gelten
     function ownReturn() {
       var g = BN.shared.on() ? (BN.shared.get().v || {}).ownReturn : null, x = g != null ? g : (D.outlook || {}).btcReturn;
       return x != null ? +x : BN.model.OWN_DEFAULT;
     }
     function setOwnReturn(v) {
-      if (BN.shared.on()) { var g = BN.shared.get(); g.v = Object.assign({}, g.v, { ownReturn: v }); BN.store.set("shared:assumptions", g); }
+      if (BN.shared.on()) BN.shared.set({ ownReturn: v });
       setOutlook("btcReturn", v);
     }
     // Rendite je Annahme, passend zu den Beträgen: in heutiger Kaufkraft nach Abzug der Inflation
@@ -524,7 +528,10 @@
       g.push(sv);
       if (X.span) g.push(h("div", {}, [h("label", { for: "f-vm-o-btcReturn" }, ["Eigene Bitcoin-Rendite pro Jahr (Annahme" + (o.real ? ", vor Inflation" : "") + ")"]),
         BN.ui.input({ id: "vm-o-btcReturn", type: "pct", label: "Eigene Bitcoin-Rendite pro Jahr", dec: 1, min: -50, max: 100 }, { "vm-o-btcReturn": o.btcReturn }, function (id, v) { setOwnReturn(v); })]));
-      g.push(inp("inflation", { type: "pct", label: "Inflation pro Jahr (Annahme)", dec: 1, min: 0, max: 20 })); box.appendChild(h("div", { class: "vm-grid" }, g));
+      var gi = BN.shared.inflation(), ib = h("div", {}, [h("label", { for: "f-vm-o-inflation" }, ["Inflation pro Jahr (Annahme)"]),
+        BN.ui.input({ id: "vm-o-inflation", type: "pct", label: "Inflation pro Jahr", dec: 1, min: 0, max: 20 }, { "vm-o-inflation": o.inflation }, function (id, v) { setInflation(v); })]);
+      if (BN.shared.on() && o.inflation !== gi) ib.appendChild(h("button", { type: "button", class: "mine", onclick: function () { setInflation(gi); } }, ["Wert aus „Meine Daten“ übernehmen: " + F().num(gi, 1) + "\u00a0%"]));
+      g.push(ib); box.appendChild(h("div", { class: "vm-grid" }, g));
       box.appendChild(h("p", {}, [BN.ui.input({ id: "vm-o-real", type: "check", label: "Beträge in heutiger Kaufkraft zeigen" }, { "vm-o-real": o.real }, function (id, v) { setOutlook("real", v); })]));
 
       if (X.reach) box.appendChild(BN.ui.kpis(cs.map(function (c) {

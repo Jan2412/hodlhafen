@@ -31,11 +31,15 @@
     injectCss();
     var I = Object.assign({}, A().VDEFAULTS, BN.store.get("vergleich:in", {}));
     I.ret = Object.assign({}, I.ret || {});
+    var ownInfl = BN.shared.ownVergleich(BN.store.get("vergleich:in", {}));   // selbst eingetragen, sonst gilt der Wert aus „Meine Daten“
+    I.inflation = BN.shared.inflation(ownInfl);
+    function setInfl(v) { ownInfl = BN.shared.on() && +v === BN.shared.inflation() ? null : +v; I.inflation = BN.shared.inflation(ownInfl); }
+    function keep() { var o = Object.assign({}, I); delete o.inflation; delete o.inflOwn; if (ownInfl != null) { o.inflation = ownInfl; o.inflOwn = true; } BN.store.set("vergleich:in", o); }
     var S = { scale: BN.store.get("vergleich:scale", "lin") };
-    function set(id, v) { I[id] = v; BN.store.set("vergleich:in", I); draw(); }
+    function set(id, v) { I[id] = v; keep(); draw(); }
     BN.onChange(function () { if (el.isConnected) draw(); });
 
-    function fld(fd) { var o = {}; o[fd.id] = fd.get ? fd.get() : I[fd.id]; return BN.ui.input(fd, o, function (id, v) { if (fd.set) fd.set(v); else I[id] = v; BN.store.set("vergleich:in", I); draw(); }, !!fd.inline); }
+    function fld(fd) { var o = {}; o[fd.id] = fd.get ? fd.get() : I[fd.id]; return BN.ui.input(fd, o, function (id, v) { if (fd.set) fd.set(v); else I[id] = v; keep(); draw(); }, !!fd.inline); }
 
     function draw() {
       BN.ui.clearCharts();
@@ -82,6 +86,8 @@
           } }, [P[id].label, P[id].pro ? null : null]);
         }))
       ]);
+      if (I.real && BN.shared.on() && I.inflation !== BN.shared.inflation()) card.appendChild(h("p", { class: "note" }, ["Dieser Vergleich rechnet mit " + F().num(I.inflation, 1) + "\u00a0% Inflation, unter ", h("a", { href: "#daten" }, ["Meine Daten"]), " stehen " + F().num(BN.shared.inflation(), 1) + "\u00a0%. ",
+        h("button", { class: "lnk", onclick: function () { setInfl(BN.shared.inflation()); keep(); draw(); } }, ["Hier mit " + F().num(BN.shared.inflation(), 1) + "\u00a0% rechnen"])]));
       var adv = [];
       allowed.forEach(function (id) {
         var p = P[id]; if (p.kind !== "rate") return;
@@ -89,7 +95,7 @@
       });
       adv.push(fldBox("Immobilie: Zins", { id: "immoRate", type: "pct", label: "Zins", min: 0, max: 15 }));
       adv.push(fldBox("Immobilie: Wertsteigerung", { id: "immoGrowth", type: "pct", label: "Wertsteigerung", min: -5, max: 15 }));
-      adv.push(fldBox("Inflation (für „real“)", { id: "inflation", type: "pct", label: "Inflation", min: 0, max: 20 }));
+      adv.push(fldBox("Inflation (für „real“)", { id: "inflation", type: "pct", label: "Inflation", min: 0, max: 20, set: setInfl }));
       adv.push(fldBox("Mix: Anteil Bitcoin", { id: "mixShare", type: "pct", label: "Anteil Bitcoin im Mix", min: 0, max: 100, dec: 0 }));
       card.appendChild(h("details", { class: "grp vg-adv" }, [h("summary", {}, [h("b", {}, ["Erweitert"]), h("span", { class: "mut" }, [" Renditen und Annahmen ändern"])]), h("div", { class: "grid" }, adv)]));
       return card;

@@ -173,6 +173,38 @@ const ids = l => (l || []).map(x => x.id).join();
   B.store.set("in:bbd", { btc: 2, inflation: 0 }); B.store.set("plan:bbd", "p1");
   ok(start("bbd").btc === 2 && start("bbd").inflation === 0, "geöffneter Plan bleibt unverändert", start("bbd"));
 
+  // Abweichungen von den gemeinsamen Annahmen: sichtbar, nie still umgerechnet
+  {
+    const SH = B.shared, D0 = B.calc, sa = B.store.get("shared:assumptions", null), keep = {}; ["dca", "fire", "bbd", "entnahme", "haushalt"].forEach(id => { keep[id] = [B.store.get("in:" + id, null), B.store.get("plan:" + id, null)]; B.store.del("in:" + id); B.store.del("plan:" + id); });
+    B.calc = { fire: { DEFAULTS: { inflation: 3, model: "cycle", tax: "DE", taxRate: 26 } }, haushalt: { DEFAULTS: { inflation: 2, model: "cycle" } }, entnahme: { DEFAULTS: { inflationOn: true, inflation: 2, model: "cycle", country: "DE", taxRate: 26 } }, bbd: { DEFAULTS: { inflation: 0, model: "cycle" } } };
+    const load = id => (SH.migrate(), SH.apply(id, Object.assign({}, B.calc[id].DEFAULTS, B.store.get("in:" + id, {})))), old = v => B.store.set("shared:assumptions", { on: true, v });
+    // Haushaltsplan: geöffneter Plan mit 3 %, nichts festgelegt
+    old({}); B.store.set("in:haushalt", { inflation: 3, model: "cycle" }); B.store.set("plan:haushalt", "p");
+    ok(load("haushalt").inflation === 3 && load("fire").inflation === 2, "geöffneter Plan rechnet mit seiner Inflation, die anderen mit 2 %");
+    ok(SH.differs("haushalt", load("haushalt")).join() === "inflation" && SH.others().map(x => x.id + x.I.inflation + x.plan).join() === "haushalt3true", "Abweichung des Plans gemeldet", SH.others());
+    SH.set({ inflation: 2.5, model: "floor" });
+    ok(load("haushalt").inflation === 3 && load("haushalt").model === "cycle" && load("fire").inflation === 2.5 && load("fire").model === "floor", "neue gemeinsame Werte rechnen den geöffneten Plan nicht still um", load("haushalt"));
+    ok(SH.differs("haushalt", load("haushalt")).join() === "model,inflation", "beide Abweichungen gemeldet");
+    ok(SH.apply("haushalt", load("haushalt"), true).inflation === 2.5, "Zurücksetzen und neuer Plan nehmen die gemeinsamen Werte");
+    SH.everywhere(); ok(!SH.others().length && load("haushalt").inflation === 2.5 && load("haushalt").model === "floor", "überall übernehmen", load("haushalt"));
+    // eigener Wert in einem Rechner ohne Plan
+    const f = load("fire"); f.inflation = 4; SH.push("fire", "inflation", f); B.store.set("in:fire", f);
+    ok(load("fire").inflation === 4 && load("bbd").inflation === 2.5 && SH.values().inflation === 2.5 && SH.others()[0].id === "fire", "andere Inflation gilt nur in diesem Rechner", SH.others());
+    f.inflation = 2.5; SH.push("fire", "inflation", f); B.store.set("in:fire", f); SH.set({ inflation: 2 }); ok(load("fire").inflation === 2, "gleicher Wert folgt wieder", load("fire"));
+    f.inflation = 4; SH.push("fire", "inflation", f); B.store.set("in:fire", f); SH.reset(); ok(SH.values().inflation === 2 && load("fire").inflation === 4, "Vergessen: Standard gilt, der eigene Wert bleibt");
+    f.tax = "AT"; f.taxRate = 27.5; SH.push("fire", "tax", f); ok(load("entnahme").country === "AT" && load("entnahme").taxRate === 27.5, "Steuer-Land gilt weiter gemeinsam", load("entnahme"));
+    ok(!SH.differs("entnahme", Object.assign(load("entnahme"), { inflationOn: false, inflation: 9 })).length, "ausgeschaltete Inflation ist keine Abweichung");
+    // Umstieg: Bis 1.41 festgelegte Werte wirkten auch in geöffneten Plänen, das Ergebnis bleibt gleich
+    old({ model: "floor" }); B.store.set("in:haushalt", { inflation: 3, model: "cycle" });
+    ok(load("haushalt").model === "floor" && load("haushalt").inflation === 3, "Umstieg ändert kein Ergebnis", load("haushalt"));
+    SH.set({ model: "median" }); ok(load("haushalt").model === "floor", "danach behält der Plan seinen Wert");
+    // Ausblick und Altersvorsorge-Vergleich
+    SH.set({ inflation: 3 }); ok(SH.inflation(null) === 3 && SH.inflation(1) === 1 && SH.ownVergleich({ inflation: 2 }) === null && SH.ownVergleich({ inflation: 2, inflOwn: true }) === 2 && SH.ownVergleich({ inflation: 4 }) === 4, "Ausblick und Vergleich folgen, eigener Wert bleibt");
+    SH.setOn(false); ok(!SH.differs("haushalt", load("haushalt")).length && !SH.others().length, "ausgeschaltet: keine Hinweise");
+    B.calc = D0; if (sa) B.store.set("shared:assumptions", sa); else B.store.del("shared:assumptions");
+    for (const id in keep) [["in:", 0], ["plan:", 1]].forEach(([p, i]) => keep[id][i] != null ? B.store.set(p + id, keep[id][i]) : B.store.del(p + id));
+  }
+
   // Notfallordner: verschlüsselte Ablage, Schlüssel getrennt
   {
     const load = p => { Object.assign(p.ctx, { Uint8Array, TextEncoder, TextDecoder, btoa, atob, crypto: require("crypto").webcrypto }); for (const f of ["vendor/noble.js", "js/core/tresor.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", f), "utf8"), p.ctx); return p; };

@@ -1,3 +1,12 @@
+## 1.42.0
+
+- Gemeinsame Annahmen: Rechnet ein Rechner mit anderen Werten als den gemeinsamen, steht das jetzt direkt beim Ergebnis, etwa „Inflation 3,0 % statt 2,0 %“. Mit einem Klick übernimmst du die gemeinsamen Werte oder legst die Werte dieses Plans für alle fest. Bisher behielt ein geöffneter gespeicherter Plan seine Inflation, ohne dass es zu sehen war.
+- Meine Daten: Die Inflation legst du jetzt direkt unter „Gemeinsame Annahmen“ fest. Darunter steht, welche Rechner gerade mit anderen Werten rechnen, und ein Klick stellt alle um. Gespeicherte Pläne ändern sich dabei nicht.
+- Die Inflation gilt jetzt auch im Ausblick des Gesamtvermögens und im Altersvorsorge-Vergleich. Trägst du irgendwo eine andere ein, gilt sie nur dort und nicht mehr für alle Rechner.
+- Geöffnete gespeicherte Pläne behalten alle ihre Werte. Bisher rechnete Stackwise sie beim nächsten Öffnen mit gemeinsamem Kursmodell, Inflation und Steuer um, wenn du dort etwas festgelegt hattest. Beim Update ändert sich kein Ergebnis.
+- Das Geburtsjahr gilt jetzt gemeinsam für FIRE-Rechner und Haushaltsplan, sobald du es in einem davon änderst.
+- „Zurücksetzen“ nimmt auch bei einem geöffneten Plan die gemeinsamen Werte, bisher galten dann im FIRE-Rechner 3 % Inflation. Übernimmst du im Vergleich ein Szenario mit einem anderen Kursmodell, bleibt es auch nach dem nächsten Öffnen.
+
 ## 1.41.1
 
 - „Ab heutigem Kurs rechnen“: Beim Kursmodell „Unteres Band“ ist der Schalter ausgegraut, solange der Bitcoin-Kurs höchstens 40 % des Fair Value beträgt. Der Kurs ist dann selbst sehr niedrig, und der Plan rechnet vorsichtig mit den Kursen am unteren Band. Der Grund steht unter dem Schalter. War er schon eingeschaltet, wirkt er dort nicht mehr. Bei Median und 4-Jahres-Zyklus ändert sich am Schalter nichts.
