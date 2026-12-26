@@ -204,7 +204,7 @@
     var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
     I.need = 12 * (+I.needMonthly || 0);                             // intern: Jahresbedarf
     var n = Math.max(1, Math.round(+I.endAge - +I.age));          // Jahre bis zum Planungsalter (letztes Jahr: Alter = Planungsalter)
-    var rateMode = I.calcMode !== "exit", auto, found, X, needRate = null;
+    var rateMode = I.calcMode !== "exit", auto, found, X, needRate = null, noRes = null;
     if (rateMode) {
       auto = false;
       X = Math.max(y0, Math.min(y0 + n - 1, cy + Math.round(+I.retireAge - +I.age)));
@@ -214,6 +214,8 @@
     } else {
       auto = I.exitMode !== "fixed" || !I.exitYear;
       found = auto ? search(I, y0, n, fx) : null;
+      // Zum Vergleich: frühestes Jahr ohne Sicherheitsfaktor und Puffer (nicht in den Verläufen des Monte Carlo)
+      if (auto && !priceOverride && (+I.safety > 1 || +I.bufferYears > 0)) noRes = { year: search(Object.assign({}, I, { safety: 1, bufferYears: 0 }), y0, n, fx) };
       var fallback = Math.min(y0 + n - 1, Math.max(y0, cy + Math.max(0, 67 - +I.age)));
       X = auto ? (found != null ? found : fallback) : Math.max(y0, Math.min(y0 + n, +I.exitYear));
     }
@@ -225,6 +227,7 @@
       input: I, rows: rows, startYear: y0, endYear: y0 + n - 1,
       mode: rateMode ? "rate" : "exit", needRate: needRate, rateFound: rateMode ? found : null, saveRate: I.saveRate,
       auto: auto, found: auto ? found != null : null, exitYear: X, exitAge: +I.age + (X - cy),
+      noReserve: noRes,   // {year} oder null, wenn keine Reserve eingestellt ist; year null = auch ohne Reserve kein Jahr
       brokeYear: s.brokeYear, short: s.short, endBtc: s.endBtc, endValue: s.endValue, endValueReal: s.endValue / Math.pow(1 + (+I.inflation || 0) / 100, y0 + n - 1 - cy), lastNeed: s.lastNeed,
       bufferNeed: s.bufferNeed, bufferOk: s.bufferOk, btcAtExit: s.btcAtExit, valueAtExit: s.valueAtExit, btcAtRetire: s.btcAtRetire, valueAtRetire: s.valueAtRetire, etfAtRetire: s.etfAtRetire, firstNeed: I.need * Math.pow(1 + (+I.inflation || 0) / 100, I.needBase === "retire" ? 0 : X - cy), totals: s.totals,
       loan: BN.kredit ? BN.kredit.retire(I, X, y0 + n - 1) : null, endDefl: Math.pow(1 + (+I.inflation || 0) / 100, y0 + n - 1 - cy),

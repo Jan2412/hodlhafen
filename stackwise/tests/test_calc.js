@@ -300,6 +300,15 @@ ok(BN.calc.fire.crashRate({ needBase: "retire", btc: 0.1 }) === 0, "FIRE: Ernstf
   ok(r.endValue > plain.endValue * 2 && r.ok, "FIRE: Sicherheitsfaktor bleibt als Reserve übrig, entnommen wird der echte Bedarf", [r.endValue, plain.endValue]);
 }
 
+{ // FIRE: frühestes Jahr mit und ohne Reserve
+  const FI = BN.calc.fire, X = o => FI.run(Object.assign({ calcMode: "exit", birthYear: m.currentYear() - 41, btc: 1, saveRate: 0, needMonthly: 4000, inflation: 3, endAge: 90, model: "floor", etf: 100000, etfSave: 1500 }, o));
+  const mit = X({ safety: 1.3, bufferYears: 1 }), ohne = X({});
+  ok(mit.exitYear > ohne.exitYear && mit.noReserve.year === ohne.exitYear, "FIRE: Jahr ohne Reserve = Ergebnis mit Faktor 1 und Puffer 0", [mit.exitYear, mit.noReserve, ohne.exitYear]);
+  ok(X({ bufferYears: 1 }).noReserve.year === ohne.exitYear, "FIRE: Puffer allein zählt als Reserve");
+  ok(ohne.noReserve === null && X({ safety: 1.3, exitMode: "fixed", exitYear: 2040 }).noReserve === null && X({ safety: 1.3, calcMode: "rate" }).noReserve === null, "FIRE: ohne Reserve, bei festem Jahr und bei der Sparrate kein zweites Jahr");
+  ok(X({ safety: 1.3, etf: 0, etfSave: 0, btc: 0 }).noReserve.year === null, "FIRE: auch ohne Reserve kein Jahr");
+}
+
 { // FIRE mit ETF und Miete
   const FI = BN.calc.fire, X = o => FI.run(Object.assign({ calcMode: "exit", exitMode: "fixed", exitYear: 2030, age: 40, endAge: 60, needMonthly: 1000, inflation: 0, saveRate: 0, btc: 0, tax: "CH" }, o || {}));
   const a = X({ etf: 100000, etfSave: 100, etfReturn: 0 });

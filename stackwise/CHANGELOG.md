@@ -1,3 +1,7 @@
+## 1.42.1
+
+- FIRE-Rechner, „Frühester Ausstieg“: Rechnest du mit Sicherheitsfaktor oder Puffer, stehen jetzt beide Jahre da, das früheste mit dieser Reserve und das früheste ohne sie. So siehst du, wie viele Jahre dich die Reserve kostet. An der Berechnung ändert sich nichts.
+
 ## 1.42.0
 
 - Gemeinsame Annahmen: Rechnet ein Rechner mit anderen Werten als den gemeinsamen, steht das jetzt direkt beim Ergebnis, etwa „Inflation 3,0 % statt 2,0 %“. Mit einem Klick übernimmst du die gemeinsamen Werte oder legst die Werte dieses Plans für alle fest. Bisher behielt ein geöffneter gespeicherter Plan seine Inflation, ohne dass es zu sehen war.
