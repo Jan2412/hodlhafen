@@ -222,7 +222,7 @@
     ["Ausgeben", [["backup", "Als Datei sichern"], ["csv", "CSV-Export"], ["report", "Bericht"]]]
   ];
   var CSS = ".kf-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}" +
-    ".kf-sentence{font:400 clamp(19px,2.2vw,24px)/1.5 Spectral,serif;max-width:62ch;margin:16px 0 4px}.kf-sentence b{font-weight:600}" +
+    ".kf-sentence{font:400 clamp(19px,2.2vw,24px)/1.5 Spectral,serif;margin:16px 0 4px}.kf-sentence b{font-weight:600}" +
     ".kf-demo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:light-dark(#fff5d6,#2c2508);border:1px dashed var(--warn);border-radius:10px;padding:10px 14px;margin:10px 0}" +
     ".kf-layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start;margin-top:8px}" +
     ".kf-menu{position:sticky;top:72px;display:flex;flex-direction:column;gap:2px;background:var(--bg2);border-radius:12px;padding:10px}" +
