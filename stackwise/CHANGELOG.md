@@ -1,3 +1,7 @@
+## 1.41.2
+
+- Soll-Ist-Vergleich: Unter „Plan“ stehen nur noch die Pläne eines Rechners. Hast du Pläne aus mehreren Rechnern gespeichert, wählst du davor unter „Rechner“ den passenden aus, etwa den Haushaltsplan. Bisher standen alle Pläne gemischt in einer Liste.
+
 ## 1.41.1
 
 - „Ab heutigem Kurs rechnen“: Beim Kursmodell „Unteres Band“ ist der Schalter ausgegraut, solange der Bitcoin-Kurs höchstens 40 % des Fair Value beträgt. Der Kurs ist dann selbst sehr niedrig, und der Plan rechnet vorsichtig mit den Kursen am unteren Band. Der Grund steht unter dem Schalter. War er schon eingeschaltet, wirkt er dort nicht mehr. Bei Median und 4-Jahres-Zyklus ändert sich am Schalter nichts.
