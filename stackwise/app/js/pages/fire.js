@@ -211,13 +211,13 @@
         { id: "saved", label: r.totals.savedEtf > 0 ? "Gespart Bitcoin" : "Gespart", fmt: function (x) { return x.saved ? F.money(x.saved) : "–"; } }
       ], r.totals.savedEtf > 0 ? [{ id: "savedEtf", label: "Gespart ETF", fmt: function (x) { return x.savedEtf ? F.money(x.savedEtf) : "–"; } }] : [], [
         { id: "need", label: "Bedarf", fmt: function (x) { return x.need ? F.money(x.need) : "–"; }, def: false },
-        { id: "loan", label: "davon Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
-        { id: "target", label: "Entnahme netto (Soll)", fmt: function (x) { return x.target ? F.money(x.target) : "–"; }, def: false },
+        { id: "loan", label: "davon Kredite", short: "Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
+        { id: "target", label: "Entnahme netto (Soll)", short: "Netto (Soll)", fmt: function (x) { return x.target ? F.money(x.target) : "–"; }, def: false },
         { id: "rent", label: "Miete", fmt: function (x) { return x.rent ? F.money(x.rent) : "–"; }, def: +I.rent > 0 },
-        { id: "gross", label: "Verkauf brutto", fmt: function (x) { return x.gross ? F.money(x.gross) : "–"; } },
+        { id: "gross", label: "Verkauf brutto", short: "Brutto", fmt: function (x) { return x.gross ? F.money(x.gross) : "–"; } },
         { id: "tax", label: "Steuer", fmt: function (x) { return x.tax ? F.money(x.tax) : "–"; } },
         { id: "net", label: "Netto", fmt: function (x) { return x.net ? F.money(x.net) : "–"; } },
-        { id: "fromEtf", label: "davon aus ETF", fmt: function (x) { return x.fromEtf ? F.money(x.fromEtf) : "–"; }, def: usesEtf(I) },
+        { id: "fromEtf", label: "davon aus ETF", short: "aus ETF", fmt: function (x) { return x.fromEtf ? F.money(x.fromEtf) : "–"; }, def: usesEtf(I) },
         { id: "short", label: "Lücke", fmt: function (x) { return x.short ? F.money(x.short) : "–"; }, cls: function (x) { return x.short ? "c-bad" : ""; } },
         { id: "sold", label: "Verkauft BTC", fmt: function (x) { return x.sold ? F.num(x.sold, 4) : "–"; }, def: false },
         { id: "btc", label: "BTC", fmt: function (x) { return F.num(x.btc, 4); } },

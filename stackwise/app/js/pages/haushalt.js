@@ -188,21 +188,21 @@
         BN.returnColumn(I),
         BN.wealthColumn(I, r.rows, parts),
         { id: "need", label: "Bedarf", fmt: function (x) { return F.money(x.need); } },
-        { id: "loan", label: "davon Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
+        { id: "loan", label: "davon Kredite", short: "Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
         { id: "p1", label: "Rente (du)", fmt: function (x) { return F.money(x.p1); } },
         { id: "p2", label: "Rente Partner", fmt: function (x) { return F.money(x.p2); }, def: !!I.partner },
-        { id: "inc2", label: "Einkommen Partner", fmt: function (x) { return F.money(x.inc2); }, def: false },
+        { id: "inc2", label: "Einkommen Partner", short: "Eink. Partner", fmt: function (x) { return F.money(x.inc2); }, def: false },
         { id: "rent", label: "Miete", fmt: function (x) { return F.money(x.rent); }, def: false },
-        { id: "fromEtf", label: "aus ETF/Anlagen", fmt: function (x) { return F.money(x.fromEtf); } },
+        { id: "fromEtf", label: "aus ETF/Anlagen", short: "aus Anlagen", fmt: function (x) { return F.money(x.fromEtf); } },
         { id: "fromBtc", label: "aus Bitcoin", fmt: function (x) { return F.money(x.fromBtc); } },
         { id: "gap", label: "Lücke", fmt: function (x) { return x.gap > 0 ? F.money(x.gap) : "–"; } },
         { id: "saveBtc", label: "Sparrate BTC", fmt: function (x) { return F.money(x.saveBtc); }, def: false },
-        { id: "saveEtf", label: "Sparrate ETF pro Monat", fmt: function (x) { return F.money(x.saveEtf); }, def: false },
+        { id: "saveEtf", label: "Sparrate ETF pro Monat", short: "Sparrate ETF", fmt: function (x) { return F.money(x.saveEtf); }, def: false },
         { id: "btc", label: "BTC", fmt: function (x) { return F.num(x.btc, 4); }, def: false },
         { id: "btcValue", label: "Bitcoin-Wert", fmt: function (x) { return F.money(x.btcValue); } },
-        { id: "etfValue", label: "ETF/Anlagen", fmt: function (x) { return F.money(x.etfValue); } },
+        { id: "etfValue", label: "ETF/Anlagen", short: "Anlagen", fmt: function (x) { return F.money(x.etfValue); } },
         { id: "wealth", label: "Vermögen", fmt: function (x) { return F.money(x.wealth); }, def: false },
-        { id: "wealthReal", label: "Vermögen (heutige Kaufkraft)", fmt: function (x) { return F.money(x.wealthReal); }, def: false }
+        { id: "wealthReal", label: "Vermögen (heutige Kaufkraft)", short: "Vermögen real", fmt: function (x) { return F.money(x.wealthReal); }, def: false }
       ];
     },
     whatif: [

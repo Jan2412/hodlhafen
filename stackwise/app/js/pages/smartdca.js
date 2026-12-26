@@ -67,7 +67,7 @@
 
       var by = {}; r.rows.forEach(function (x) { var b = by[x.year] || (by[x.year] = { year: x.year, inv: 0, fb: 0, sp: 0, sb: 0, m: 0, n: 0, cash: 0 }); b.inv += +I.monthly; b.fb += +I.monthly / x.price; b.sp += x.buy; b.sb += x.buy / x.price; b.m += x.mult; b.n++; b.cash = x.cash; });
       var rowsY = Object.keys(by).map(function (k) { return by[k]; });
-      el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Jahr für Jahr"]), h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [
+      el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Jahr für Jahr"]), h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data", "data-even": "" }, [
         h("thead", {}, [h("tr", {}, ["Jahr", "Ø Kurs ÷ Fair Value", "Einzahlung", "Kauf Bewertungsplan", "BTC fest", "BTC Bewertung", "Reserve Ende"].map(function (t) { return h("th", {}, [t]); }))]),
         h("tbody", {}, rowsY.map(function (b) { return h("tr", {}, [String(b.year), F().num(b.m / b.n, 2) + "×", F().money(b.inv, cur), F().money(b.sp, cur), F().num(b.fb, 5), F().num(b.sb, 5), F().money(b.cash, cur)].map(function (t) { return h("td", {}, [t]); })); }))])])])]));
       el.appendChild(h("p", { class: "disc" }, ["Rückblick mit echten Kursen, keine Prognose. Keine Anlageberatung."]));

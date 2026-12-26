@@ -143,9 +143,9 @@
       return h("section", { class: "card" }, [h("h2", {}, ["Formel und Annahmen ", h("span", { class: "wl-tag" }, ["Annahme"])]),
         h("p", { class: "wl-formula" }, ["neuer Marktwert = heutiger Marktwert + Effekt × Σ (Anteil × Größe der Klasse)", h("br"), "impliziter Kurs = neuer Marktwert ÷ Bitcoin im Umlauf", h("br"),
           "= (" + bio(W.capToday) + " + " + W.effect + " × " + bio(W.inflow) + ") ÷ " + F().num(W.supply, 0) + " = " + F().money(W.implied * BN.model.fx(BN.state.cur))]),
-        h("p", { class: "mut sm" }, ["Weltvermögen: " + F().num(A().WORLD_TOTAL, 0) + " Bio. USD (Annahme) plus Bitcoin-Marktwert. Anteil am Weltvermögen = Bitcoin-Marktwert ÷ (Weltvermögen + Bitcoin-Marktwert)."]),
+        h("p", { class: "mut sm" }, ["Weltvermögen: " + F().num(A().WORLD_TOTAL, 0) + " Bio. USD (Annahme) plus Bitcoin-Marktwert. Die Größen in der Tabelle sind Annahmen, Stand 2025/26. Anteil am Weltvermögen = Bitcoin-Marktwert ÷ (Weltvermögen + Bitcoin-Marktwert)."]),
         h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data" }, [
-          h("thead", {}, [h("tr", {}, ["Anlageklasse", "Größe (Annahme, Stand 2025/26)", "Quelle"].map(function (x, i) { return h("th", { style: i === 2 ? "text-align:left" : null }, [x]); }))]),
+          h("thead", {}, [h("tr", {}, ["Anlageklasse", "Größe", "Quelle"].map(function (x, i) { return h("th", { style: i === 2 ? "text-align:left" : null }, [x]); }))]),
           h("tbody", {}, rows.map(function (r) { return h("tr", {}, [h("td", {}, [r[0]]), h("td", {}, [r[1]]), h("td", { style: "text-align:left;white-space:normal" }, [r[2]])]); }))])])])]);
     }
 

@@ -1,3 +1,8 @@
+## 1.40.1
+
+- Tabellen: Spaltennamen stehen auf dem Bildschirm immer in einer Zeile. Bei wenig Platz steht ein kürzerer Name da, etwa „Verm.-Rendite“ statt „Vermögensrendite“ oder „Anlagen“ statt „ETF/Anlagen“. Der volle Name erscheint, wenn du mit der Maus auf den Spaltennamen zeigst.
+- Jahrestabellen: Die Spalten sind gleichmäßiger breit. Schmale Spalten wie Alter oder Lücke bekommen weniger Platz, und breiter ist eine Spalte nur, wenn ihre Beträge das brauchen.
+
 ## 1.40.0
 
 - Alle Tabellen passen jetzt ohne seitliches Scrollen auf den Bildschirm. Reicht der Platz nicht, stehen die wichtigsten Spalten da, und ein Tippen auf die Zeile zeigt die übrigen Werte. Spalten, die du unter „Spalten“ selbst einblendest, bleiben zuerst stehen.

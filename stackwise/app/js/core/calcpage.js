@@ -40,7 +40,7 @@
     return { id: "btcReturn", label: "BTC-Rendite", added: true, fmt: function (x) { return pctText(BN.rowReturn.btc(I, x, yearEnd)); } };
   };
   BN.wealthColumn = function (I, rows, parts, yearEnd) {
-    return { id: "wealthReturn", label: "Vermögensrendite", added: true, note: "Vermögensrendite: " + (parts.note || "Bitcoin und ETF zusammen") + ". Einzahlungen, Entnahmen und Steuern zählen nicht mit.",
+    return { id: "wealthReturn", label: "Vermögensrendite", short: "Verm.-Rendite", added: true, note: "Vermögensrendite: " + (parts.note || "Bitcoin und ETF zusammen") + ". Einzahlungen, Entnahmen und Steuern zählen nicht mit.",
       fmt: function (x) { return pctText(BN.rowReturn.wealth(I, rows, x, parts, yearEnd)); } };
   };
   BN.returnNote = "BTC-Rendite: So stark ändert sich der Bitcoin-Kurs zum Vorjahr, ohne Abzug der Inflation. „–“ steht dort, wo kein volles Jahr zum Vergleich da ist.";
@@ -310,11 +310,11 @@
       var fd = null; cfg.fields(S.I).forEach(function (g) { g.items.forEach(function (x) { if (x.id === "loanMode") fd = x; }); });
       box.appendChild(BN.ui.input(fd, S.I, set));
       var table = function (head, rows, keep) {
-        return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": keep }, [h("thead", {}, [h("tr", {}, head.map(function (c) { return h("th", {}, [c]); }))]),
+        return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": keep }, [h("thead", {}, [h("tr", {}, head.map(function (c) { return BN.ui.colHead(c.label ? c : { label: c }); }))]),
           h("tbody", {}, rows.map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, [c]); })); }))])]);
       };
       var k = BN.model.fx(I.cur) / BN.model.fx("EUR"), start = new Date(Date.UTC(X, 0, 15));
-      box.appendChild(table(["Kredit", "Restschuld Anfang " + X, "Rate im Monat", "Letzte Zahlung"], L.list.map(function (x) {
+      box.appendChild(table(["Kredit", { label: "Restschuld Anfang " + X, short: "Restschuld " + X }, { label: "Rate im Monat", short: "Rate" }, "Letzte Zahlung"], L.list.map(function (x) {
         return [x.it.name, f.money(x.bal), f.money(BN.vermoegen.loan(x.it, start).pay * k), x.last ? mon(x.last) : "nach " + res.endYear];
       })));
       if (I.loanMode === "off") { p(["Der Plan rechnet gerade ohne diese Kredite. Es fehlen Zahlungen von " + f.money(L.pay) + "."], "note"); return box; }
@@ -339,7 +339,7 @@
       box.appendChild(h("h3", {}, ["Lohnt sich die Ablösung?"]));
       var less = function (d) { return d >= 0.5 ? h("small", {}, [f.money(d) + " weniger"]) : null; }, paid = L.pay + L.left - L.bal;
       var row = function (j, add) { var c = function (k) { return h("span", {}, [j[k], j.diff && j.better === k ? h("small", {}, [j.diff]) : null]); }; return [j.label + add, c("run"), c("payoff")]; };
-      box.appendChild(table(["", "Rate weiterzahlen", "Ablösen"], [["Zahlungen ab " + X, h("span", {}, [f.money(L.pay + L.left), less(-paid)]), h("span", {}, [f.money(L.bal), less(paid)])], row(m, lo ? ", dein Kursmodell" : "")].concat(lo ? [row(lo, ", Kurs am unteren Band")] : []), "all"));
+      box.appendChild(table(["", "Weiterzahlen", "Ablösen"], [["Zahlungen ab " + X, h("span", {}, [f.money(L.pay + L.left), less(-paid)]), h("span", {}, [f.money(L.bal), less(paid)])], row(m, lo ? ", dein Kursmodell" : "")].concat(lo ? [row(lo, ", Kurs am unteren Band")] : []), "all"));
       if (m.wealth || lo && lo.wealth) p(["Das Vermögen am Planende (" + res.endYear + ") ist alles, was dann noch da ist, also Bitcoin und Anlagen. Es ist keine Restschuld" + (L.last && L.left <= 0.5 ? ": Zahlst du weiter, " + (L.list.length === 1 ? "ist der Kredit" : "sind die Kredite") + " im " + mon(L.last) + " abbezahlt." : ".")], "mut sm");
       var saves = L.interest > 1 ? "Ablösen spart " + f.money(L.interest) + " Zinsen. " : "", name = { run: "Weiterzahlen", payoff: "Ablösen" };
       p([saves + (!lo || m.win === lo.win ? (m.win ? "Für den Plan ist " + name[m.win] + " besser" + (lo ? ", auch wenn der Kurs nur am unteren Band liegt." : ".") : "Am Ergebnis des Plans ändert sich kaum etwas.") :
@@ -943,7 +943,7 @@
     body.appendChild(h("h3", {}, ["Jahr für Jahr"]));
     var cols = cfg.columns(res, I, function () { }).filter(function (c) { return c.def !== false; });
     var rows = cfg.rows ? cfg.rows(res) : res.rows;
-    body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, cols.map(function (c) { return h("th", {}, [c.label]); }))]),
+    body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data", "data-even": "" }, [h("thead", {}, [h("tr", {}, cols.map(BN.ui.colHead))]),
       h("tbody", {}, rows.map(function (r, i) { return h("tr", {}, cols.map(function (c) { return h("td", {}, [String(c.fmt(r, i))]); })); }))])]));
     lines.push("", cols.map(function (c) { return c.label; }).join("\t"));
     rows.forEach(function (r, i) { lines.push(cols.map(function (c) { return c.fmt(r, i); }).join("\t")); });

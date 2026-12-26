@@ -235,13 +235,31 @@
   }
   function listHead(title, total) { return h("div", { class: "lst-gh" }, [h("span", {}, [title]), h("span", {}, [total || ""])]); }
 
-  /* Breite Tabellen passen sich an, statt seitlich zu scrollen: erst enger setzen, dann die unwichtigsten Spalten ausblenden.
+  /* Breite Tabellen passen sich an, statt seitlich zu scrollen: erst enger setzen und kürzere Spaltennamen nehmen, dann die unwichtigsten Spalten ausblenden.
      Was ausgeblendet ist, klappt ein Tippen auf die Zeile auf. Gilt für jede table.data in einem .scroll.
      data-keep = Nummern der Spalten, die zuerst stehen bleiben (die erste Spalte bleibt immer); ohne Angabe zählt die Reihenfolge.
      data-keep="all" = Vergleich nebeneinander: statt Spalten auszublenden, stehen die Werte untereinander (stack). */
+  // Spaltenkopf: short = kürzerer Name, wenn es eng wird. Der Name bleibt immer in einer Zeile, nur auf Papier und als letzter Ausweg (brk) bricht er um, dann am Leerzeichen oder nach „/“
+  function colHead(c) { return h("th", c.short ? { "data-long": c.label, "data-short": c.short } : {}, [c.label]); }
+  function longName(th) { return th.getAttribute("data-long") || th.textContent; }
+  function setHead(th, text) {
+    th.textContent = "";
+    text.split(/( |\/)/).forEach(function (s, i, a) {
+      if (s === " ") th.appendChild(document.createTextNode(" "));
+      else if (s && s !== "/") { th.appendChild(h("span", { class: "nw" }, [s + (a[i + 1] === "/" ? "/" : "")])); if (a[i + 1] === "/") th.appendChild(h("wbr")); }
+    });
+  }
+  function shorten(t, on) {
+    t.querySelectorAll("th").forEach(function (th) {
+      if (th.querySelector("input")) return;
+      var long = longName(th), s = th.getAttribute("data-short");
+      setHead(th, on && s ? s : long); if (s) th.title = on ? long : "";
+    });
+  }
   function moveKids(from, to) { while (from.firstChild) to.appendChild(from.firstChild); }
   function unfit(t) {
-    t.classList.remove("tight", "wrap", "brk", "fit", "stack");
+    t.classList.remove("tight", "wrap", "brk", "fit", "stack"); shorten(t, false);
+    t.style.tableLayout = ""; if (t.tHead) t.tHead.querySelectorAll("th").forEach(function (c) { c.style.width = ""; });
     t.querySelectorAll("tr.xrow").forEach(function (x) { closeRow(x.previousSibling); });
     t.querySelectorAll(".rowx").forEach(function (b) { b.remove(); });
     t.querySelectorAll("[hidden]").forEach(function (c) { c.hidden = false; });
@@ -259,17 +277,39 @@
       if (!c.childNodes.length) return;
       var d = h("dd", { class: c.className }); d._cell = c; moveKids(c, d);
       if (c._edit) d.addEventListener("click", function () { c._edit(d); });
-      dl.appendChild(h("div", {}, [h("dt", {}, [heads[i].textContent]), d]));
+      dl.appendChild(h("div", {}, [h("dt", {}, [longName(heads[i])]), d]));
     });
     tr.parentNode.insertBefore(h("tr", { class: "xrow" }, [h("td", { colspan: shown }, [dl])]), tr.nextSibling);
     tr.classList.add("open"); tr.querySelector(".rowx").setAttribute("aria-expanded", "true");
   }
-  function fitTable(t) {
+  /* Gleichmäßige Spalten (data-even): Die erste Spalte ist so breit wie ihr Inhalt, die übrigen teilen sich den Platz gleich auf.
+     Schmale wie Alter oder Lücke bekommen weniger. */
+  function evenCols(t) {
+    var W = t.parentNode.clientWidth, heads = t.tHead ? Array.prototype.filter.call(t.tHead.rows[0].cells, function (c) { return !c.hidden; }) : [];
+    if (heads.length < 3 || t.classList.contains("stack") || t.classList.contains("brk")) return;
+    var sum = function (l) { return l.reduce(function (a, b) { return a + b; }, 0); }, wrap = t.classList.contains("wrap");
+    var least = function () { t.style.width = "1px"; var l = heads.map(function (c) { return c.getBoundingClientRect().width + 0.05; }); t.style.width = ""; return l; };
+    t.classList.remove("wrap");
+    var l = least(), first = l.shift();
+    if (first + sum(l) > W && wrap) { t.classList.add("wrap"); first = W - sum(l); if (first < least()[0] - 1) return; }   // nur die erste Spalte darf umbrechen
+    var R = W - first, mid = l.slice().sort(function (x, y) { return x - y; })[Math.floor(l.length / 2)];
+    if (sum(l) > R + 1) return;
+    // Breite x, bei der alles aufgeht; keine Spalte wird schmaler als ihr Inhalt
+    var lo = 0, hi = W, k, at = function (x) { return l.map(function (v) { return Math.max(v, (v < 0.62 * mid ? 0.6 : 1) * x); }); };
+    for (k = 0; k < 30; k++) { var x = (lo + hi) / 2; if (sum(at(x)) > R) hi = x; else lo = x; }
+    var w = [first].concat(at(lo));
+    heads.forEach(function (c, i) { c.style.width = w[i] + "px"; });
+    t.style.tableLayout = "fixed";
+  }
+  function fitTable(t) { fitCols(t); if (t.hasAttribute("data-even") && t.parentNode.clientWidth) evenCols(t); }
+  function fitCols(t) {
     var box = t.parentNode, open = Array.prototype.slice.call(t.querySelectorAll("tr.open"));
     unfit(t);
     var over = function () { return t.offsetWidth > box.clientWidth + 1; };
     if (!box.clientWidth || !over()) return;
     t.classList.add("tight");
+    if (!over()) return;
+    shorten(t, true);
     if (!over()) return;
     t.classList.add("wrap");
     if (!over()) return;
@@ -287,11 +327,13 @@
       var hide = function (i) { heads[i].hidden = true; rows.forEach(function (tr) { if (tr.cells[i]) tr.cells[i].hidden = true; }); };
       off.forEach(hide);
       while (keep.length > 1 && over()) { i = keep.pop(); off.push(i); hide(i); }
+      // Bei vielen Spalten lieber eine weniger, als dass „2027 · spart“ jede Zeile doppelt so hoch macht
+      if (keep.length > 5) { t.classList.remove("wrap"); while (keep.length > 5 && over()) { i = keep.pop(); off.push(i); hide(i); } if (over()) t.classList.add("wrap"); }
       if (off.length) {
-        var names = off.sort(function (a, b) { return a - b; }).map(function (i) { return heads[i].textContent; }).filter(Boolean);
+        var names = off.sort(function (a, b) { return a - b; }).map(function (i) { return longName(heads[i]); }).filter(Boolean);
         box.parentNode.insertBefore(h("p", { class: "fit-hint mut sm" }, ["Tippe auf eine Zeile" + (names.length ? " für " + (names.length > 4 ? names.slice(0, 3).join(", ") + " und " + (names.length - 3) + " weitere Werte" : names.join(", ").replace(/, ([^,]*)$/, " und $1")) : ", um mehr zu sehen") + "."]), box);
         open.forEach(function (tr) { if (tr.isConnected) openRow(tr); });
-      } else { unfit(t); t.classList.add("tight", "wrap"); }
+      } else { unfit(t); t.classList.add("tight", "wrap"); shorten(t, true); }
     }
     if (over()) t.classList.add("brk");
   }
@@ -313,7 +355,7 @@
     var all = function () { live().forEach(fitTable); };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
     // Gedruckt stehen alle Spalten da
-    root.addEventListener("beforeprint", function () { live().forEach(function (t) { unfit(t); t.classList.add("tight"); }); });
+    root.addEventListener("beforeprint", function () { live().forEach(function (t) { unfit(t); t.classList.add("tight"); shorten(t, true); }); });
     root.addEventListener("afterprint", all);
     root.addEventListener("hashchange", function () { setTimeout(live, 0); });
     document.addEventListener("click", function (e) {
@@ -345,11 +387,11 @@
       // Selbst eingeblendete Spalten zählen am meisten
       var pos = function (id) { return cs.findIndex(function (c) { return c.id === id; }); };
       var keep = cs.filter(function (c) { return c.def === false; }).map(function (c) { return c.id; }).concat(opts.keep || []).map(pos).filter(function (i, k, a) { return i > 0 && a.indexOf(i) === k; });
-      var t = h("table", { class: "data", "data-keep": keep.join() }, [
-        h("thead", {}, [h("tr", {}, cs.map(function (c) { return h("th", {}, [c.label]); }))]),
+      var t = h("table", { class: "data", "data-keep": keep.join(), "data-even": "" }, [
+        h("thead", {}, [h("tr", {}, cs.map(colHead))]),
         h("tbody", {}, rows.map(function (r, i) {
           return h("tr", { class: opts.rowClass ? opts.rowClass(r) : "" }, cs.map(function (c) {
-            var td = h("td", { class: c.cls ? c.cls(r) : "" }, [c.fmt(r, i)]);
+            var v, td = h("td", { class: c.cls ? c.cls(r) : "" }, [typeof (v = c.fmt(r, i)) === "string" ? v.replace(/ · /g, "\u00a0· ") : v]);   // bricht „2027 · spart“ um, bleibt der Punkt beim Jahr
             if (c.edit) {
               td.classList.add("ed"); td.title = "Klicken zum Ändern";
               td._edit = function (el) {   // el = die Zelle oder ihr Platz in der aufgeklappten Zeile
@@ -521,5 +563,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, watchTables: watchTables, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, colHead: colHead, watchTables: watchTables, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);
