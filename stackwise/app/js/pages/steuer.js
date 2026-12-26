@@ -346,7 +346,7 @@
       return h("div", { class: "row" }, [h("span", { class: "kl" }, ["Steuerjahr"]), BN.ui.tabs(ys.map(function (y) { return { id: y, label: String(y) }; }), function (y) { S.year = y; draw(); }, S.year)]);
     }
     function annexTable(rows, ctx) {
-      return h("div", { class: "scroll" }, [h("table", { class: "data" }, [
+      return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": "6,1,7,5" }, [
         h("thead", {}, [h("tr", {}, ["Kaufdatum", "Verkaufsdatum", "Wallet", "Menge", "Einstand", "Erlös", "Gewinn", "Status", "Haltedauer"].map(function (x) { return h("th", {}, [x]); }))]),
         h("tbody", {}, rows.map(function (r) {
           return h("tr", {}, [h("td", {}, [fmtDate(r.acquired)]), h("td", {}, [fmtDate(r.date) + (r.type === "spend" ? " (Ausgabe)" : "")]), h("td", {}, [ctx.wname(r.wallet)]), h("td", {}, [btcF(r.btc)]),
@@ -387,7 +387,7 @@
       return ty.persons ? h("ul", { class: "st-list" }, ty.persons.map(function (p) { return h("li", {}, [personText(p, ctx, ty.year)]); })) : null;
     }
     function incomeTable(rows, ctx) {
-      return h("div", { class: "scroll" }, [h("table", { class: "data" }, [
+      return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": "3,2" }, [
         h("thead", {}, [h("tr", {}, ["Zufluss", "Wallet", "Menge", "Wert am Tag", "Notiz"].map(function (x) { return h("th", {}, [x]); }))]),
         h("tbody", {}, rows.map(function (r) { return h("tr", {}, [h("td", {}, [fmtDate(r.date)]), h("td", {}, [ctx.wname(r.wallet)]), h("td", {}, [btcF(r.btc)]), h("td", {}, [money(r.value)]), h("td", {}, [r.note || ""])]); }))])]);
     }
@@ -420,7 +420,7 @@
         { id: "left", label: "Restlaufzeit", fmt: function (l) { return l.free ? "–" : l.firstFreeDay ? holdText(l.daysLeft) : "–"; } },
         { id: "hd", label: "Gehalten", fmt: function (l) { return holdText(l.holdDays); }, def: false }
       ];
-      box.appendChild(lots.length ? BN.ui.table("steuer-hold", cols, lots) : h("p", { class: "mut" }, ["Keine offenen Posten."]));
+      box.appendChild(lots.length ? BN.ui.table("steuer-hold", cols, lots, { keep: ["btc", "ff", "gain", "st", "val"] }) : h("p", { class: "mut" }, ["Keine offenen Posten."]));
       main.appendChild(box);
     }
     function secSim(main, ctx) {

@@ -136,6 +136,7 @@
       ];
     },
     rowClass: function (x) { return x.shortfall > 0.5 ? "c-bad" : ""; },
+    keep: ["portfolio", "net", "btc", "tax", "btcReturn", "price", "gross"],
     columns: function (r, I) {
       return [
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (I.model === "cycle" ? " · " + x.phase : ""); } },

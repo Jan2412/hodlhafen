@@ -153,7 +153,7 @@
         { l: "Exponent 5,845", b: 5.845, a: An.fitFixed(5.845).a, note: "Achsenabschnitt an die Daten angepasst" },
         { l: "Eigener Fit (alle Wochen)", b: own.b, a: own.a, note: "R² " + dec(own.r2, 3) + ", " + own.n + " Wochen" }
       ];
-      var t = h("table", { class: "data" }, [
+      var t = h("table", { class: "data", "data-keep": "3,4,5" }, [
         h("thead", {}, [h("tr", {}, ["Variante", "Exponent", "Achsenabschnitt", "Fair heute", "Fair 1.1.2030", "Fair 1.1.2035"].map(function (x) { return h("th", {}, [x]); }))]),
         h("tbody", {}, rows.map(function (r) {
           var f = { a: r.a, b: r.b };
@@ -205,7 +205,7 @@
       var avgMult = buys.reduce(function (a, b) { return a + b.mult * b.btc; }, 0) / tot;
       el.appendChild(h("section", { class: "card" }, [h("h2", {}, ["Meine Käufe im Korridor"]),
         h("p", {}, ["Du hast im Mittel (nach Menge gewichtet) bei " + dec(avgMult, 2) + " × Fair Value gekauft – Zone „" + A().zoneOf(avgMult).id + "“. Maßgeblich ist der Marktkurs am Kaufdatum."]),
-        h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data pl-zt" }, [
+        h("div", { class: "tblw" }, [h("div", { class: "scroll" }, [h("table", { class: "data pl-zt", "data-keep": "4,2" }, [
           h("thead", {}, [h("tr", {}, ["Zone", "Käufe", "Menge", "Anteil", "Ø Kaufkurs"].map(function (x) { return h("th", {}, [x]); }))]),
           h("tbody", {}, A().ZONES.filter(function (z) { return by[z.id]; }).map(function (z) {
             var x = by[z.id]; return h("tr", {}, [h("td", {}, [h("i", { style: "background:" + z.color }), z.id]), h("td", {}, [String(x.n)]), h("td", {}, [F().btc(x.btc, 6)]), h("td", {}, [F().pct(x.btc / tot, 0)]), h("td", {}, [F().money(x.cost / x.btc * fx)])]);

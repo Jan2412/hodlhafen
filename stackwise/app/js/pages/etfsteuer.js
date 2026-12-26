@@ -128,7 +128,7 @@
           value: y.noPrice || y.noBase ? "–" : ca(y.est, eur(y.vp || 0)), note: "Vorabpauschale " + cy, body: [
             h("div", { class: "et-form" }, f),
             notes.length ? h("div", { class: "note" }, notes.map(function (t) { return h("p", { class: "sm" }, [t]); })) : null,
-            rows.length ? h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, ["Jahr", "Kurs Anfang", "Kurs Ende", "Basiszins", "Ausschüttung je Stück", "Vorabpauschale je Stück", "Vorabpauschale"].map(function (t) { return h("th", {}, [t]); }))]),
+            rows.length ? h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": "6,1,2" }, [h("thead", {}, [h("tr", {}, ["Jahr", "Kurs Anfang", "Kurs Ende", "Basiszins", "Ausschüttung je Stück", "Vorabpauschale je Stück", "Vorabpauschale"].map(function (t) { return h("th", {}, [t]); }))]),
               h("tbody", {}, rows.map(function (k) {
                 var o = p.years[k], b = E().BASE[k];
                 return h("tr", {}, [String(k) + (k === cy ? " bisher" : ""), o.start ? eur(o.start, 2) : "–", o.end ? eur(o.end, 2) : "–", b == null ? "–" : F().num(b, 2) + "\u00a0%", o.distShare != null ? eur(o.distShare, 3) : "–", o.perShare != null ? eur(o.perShare, 3) : "–",
@@ -178,7 +178,7 @@
       var has = function (r) { return r.dist || r.vp || r.gain || r.noCost || r.noPrice || r.carryIn || r.year >= C.now.year; }, rows = C.rows.filter(has).reverse();
       var loss = rows.some(function (r) { return r.lossUsed > 0 || r.carryOut > 0; });
       var cols = ["Jahr", "Ausschüttungen", "Vorabpauschale (Vorjahr)", "Verkaufsgewinn", "Steuerpflichtig"].concat(loss ? ["Verlustvortrag danach"] : [], ["Pauschbetrag genutzt", "Steuer"]);
-      return h("section", { class: "card" }, [h("h2", {}, ["Steuer je Jahr"]), h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, cols.map(function (t) { return h("th", {}, [t]); }))]),
+      return h("section", { class: "card" }, [h("h2", {}, ["Steuer je Jahr"]), h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": (cols.length - 1) + ",4,2" }, [h("thead", {}, [h("tr", {}, cols.map(function (t) { return h("th", {}, [t]); }))]),
         h("tbody", {}, rows.map(function (r) {
           var inc = r.est || r.noPrice || r.noCost > 0;
           return h("tr", {}, [r.year + (r.planned ? " Ausblick" : r.year === C.now.year ? " bisher" : ""), eur(r.dist), r.noPrice || r.noBase ? (r.vp ? "≈ " + eur(r.vp) : "offen") : eur(r.vp), eur(r.gain), eur(r.taxable)].concat(loss ? [eur(r.carryOut)] : [], [eur(r.used), r.noBase ? "offen" : ca(inc, eur(r.tax))]).map(function (t) { return h("td", {}, [t]); }));

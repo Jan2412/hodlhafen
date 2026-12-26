@@ -235,7 +235,95 @@
   }
   function listHead(title, total) { return h("div", { class: "lst-gh" }, [h("span", {}, [title]), h("span", {}, [total || ""])]); }
 
-  // Tabelle mit Spaltenwahl (gemerkt), editierbaren Zellen
+  /* Breite Tabellen passen sich an, statt seitlich zu scrollen: erst enger setzen, dann die unwichtigsten Spalten ausblenden.
+     Was ausgeblendet ist, klappt ein Tippen auf die Zeile auf. Gilt für jede table.data in einem .scroll.
+     data-keep = Nummern der Spalten, die zuerst stehen bleiben (die erste Spalte bleibt immer); ohne Angabe zählt die Reihenfolge.
+     data-keep="all" = Vergleich nebeneinander: statt Spalten auszublenden, stehen die Werte untereinander (stack). */
+  function moveKids(from, to) { while (from.firstChild) to.appendChild(from.firstChild); }
+  function unfit(t) {
+    t.classList.remove("tight", "wrap", "brk", "fit", "stack");
+    t.querySelectorAll("tr.xrow").forEach(function (x) { closeRow(x.previousSibling); });
+    t.querySelectorAll(".rowx").forEach(function (b) { b.remove(); });
+    t.querySelectorAll("[hidden]").forEach(function (c) { c.hidden = false; });
+    var hint = t.parentNode.previousSibling; if (hint && hint.className === "fit-hint mut sm") hint.remove();
+  }
+  function closeRow(tr) {
+    var x = tr.nextSibling; if (!x || !x.classList.contains("xrow")) return;
+    x.querySelectorAll("dd").forEach(function (d) { moveKids(d, d._cell); });
+    x.remove(); tr.classList.remove("open"); tr.querySelector(".rowx").setAttribute("aria-expanded", "false");
+  }
+  function openRow(tr) {
+    var heads = tr.closest("table").tHead.rows[0].cells, dl = h("dl"), shown = 0;
+    Array.prototype.forEach.call(tr.cells, function (c, i) {
+      if (!c.hidden) { shown++; return; }
+      if (!c.childNodes.length) return;
+      var d = h("dd", { class: c.className }); d._cell = c; moveKids(c, d);
+      if (c._edit) d.addEventListener("click", function () { c._edit(d); });
+      dl.appendChild(h("div", {}, [h("dt", {}, [heads[i].textContent]), d]));
+    });
+    tr.parentNode.insertBefore(h("tr", { class: "xrow" }, [h("td", { colspan: shown }, [dl])]), tr.nextSibling);
+    tr.classList.add("open"); tr.querySelector(".rowx").setAttribute("aria-expanded", "true");
+  }
+  function fitTable(t) {
+    var box = t.parentNode, open = Array.prototype.slice.call(t.querySelectorAll("tr.open"));
+    unfit(t);
+    var over = function () { return t.offsetWidth > box.clientWidth + 1; };
+    if (!box.clientWidth || !over()) return;
+    t.classList.add("tight");
+    if (!over()) return;
+    t.classList.add("wrap");
+    if (!over()) return;
+    var heads = t.tHead ? Array.prototype.slice.call(t.tHead.rows[0].cells) : [], rows = Array.prototype.slice.call(t.tBodies[0].rows);
+    if (heads.length > 2 && t.getAttribute("data-keep") === "all") {
+      rows.forEach(function (tr) { Array.prototype.forEach.call(tr.cells, function (c, i) { c.setAttribute("data-l", heads[i].textContent); if (heads[i].style.color) c.style.setProperty("--lc", heads[i].style.color); }); });
+      t.classList.add("stack");
+    } else if (heads.length > 2) {
+      t.classList.add("fit");
+      rows.forEach(function (tr) { tr.cells[0].insertBefore(h("button", { type: "button", class: "rowx", "aria-expanded": "false", "aria-label": "Weitere Werte" }), tr.cells[0].firstChild); });
+      var keep = (t.getAttribute("data-keep") || "").split(",").filter(Boolean).map(Number), i;
+      for (i = 1; i < heads.length; i++) if (keep.indexOf(i) < 0) keep.push(i);
+      var w = heads.map(function (c) { return c.offsetWidth; }), sum = w.reduce(function (a, b) { return a + b; }, 0), off = [];
+      while (keep.length > 1 && sum > box.clientWidth) { i = keep.pop(); sum -= w[i]; off.push(i); }
+      var hide = function (i) { heads[i].hidden = true; rows.forEach(function (tr) { if (tr.cells[i]) tr.cells[i].hidden = true; }); };
+      off.forEach(hide);
+      while (keep.length > 1 && over()) { i = keep.pop(); off.push(i); hide(i); }
+      if (off.length) {
+        var names = off.sort(function (a, b) { return a - b; }).map(function (i) { return heads[i].textContent; }).filter(Boolean);
+        box.parentNode.insertBefore(h("p", { class: "fit-hint mut sm" }, ["Tippe auf eine Zeile" + (names.length ? " für " + (names.length > 4 ? names.slice(0, 3).join(", ") + " und " + (names.length - 3) + " weitere Werte" : names.join(", ").replace(/, ([^,]*)$/, " und $1")) : ", um mehr zu sehen") + "."]), box);
+        open.forEach(function (tr) { if (tr.isConnected) openRow(tr); });
+      } else { unfit(t); t.classList.add("tight", "wrap"); }
+    }
+    if (over()) t.classList.add("brk");
+  }
+  var fitted = [], fitRO = null;
+  function watchTables() {
+    if (typeof ResizeObserver === "undefined" || fitRO) return;
+    fitRO = new ResizeObserver(function (es) {
+      es.forEach(function (e) {
+        var box = e.target, t = box.querySelector("table.data"); if (!t || !box.isConnected || box._w === box.clientWidth) return;
+        box._w = box.clientWidth; fitTable(t);
+      });
+    });
+    var scan = function () {
+      document.querySelectorAll(".scroll>table.data:not([data-fit])").forEach(function (t) { t.setAttribute("data-fit", ""); fitted.push(t); fitRO.observe(t.parentNode); });
+    };
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+    scan();
+    var live = function () { return fitted = fitted.filter(function (t) { if (t.isConnected) return true; if (t.parentNode) fitRO.unobserve(t.parentNode); return false; }); };
+    var all = function () { live().forEach(fitTable); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(all);
+    // Gedruckt stehen alle Spalten da
+    root.addEventListener("beforeprint", function () { live().forEach(function (t) { unfit(t); t.classList.add("tight"); }); });
+    root.addEventListener("afterprint", all);
+    root.addEventListener("hashchange", function () { setTimeout(live, 0); });
+    document.addEventListener("click", function (e) {
+      var tr = e.target.closest && e.target.closest("table.fit>tbody>tr:not(.xrow)"); if (!tr) return;
+      if (!e.target.closest(".rowx") && (e.target.closest("a,button,input,select,label,.ed") || String(root.getSelection()))) return;
+      if (tr.classList.contains("open")) closeRow(tr); else openRow(tr);
+    });
+  }
+
+  // Tabelle mit Spaltenwahl (gemerkt), editierbaren Zellen. opts.keep = Spalten (id), die auf schmalen Bildschirmen zuerst stehen bleiben
   function table(key, cols, rows, opts) {
     opts = opts || {};
     var vis = BN.store.get("cols:" + key, null) || cols.filter(function (c) { return c.def !== false; }).map(function (c) { return c.id; });
@@ -254,20 +342,24 @@
         return h("label", { class: "chk" }, [cb, " " + c.label]);
       }))]);
       var cs = cols.filter(function (c) { return vis.indexOf(c.id) >= 0; });
-      var t = h("table", { class: "data" }, [
+      // Selbst eingeblendete Spalten zählen am meisten
+      var pos = function (id) { return cs.findIndex(function (c) { return c.id === id; }); };
+      var keep = cs.filter(function (c) { return c.def === false; }).map(function (c) { return c.id; }).concat(opts.keep || []).map(pos).filter(function (i, k, a) { return i > 0 && a.indexOf(i) === k; });
+      var t = h("table", { class: "data", "data-keep": keep.join() }, [
         h("thead", {}, [h("tr", {}, cs.map(function (c) { return h("th", {}, [c.label]); }))]),
         h("tbody", {}, rows.map(function (r, i) {
           return h("tr", { class: opts.rowClass ? opts.rowClass(r) : "" }, cs.map(function (c) {
             var td = h("td", { class: c.cls ? c.cls(r) : "" }, [c.fmt(r, i)]);
             if (c.edit) {
               td.classList.add("ed"); td.title = "Klicken zum Ändern";
-              td.addEventListener("click", function () {
-                if (td.querySelector("input")) return;
+              td._edit = function (el) {   // el = die Zelle oder ihr Platz in der aufgeklappten Zeile
+                if (el.querySelector("input")) return;
                 var inp = h("input", { value: Math.round(c.editValue(r)), inputmode: "decimal" });
-                td.innerHTML = ""; td.appendChild(inp); inp.focus(); inp.select();
+                el.innerHTML = ""; el.appendChild(inp); inp.focus(); inp.select();
                 var done = function () { var n = parseNum(inp.value); c.edit(r, isFinite(n) ? n : null); };
                 inp.addEventListener("blur", done); inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { inp.value = ""; inp.blur(); } });
-              });
+              };
+              td.addEventListener("click", function () { td._edit(td); });
             }
             return td;
           }));
@@ -429,5 +521,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, watchTables: watchTables, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -167,10 +167,26 @@ table.data{border-collapse:collapse;width:100%;font-size:14px;font-variant-numer
 table.data th{text-align:right;font-weight:600;color:var(--mut);padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}
 table.data td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.data th:first-child,table.data td:first-child{text-align:left}
-.loans .seg{margin-bottom:10px}.loans table.data th,.loans table.data td:first-child{white-space:normal}
+.loans .seg{margin-bottom:10px}.loans td small{display:block;font-size:12.5px;color:var(--good)}.loans table.data th,.loans table.data td:first-child{white-space:normal}
 @media (max-width:600px){.loans table.data{font-size:13px}.loans table.data th,.loans table.data td{padding:7px 4px}}
 td.ed{cursor:pointer;text-decoration:underline dotted var(--mut)}td.ed input{width:110px;min-height:30px;padding:2px 6px}
 table.cmp td{white-space:normal}
+/* Passt eine Tabelle nicht, setzt BN.ui sie erst enger (tight), blendet dann Spalten aus (fit), stellt Vergleiche untereinander (stack) und bricht zuletzt um (brk) */
+table.data.tight{font-size:13px}table.data.tight th,table.data.tight td{padding:7px 5px}
+table.data.tight th{white-space:normal;vertical-align:bottom;hyphens:auto;hyphenate-limit-chars:10 4 4}table.data.wrap td:first-child{white-space:normal}
+table.data.brk th,table.data.brk td{white-space:normal;overflow-wrap:anywhere}
+table.data.stack,table.data.stack tbody{display:block}table.data.stack thead{display:none}table.data.stack tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+table.data.stack td{display:block;border:0;padding:3px 0;white-space:normal}table.data.stack td:not(:first-child)::after{content:"";display:block;clear:both}
+table.data.stack td:first-child{font-weight:600;font-size:14px}table.data.stack td:not(:first-child)::before{content:attr(data-l);float:left;max-width:50%;text-align:left;font-weight:400;color:var(--lc,var(--mut))}
+.fit-hint{margin:0 0 8px}
+table.fit>tbody>tr:not(.xrow){cursor:pointer}table.fit>tbody>tr:not(.xrow):hover>td,table.fit>tbody>tr.open>td{background:var(--bg2)}
+table.data.fit>tbody>tr:not(.xrow)>td:first-child,table.data.fit th:first-child{padding-left:20px}
+.rowx{position:relative;font:inherit;border:0;background:none;color:var(--mut);padding:0;margin:0 6px 0 -15px;width:9px;cursor:pointer}.rowx::before{content:"›";display:inline-block;font-size:17px;line-height:1;transition:transform .15s}.rowx::after{content:"";position:absolute;inset:-9px -14px}
+.rowx[aria-expanded=true]::before{transform:rotate(90deg)}
+table.data tr.open>td{border-bottom-color:transparent}
+table.data tr.xrow>td{background:var(--bg2);white-space:normal;text-align:left;padding:2px 12px 12px 20px}
+.xrow dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr));gap:8px 16px;margin:0}.xrow dt{font-size:12px;color:var(--mut)}.xrow dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.xrow dd.ed{cursor:pointer;text-decoration:underline dotted var(--mut)}.xrow dd.ed input{width:110px;min-height:30px;padding:2px 6px}
 
 /* Stress-Test */
 .scen{display:flex;flex-direction:column;gap:6px;margin:12px 0}
@@ -187,7 +203,7 @@ table.cmp td{white-space:normal}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;z-index:60;transition:opacity .4s}.toast.out{opacity:0}
 .plist{list-style:none;padding:0;margin:0}.plist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .err{color:var(--bad);white-space:pre-wrap}
-@media print{#nav,.fam,#top,#dock,.nowbar,.planbar,.inputs,.teaser,.mhead .mbtns{display:none!important}body.printing .app{display:none}.modalbg{position:static;background:none;padding:0}.modal{box-shadow:none;width:100%}}
+@media print{.fit-hint{display:none}table.data.tight{font-size:9px}table.data.tight th,table.data.tight td{padding:3px}.scroll{overflow:visible}#nav,.fam,#top,#dock,.nowbar,.planbar,.inputs,.teaser,.mhead .mbtns{display:none!important}body.printing .app{display:none}.modalbg{position:static;background:none;padding:0}.modal{box-shadow:none;width:100%}}
 .spot{white-space:nowrap}#top .seg{flex-wrap:nowrap;flex:none}
 @media(max-width:900px){.toast,#offline-banner{bottom:74px!important}}
 @media(max-width:600px){.lead{font-size:15.5px}.page{padding-top:14px}.card{padding:14px;margin:12px 0}.ask{padding:10px 14px}.nowbar{margin:14px -14px 0;padding:8px 14px}.kpi{padding:10px 12px}.kpi b{font-size:20px;overflow-wrap:anywhere}

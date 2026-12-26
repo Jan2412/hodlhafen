@@ -166,6 +166,7 @@
       ];
     },
     tableNote: "Entnahme-Zellen lassen sich anklicken und für einzelne Jahre ändern (leer = zurücksetzen).",
+    keep: ["ltv", "debt", "cash", "withdrawal", "ltvFloor", "collateral", "shortfall", "wealthReturn", "btcReturn", "price"],
     columns: function (r, I, set) {
       var ltvCls = function (v) { return v >= I.liq / 100 ? "c-bad" : v >= I.mc / 100 ? "c-warn" : v >= I.mc / 100 - 0.1 ? "c-tight" : "c-good"; };
       var parts = function (x) { return [[x.collateral, null], [-x.debt, +I.rate || 0]]; }; parts.note = "Bitcoin abzüglich Schulden, die Kreditzinsen sind abgezogen. Ein Strich steht auch da, wenn die Schulden höher sind als der Bitcoin-Wert";

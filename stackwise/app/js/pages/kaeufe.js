@@ -539,7 +539,7 @@
             h("td", { class: "kf-act" }, [rowActions(t)])
           ]);
         }));
-        holder.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data kf-t" }, [h("thead", {}, [h("tr", {}, [h("th", {}, [all])].concat(["Datum", "Art", "Wallet", "Menge BTC", "Betrag", "Preis je BTC", "Nachweis", "Notiz", ""].map(function (x, i) { return h("th", { class: i < 3 || i === 6 || i === 7 ? "kf-l" : "" }, [x]); })))]), tb])]));
+        holder.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data kf-t", "data-keep": "1,2,4,5,9,3" }, [h("thead", {}, [h("tr", {}, [h("th", {}, [all])].concat(["Datum", "Art", "Wallet", "Menge BTC", "Betrag", "Preis je BTC", "Nachweis", "Notiz", ""].map(function (x, i) { return h("th", { class: i < 3 || i === 6 || i === 7 ? "kf-l" : "" }, [x]); })))]), tb])]));
         holder.appendChild(foot);
       }
       redrawTable();
