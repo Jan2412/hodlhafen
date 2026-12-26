@@ -56,8 +56,9 @@
   var CYCLE_DECAY = { Bull: 0.9594, Peak: 0.9702, Korrektur: 0.9579, Erholung: 0.9639 };
   function phase(year) { return PHASES[(((year - 2028) % 4) + 4) % 4]; }
 
-  /* Zyklus, nächster 1. Januar: Ein Jahr vorher gilt der Modellkurs, im letzten Monat der heutige Kurs, dazwischen ein gleitender Übergang.
-     So springt der Kurs eines Jahres nicht, wenn es zum nächsten Jahr wird. Rückgabe: Gewicht des Modellkurses, 0 bis 1. */
+  /* Nächster 1. Januar: Ein Jahr vorher gilt der Modellkurs, im letzten Monat der heutige Kurs, dazwischen ein gleitender Übergang.
+     So springt der Kurs eines Jahres nicht, wenn es zum nächsten Jahr wird. Rückgabe: Gewicht des Modellkurses, 0 bis 1.
+     Beim unteren Band zählt der Übergang nur, wenn der heutige Kurs darunter liegt, sonst wäre der Plan weniger vorsichtig. */
   function startWeight(year) { return Math.max(0, Math.min(1, (jan1(year) - todayDay() - 31) / 334)); }
 
   /* Kursmodell-Optionen:
@@ -90,7 +91,9 @@
         if (c.correction === "floor") p = fair * PL.floor;
         else if (c.correction === "drop") p = priceUSD(year - 1, opt) / (year - 1 > cy ? c.factor || 1 : 1) * (1 - (c.dropPct || 70) / 100);
       }
-      if (year === cy + 1) { var w = startWeight(year); p = Math.pow(D.spot.USD, 1 - w) * Math.pow(p, w); }
+    }
+    if (year === cy + 1 && opt.model !== "own" && !fromTodayOn(opt) && (opt.model !== "floor" || D.spot.USD < p)) {
+      var w = startWeight(year); p = Math.pow(D.spot.USD, 1 - w) * Math.pow(p, w);
     }
     if (c && c.factor && c.factor !== 1 && year > cy) p *= c.factor;
     if (opt.crashes && opt.crashes.length) p *= crashFactor(year, opt.crashes, p, opt);
@@ -157,7 +160,7 @@
   BN.model = {
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay, ages: ages, birth: birth,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
-    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, todayGap: todayGap, fromTodayOn: fromTodayOn, fromTodayLocked: fromTodayLocked, lowLimit: lowLimit, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, startWeight: startWeight, todayGap: todayGap, fromTodayOn: fromTodayOn, fromTodayLocked: fromTodayLocked, lowLimit: lowLimit, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
     MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }, { id: "own", label: "Eigene Rendite" }],
     label: function (id, own) {   // Name des Kursmodells für Texte, bei „Eigene Rendite“ samt Wert

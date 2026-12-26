@@ -49,9 +49,9 @@
   };
   // Erklärung über der Tabelle, für die Jahre, die darin vorkommen
   BN.returnNote = function (rows, I) {
-    var cy = BN.model.currentYear(), has = function (y) { return rows.some(function (x) { return x.year === y; }); };
+    var m = BN.model, cy = m.currentYear(), w = m.startWeight(cy + 1), has = function (y) { return rows.some(function (x) { return x.year === y; }); };
     return "BTC-Rendite: So stark ändert sich der Bitcoin-Kurs zum Vorjahr, ohne Abzug der Inflation." + (has(cy) ? " Für " + cy + " zählt der echte Kurs seit dem 1. Januar." : "") +
-      (has(cy + 1) ? " Für " + (cy + 1) + " steht da, was das Kursmodell für das Jahr vorsieht" + (I.model === "cycle" && !todayOn(I) ? ". Der Plan rechnet da noch mit dem heutigen Kurs und wechselt " + (cy + 2) + " auf die Modellkurve, dieser Sprung steckt in der Rendite für " + (cy + 2) + "." :
+      (has(cy + 1) ? " Für " + (cy + 1) + " steht da, was das Kursmodell für das Jahr vorsieht" + (w < 0.9 && (I.model === "cycle" || I.model === "median") && !todayOn(I) ? ". Der Plan rechnet da noch " + (w > 0.1 ? "zum Teil " : "") + "mit dem heutigen Kurs und wechselt " + (cy + 2) + " auf die Modellkurve, dieser Sprung steckt in der Rendite für " + (cy + 2) + "." :
         ", nicht der Abstand zum heutigen Kurs.") : "");
   };
 

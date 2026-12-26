@@ -1,6 +1,8 @@
 ## 1.41.1
 
-- „Ab heutigem Kurs rechnen“: Beim Kursmodell „Unteres Band“ ist der Schalter ausgegraut, solange der Bitcoin-Kurs höchstens 40 % des Fair Value beträgt. Der Kurs ist dann selbst sehr niedrig, und der Plan rechnet vorsichtig mit den Kursen am unteren Band. Der Grund steht unter dem Schalter. War er schon eingeschaltet, wirkt er dort nicht mehr. Bei Median und 4-Jahres-Zyklus ändert sich nichts.
+- „Ab heutigem Kurs rechnen“: Beim Kursmodell „Unteres Band“ ist der Schalter ausgegraut, solange der Bitcoin-Kurs höchstens 40 % des Fair Value beträgt. Der Kurs ist dann selbst sehr niedrig, und der Plan rechnet vorsichtig mit den Kursen am unteren Band. Der Grund steht unter dem Schalter. War er schon eingeschaltet, wirkt er dort nicht mehr. Bei Median und 4-Jahres-Zyklus ändert sich am Schalter nichts.
+- Kursmodell „Median“: Der Plan springt nicht mehr in wenigen Tagen vom heutigen Kurs auf den Fair Value. Der Kurs am nächsten 1. Januar geht jetzt gleitend vom heutigen Kurs zum Modell über, wie schon beim 4-Jahres-Zyklus. Alle späteren Jahre bleiben gleich.
+- Kursmodell „Unteres Band“: Liegt der heutige Kurs unter dem Band, gilt derselbe Übergang. Der Plan beginnt dann nicht mehr über dem heutigen Kurs.
 
 ## 1.41.0
 

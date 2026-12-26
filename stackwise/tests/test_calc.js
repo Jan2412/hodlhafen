@@ -52,9 +52,9 @@ near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.P
   const cmp = o => BN.analysis.compare(Object.assign({ paths: ["btc", "etf"] }, o)), t = m.D.today, cy = m.currentYear();
   for (const model of ["cycle", "median", "floor"]) near(cmp({ model }).btc.final, BN.calc.dca.run({ rate: 500, years: 20, model }).valueEnd, 1e-9, "Vergleich im Dezember = DCA-Plan ab Januar, " + model);
   const kauf = (r, k, y) => 500 * k / m.price(y, { model: "median" }, "EUR");
-  m.D.today = new Date(Date.UTC(cy, 5, 15)); const juni = cmp({ model: "median", years: 1 }); m.D.today = new Date(Date.UTC(cy, 0, 10)); const jan = cmp({ model: "median", years: 1 }); m.D.today = t;
-  near(juni.btc.rows[0].btc, kauf(juni, 6, cy) + kauf(juni, 6, cy + 1), 1e-9, "Vergleich im Juni: sechs Raten zum heutigen Kurs, sechs im nächsten Jahr");
-  near(jan.btc.rows[0].btc, kauf(jan, 11, cy) + kauf(jan, 1, cy + 1), 1e-9, "Vergleich im Januar: elf Raten im laufenden Jahr");
+  m.D.today = new Date(Date.UTC(cy, 5, 15)); const juni = cmp({ model: "median", years: 1 }), soll6 = kauf(juni, 6, cy) + kauf(juni, 6, cy + 1); m.D.today = new Date(Date.UTC(cy, 0, 10)); const jan = cmp({ model: "median", years: 1 }), soll1 = kauf(jan, 11, cy) + kauf(jan, 1, cy + 1); m.D.today = t;
+  near(juni.btc.rows[0].btc, soll6, 1e-9, "Vergleich im Juni: sechs Raten zum heutigen Kurs, sechs im nächsten Jahr");
+  near(jan.btc.rows[0].btc, soll1, 1e-9, "Vergleich im Januar: elf Raten im laufenden Jahr");
   ok(juni.first.year === cy && juni.first.month === 7 && cmp({}).first.year === cy + 1 && cmp({}).first.month === 1 && juni.deposits === 6000, "Vergleich: erste Rate im nächsten Monat", juni.first);
 }
 { // „Kurs fällt im Korrekturjahr aufs untere Band“ trifft das Band, nie höher als das Modell
@@ -758,6 +758,20 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   ok(S.rows.slice(2).every(x => Math.abs(R.wealth(S.input, S.rows, x, z => [[z.value, null]], true) - R.btc(S.input, x, true)) < 1e-9), "Vermögensrendite: Sparraten zählen nicht als Gewinn");
   const h0 = H.rows[0], sp = m.spot("EUR"), rb = R.btc(H.input, h0);
   near(R.wealth(H.input, H.rows, h0, null, false, p => [[p, null], [50000, 6], [20000, 1]]), (sp * rb + 50000 * 6 + 20000) / (sp + 70000), 1e-9, "Vermögensrendite: erste Zeile mit dem Bestand zu Planbeginn");
+}
+
+// ---------------------------------------------------------------- Übergang vom heutigen Kurs zum Modell
+{
+  const D = m.D, cy = m.currentYear(), t = D.today, usd = D.spot.USD, at = (mo, d, fn) => { D.today = new Date(Date.UTC(cy, mo, d)); const r = fn(); D.today = t; return r; };
+  const fair = m.fairUSD(m.jan1(cy + 1)), p = (x, y) => m.priceUSD(y || cy + 1, { model: x });
+  near(at(11, 20, () => p("median")), usd, 1e-9, "Median: kurz vor Neujahr noch der heutige Kurs, kein Sprung in wenigen Tagen");
+  near(at(0, 1, () => p("median")), fair, 1e-9, "Median: ein Jahr vorher der Fair Value");
+  const mitte = at(6, 1, () => p("median")); ok(mitte > Math.min(usd, fair) && mitte < Math.max(usd, fair), "Median: dazwischen gleitend", mitte);
+  near(p("median", cy + 2), m.fairUSD(m.jan1(cy + 2)), 1e-9, "Median: ab dem zweiten Jahr das Modell");
+  D.spot.USD = fair * 0.2; near(at(11, 20, () => p("floor")), fair * 0.2, 1e-9, "Unteres Band: liegt der Kurs darunter, startet der Plan nicht darüber");
+  D.spot.USD = fair * 0.6; near(at(11, 20, () => p("floor")), fair * m.PL.floor, 1e-9, "Unteres Band: liegt der Kurs darüber, bleibt es beim Band");
+  D.spot.USD = usd;
+  ok(["cycle", "median", "floor"].every(x => BN.calc.bbd.run(Object.assign({}, BN.calc.bbd.DEFAULTS, { model: x })).rows.every(r => r.ltvFloor >= r.ltv - 1e-9)), "Buy Borrow Die: LTV am unteren Band nie besser als im Plan");
 }
 
 // ---------------------------------------------------------------- Ab heutigem Kurs rechnen
