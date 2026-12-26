@@ -493,12 +493,12 @@
     function outlook(s, b) {
       var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
       if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
-      o.btcReturn = ownReturn(); o.inflation = BN.shared.inflation((D.outlook || {}).inflation);
+      o.btcReturn = ownReturn(); if (BN.shared.etfReturn() != null) o.etfReturn = BN.shared.etfReturn(); o.inflation = BN.shared.inflation((D.outlook || {}).inflation);
       var all = P.run(D, { btcReturn: o.btcReturn, btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
       if (o.real) all = P.real(all, o.inflation, T);
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
-    function setOutlook(k, v) { D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
+    function setOutlook(k, v) { if (k === "etfReturn" && BN.shared.on()) BN.shared.set({ etfReturn: v }); D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
     // Inflation: die gemeinsame aus „Meine Daten“, ein anderer Wert gilt nur im Ausblick
     function setInflation(v) {
       D.outlook = Object.assign({}, D.outlook); if (BN.shared.on() && +v === BN.shared.inflation()) delete D.outlook.inflation; else D.outlook.inflation = v; save();

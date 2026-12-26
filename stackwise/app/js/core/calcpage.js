@@ -68,7 +68,7 @@
     });
   };
 
-  /* Gemeinsame Annahmen: Kursmodell, Inflation, Steuer und Geburtsjahr gelten (wenn eingeschaltet) in allen Rechnern.
+  /* Gemeinsame Annahmen: Kursmodell, Inflation, ETF-Rendite, Steuern, Geburtsjahr, Planungsalter und Bedarf gelten (wenn eingeschaltet) in allen Rechnern.
      Ändert man sie in einem Rechner, übernehmen die anderen sie beim nächsten Öffnen. Ausnahme ist die Inflation: Festgelegt wird sie unter
      „Meine Daten“, ein anderer Wert im Rechner gilt nur dort (own). Ein geöffneter Plan behält alle seine Werte.
      Jede Abweichung steht beim Ergebnis und unter „Meine Daten“ (differs, others). */
@@ -80,18 +80,38 @@
     inflation: { label: "Inflation", ids: { fire: "inflation", bbd: "inflation", entnahme: "inflation", haushalt: "inflation" } },
     taxCountry: { label: "Steuer-Land", ids: { fire: "tax", entnahme: "country" } },
     taxRate: { label: "Steuersatz", ids: { fire: "taxRate", entnahme: "taxRate" } },
-    birthYear: { label: "Geburtsjahr", ids: { fire: "birthYear", haushalt: "birthYear" } }
+    etfReturn: { label: "ETF-Rendite", ids: { dca: "etfReturn", fire: "etfReturn", haushalt: "etfReturn" } },
+    etfTax: { label: "ETF-Steuer", ids: { fire: "taxEtf", haushalt: "taxEtf" } },
+    birthYear: { label: "Geburtsjahr", ids: { fire: "birthYear", haushalt: "birthYear" } },
+    planAge: { label: "Planungsalter", ids: { fire: "endAge", haushalt: "planAge" } },
+    need: { label: "Bedarf im Monat", ids: { fire: "needMonthly", haushalt: "need", entnahme: "need" }, times: { entnahme: 12 } }   // im Entnahmeplan pro Jahr
   };
   var SHOW = {
     model: function (x) { return BN.model.label(x); },
     fromToday: function (x) { return x ? "an" : "aus"; },
     custom: function (x) { return x ? "an (Faktor " + F().num(x.factor || 1, 2) + ")" : "aus"; },
     taxCountry: function (x) { var t = BN.calc.fire.TAX[x]; return t ? t.label : x; },
-    birthYear: String
+    birthYear: String, planAge: String, need: function (x) { return F().money(x); }
   };
   function copy(x) { return x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : x; }
+  // Zählt die Angabe bei diesen Eingaben? Ein Bedarf in Kaufkraft eines späteren Jahres ist ein anderer Betrag
+  function counts(k, I) {
+    if (k === "inflation") return I.inflationOn !== false;
+    if (k === "need") return I.inflationOn === false || !I.needBase || I.needBase === "today";
+    if (k === "etfReturn" || k === "etfTax") return +I.etf > 0 || +I.etfSave > 0;
+    if (k === "ownReturn") return I.model === "own";
+    if (k === "fromToday") return I.model !== "own";
+    if (k === "taxRate") return (I.tax || I.country) !== "CH";
+    return true;
+  }
+  // Übliche ETF-Steuer des Landes, solange im FIRE-Rechner nichts anderes eingetragen ist
+  function etfTax(I) { return Math.round(BN.calc.fire.etfRate(I) * 1e4) / 100; }
+  function fillTax(I) { if (I.taxEtf === null && BN.calc.fire.etfRate) I.taxEtf = etfTax(I); return I; }
   BN.shared = {
     FIELDS: SHARED,
+    counts: counts,
+    // Wert einer gemeinsamen Angabe aus den Eingaben eines Rechners
+    val: function (k, calcId, I) { var S = SHARED[k], f = S.ids[calcId]; return f ? (S.times && S.times[calcId] ? I[f] / S.times[calcId] : I[f]) : I[k]; },
     show: function (k, x) { return SHOW[k] ? SHOW[k](x) : F().num(+x, 1) + "\u00a0%"; },
     get: function () { return BN.store.get("shared:assumptions", { on: true, v: {} }); },
     put: function (g) { g.keeps = true; BN.store.set("shared:assumptions", g); },
@@ -110,6 +130,10 @@
        gilt ein bis 1.41 im Rechner eingetragener Wert, sonst 2 % (Ziel der EZB). Werte aus geöffneten Plänen zählen dabei nicht. */
     values: function () {
       var g = this.get(), v = Object.assign({}, g.v || {}), own = g.own || {};
+      if (!("etfTax" in v) && BN.calc && BN.calc.fire && BN.calc.fire.etfRate) {   // im Haushaltsplan eingetragener Satz, sonst der übliche des Landes
+        var hh = BN.store.get("in:haushalt", {}).taxEtf, use = !g.std && +hh > 0 && !BN.store.get("plan:haushalt", null);
+        v.etfTax = use ? +hh : etfTax({ tax: v.taxCountry || "DE", taxRate: v.taxRate });
+      }
       if ("inflation" in v) return v;
       v.inflation = 2;
       if (!g.std) Object.keys(SHARED.inflation.ids).some(function (id) {
@@ -130,7 +154,10 @@
     },
     take: function (calcId, I, keys) {
       var v = this.values();
-      keys.forEach(function (k) { var f = SHARED[k].ids[calcId]; if (f && f in I && k in v) I[f] = copy(v[k]); });
+      keys.forEach(function (k) {
+        var S = SHARED[k], f = S.ids[calcId]; if (!f || !(f in I) || !(k in v) || k === "need" && !counts(k, I)) return;
+        I[f] = S.times && S.times[calcId] ? v[k] * S.times[calcId] : copy(v[k]);
+      });
       return "birthYear" in I && BN.model.ages ? BN.model.ages(I) : I;
     },
     set: function (vals) {                    // gemeinsame Werte festlegen: { model: "floor", … }
@@ -139,10 +166,11 @@
     push: function (calcId, fieldId, I) {     // eine Änderung im Rechner für alle merken
       var k = this.keyOf(calcId, fieldId), n = {}; if (!k || !this.on()) return;
       if (k === "inflation") { this.mark(calcId, I); return; }
-      n[k] = I[fieldId];
+      if (k === "need" && !counts(k, I)) return;
+      n[k] = this.val(k, calcId, I);
       if (k === "model" && I.model === "own") n.ownReturn = I.ownReturn;   // zum Modell gehört sein Wert
       if (k === "custom") n.model = I[SHARED.model.ids[calcId]];
-      if (k === "taxCountry") n.taxRate = I[SHARED.taxRate.ids[calcId]];   // das Land setzt den üblichen Satz mit
+      if (k === "taxCountry") { n.taxRate = I[SHARED.taxRate.ids[calcId]]; if (BN.calc.fire.etfRate) n.etfTax = etfTax({ tax: n.taxCountry, taxRate: n.taxRate }); }   // das Land setzt die üblichen Sätze mit
       this.set(n);
     },
     // Merken, ob ein Rechner bewusst mit einer anderen Inflation rechnet
@@ -156,16 +184,24 @@
     // Gemeinsame Angaben, bei denen diese Eingaben abweichen und das am Ergebnis etwas ändern kann
     differs: function (calcId, I) {
       if (!this.on()) return [];
-      var v = this.values(), own = I.model === "own";
+      var v = this.values(), me = this; I = fillTax(Object.assign({}, I));
       return Object.keys(SHARED).filter(function (k) {
         var f = SHARED[k].ids[calcId]; if (!f || !(f in I) || !(k in v)) return false;
-        if (k === "inflation" && I.inflationOn === false || k === "ownReturn" && !own || k === "fromToday" && own) return false;
-        if (k === "taxRate" && I[SHARED.taxCountry.ids[calcId]] === "CH") return false;
+        if (!counts(k, I)) return false;
+        if (k === "need" || k === "etfTax") return Math.abs(me.val(k, calcId, I) - v[k]) >= 0.01;
         return k === "custom" || k === "fromToday" ? JSON.stringify(I[f] || null) !== JSON.stringify(v[k] || null) : String(I[f]) !== String(v[k]);
       });
     },
     // Inflation für Ausblick und Altersvorsorge-Vergleich. own = dort selbst eingetragener Wert oder null
     inflation: function (own) { return own != null ? +own : this.on() ? +this.values().inflation : 2; },
+    // ETF-Rendite für Ausblick und Vergleich, null = nicht festgelegt
+    etfReturn: function () { var x = this.on() ? (this.get().v || {}).etfReturn : null; return x != null ? +x : null; },
+    // Werte einer noch nicht festgelegten Angabe in den Rechnern, für „Meine Daten“: [{ id, x }]
+    each: function (k) {
+      var me = this; return Object.keys(SHARED[k].ids).map(function (id) {
+        var I = BN.store.get("in:" + id, null), x = I && SHARED[k].ids[id] in I && counts(k, I) ? me.val(k, id, I) : null; return x == null ? null : { id: id, x: x };
+      }).filter(Boolean);
+    },
     // Bis 1.41 stand im Altersvorsorge-Vergleich immer ein Wert, 2 war der Startwert; seitdem nur ein selbst eingetragener (inflOwn)
     ownVergleich: function (I) { return I.inflation != null && (I.inflOwn || +I.inflation !== 2) ? +I.inflation : null; },
     // Seiten, die gerade anders rechnen: [{ id, plan: geöffneter Plan?, keys, I }]
@@ -177,12 +213,14 @@
         if (!c || !I || !plan && !own[id]) return;
         I = Object.assign({}, c.DEFAULTS, plan && c.upgrade ? c.upgrade(I) : I);
         if (I.birthYear === null) delete I.birthYear;   // noch aus dem Alter abzuleiten
+        fillTax(I);
         keys = me.differs(id, I).filter(function (k) { return plan || k === "inflation"; });
         if (keys.length) out.push({ id: id, plan: plan, keys: keys, I: I });
       });
-      var o = (BN.store.get("vermoegen", null) || {}).outlook, w = me.ownVergleich(BN.store.get("vergleich:in", {}));
+      var o = (BN.store.get("vermoegen", null) || {}).outlook, W = BN.store.get("vergleich:in", {}), w = me.ownVergleich(W), vk = [], e = W.ret && W.ret.etf, ev = me.values().etfReturn;
       if (o && o.inflation != null && +o.inflation !== v) out.push({ id: "vermoegen", keys: ["inflation"], I: { inflation: +o.inflation } });
-      if (w != null && w !== v) out.push({ id: "vergleich", keys: ["inflation"], I: { inflation: w } });
+      if (w != null && w !== v) vk.push("inflation"); if (e != null && ev != null && +e !== +ev) vk.push("etfReturn");
+      if (vk.length) out.push({ id: "vergleich", keys: vk, I: { inflation: w, etfReturn: e } });
       return out;
     },
     // Überall die gemeinsamen Werte verwenden. Gespeicherte Pläne bleiben, wie sie gespeichert sind
@@ -190,7 +228,7 @@
       var me = this, g;
       me.others().forEach(function (x) {
         if (x.id === "vermoegen") { var D = BN.store.get("vermoegen", {}); D.outlook = Object.assign({}, D.outlook); delete D.outlook.inflation; BN.store.set("vermoegen", D); }
-        else if (x.id === "vergleich") { var w = BN.store.get("vergleich:in", {}); delete w.inflation; delete w.inflOwn; BN.store.set("vergleich:in", w); }
+        else if (x.id === "vergleich") { var w = BN.store.get("vergleich:in", {}); delete w.inflation; delete w.inflOwn; if (x.keys.indexOf("etfReturn") >= 0) { w.ret = Object.assign({}, w.ret); delete w.ret.etf; } BN.store.set("vergleich:in", w); }
         else BN.store.set("in:" + x.id, me.take(x.id, x.I, x.keys));
       });
       g = me.get(); g.own = {}; me.put(g);
@@ -260,6 +298,7 @@
   // Eingaben mit den Startwerten ergänzen, Alter passend zum Geburtsjahr
   function filled(cfg, I) {
     I = Object.assign({}, cfg.calc.DEFAULTS, cfg.defaults || {}, I);
+    fillTax(I);
     return "birthYear" in cfg.calc.DEFAULTS ? BN.model.ages(BN.model.birth(I, BN.model.currentYear())) : I;
   }
   // Ohne geöffneten Plan bekommen laufende Eingaben auch geänderte Voreinstellungen (calc.renew), gespeicherte Pläne rechnen wie bisher
@@ -374,9 +413,9 @@
       if (!keys.length) return null;
       var done = function () { SH.mark(cfg.id, S.I); BN.store.set("in:" + cfg.id, S.I); draw(); };
       return h("p", { class: "note" }, [(open ? "Dieser Plan" : "Dieser Rechner") + " weicht von den ", h("a", { href: "#daten" }, ["gemeinsamen Annahmen"]), " ab: " +
-        keys.map(function (k) { return SHARED[k].label + " " + SH.show(k, S.I[SHARED[k].ids[cfg.id]]) + " statt " + SH.show(k, v[k]); }).join(", ") + ". ",
+        keys.map(function (k) { return SHARED[k].label + " " + SH.show(k, SH.val(k, cfg.id, S.I)) + " statt " + SH.show(k, v[k]); }).join(", ") + ". ",
         h("button", { class: "lnk", onclick: function () { S.I = SH.take(cfg.id, S.I, keys); done(); if (open) BN.ui.toast("Der gespeicherte Plan ändert sich erst mit „Plan aktualisieren“."); } }, ["Gemeinsame Werte übernehmen"]), " · ",
-        h("button", { class: "lnk", onclick: function () { var n = {}; keys.forEach(function (k) { n[k] = S.I[SHARED[k].ids[cfg.id]]; }); SH.set(n); done(); } }, ["Diese Werte für alle festlegen"])]);
+        h("button", { class: "lnk", onclick: function () { var n = {}; keys.forEach(function (k) { n[k] = SH.val(k, cfg.id, S.I); }); SH.set(n); done(); } }, ["Diese Werte für alle festlegen"])]);
     }
 
     function viewBlock(res, I) {
@@ -484,7 +523,7 @@
       var box = h("section", { class: "card inputs" }, [h("div", { class: "ihead" }, [h("h2", {}, ["Weitere Angaben"]),
         BN.ui.tabs([{ id: "simple", label: "Einfach" }, { id: "all", label: "Alle Angaben" }], function (v) { S.mode = v; BN.store.set("mode:" + cfg.id, v); draw(); }, S.mode),
         h("button", { class: "lnk", title: "Auf Standardwerte zurücksetzen", onclick: function () { BN.holding.reset(cfg.id); S.I = BN.holding.apply(cfg.id, BN.shared.apply(cfg.id, filled(cfg, {}), true)); BN.shared.mark(cfg.id, S.I); BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Zurücksetzen"])])]);
-      var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom" && k !== "inflation" && (k !== "ownReturn" || S.I.model === "own") && (k !== "fromToday" || todayOn(S.I)); });
+      var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom" && k !== "inflation" && BN.shared.counts(k, S.I) && (k !== "fromToday" || todayOn(S.I)); });
       // Werte aus einem geöffneten Plan können abweichen; dann nicht behaupten, sie wären gemeinsam
       var dev = BN.shared.differs(cfg.id, S.I); shared = shared.filter(function (k) { return dev.indexOf(k) < 0; });
       if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return SHARED[k].label; }).join(", ").replace(/, ([^,]*)$/, " und $1") +

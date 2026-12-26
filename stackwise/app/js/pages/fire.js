@@ -29,6 +29,7 @@
     } },
     onInput: function (I, id) {
       if (id === "tax") I.taxRate = C.TAX[I.tax].rate;
+      if (id === "tax" || id === "taxRate" && C.TAX[I.tax].etf == null) { I.taxEtf = null; I.taxEtf = Math.round(C.etfRate(I) * 1e4) / 100; }
       if (id === "exitMode" && I.exitMode === "fixed" && !I.exitYear) { var r = C.run(Object.assign({}, I, { exitMode: "auto" })); I.exitYear = r.exitYear; }
       if (id === "calcMode" && I.calcMode === "exit") { var q = C.run(Object.assign({}, I, { calcMode: "rate" })); if (q.needRate != null) I.saveRate = q.needRate; I.exitMode = "auto"; }
       if ((id === "endAge" || id === "birthYear") && I.endAge <= I.age) I.endAge = I.age + 1;
@@ -74,6 +75,7 @@
         { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "tax", label: "Steuer-Land", type: "select", options: Object.keys(C.TAX).map(function (k) { return { v: k, l: C.TAX[k].label }; }) },
           { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } },
+          { id: "taxEtf", label: "Steuer auf ETF-Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: usesEtf, help: "18,5 % ≈ Abgeltungsteuer in Deutschland nach Teilfreistellung." },
           { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH" && !(I.tax === "DE" && I.startTaxFree) && !(I.tax === "AT" && I.atAlt); }, help: "Durchschnittlicher Kaufkurs. 0 = unbekannt, dann zählt der ganze Erlös als Gewinn." },
           { id: "startTaxFree", label: "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE"; } },
           { id: "atAlt", label: "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)", type: "check", show: function (I) { return I.tax === "AT"; } }

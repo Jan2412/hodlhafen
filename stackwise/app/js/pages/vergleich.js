@@ -33,8 +33,11 @@
     I.ret = Object.assign({}, I.ret || {});
     var ownInfl = BN.shared.ownVergleich(BN.store.get("vergleich:in", {}));   // selbst eingetragen, sonst gilt der Wert aus „Meine Daten“
     I.inflation = BN.shared.inflation(ownInfl);
+    var ownEtf = I.ret.etf != null ? +I.ret.etf : null;   // ebenso die ETF-Rendite; ist auch dort nichts festgelegt, gilt der Startwert
+    function useEtf(v) { ownEtf = v != null && v !== BN.shared.etfReturn() ? v : null; var x = ownEtf != null ? ownEtf : BN.shared.etfReturn(); if (x != null) I.ret.etf = x; else delete I.ret.etf; }
+    useEtf(ownEtf);
     function setInfl(v) { ownInfl = BN.shared.on() && +v === BN.shared.inflation() ? null : +v; I.inflation = BN.shared.inflation(ownInfl); }
-    function keep() { var o = Object.assign({}, I); delete o.inflation; delete o.inflOwn; if (ownInfl != null) { o.inflation = ownInfl; o.inflOwn = true; } BN.store.set("vergleich:in", o); }
+    function keep() { var o = Object.assign({}, I); delete o.inflation; delete o.inflOwn; o.ret = Object.assign({}, I.ret); if (ownEtf == null) delete o.ret.etf; if (ownInfl != null) { o.inflation = ownInfl; o.inflOwn = true; } BN.store.set("vergleich:in", o); }
     var S = { scale: BN.store.get("vergleich:scale", "lin") };
     function set(id, v) { I[id] = v; keep(); draw(); }
     BN.onChange(function () { if (el.isConnected) draw(); });
@@ -91,7 +94,7 @@
       var adv = [];
       allowed.forEach(function (id) {
         var p = P[id]; if (p.kind !== "rate") return;
-        adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { I.ret[id] = v; } }));
+        adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { if (id === "etf") useEtf(v); else I.ret[id] = v; } }));
       });
       adv.push(fldBox("Immobilie: Zins", { id: "immoRate", type: "pct", label: "Zins", min: 0, max: 15 }));
       adv.push(fldBox("Immobilie: Wertsteigerung", { id: "immoGrowth", type: "pct", label: "Wertsteigerung", min: -5, max: 15 }));

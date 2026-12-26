@@ -86,7 +86,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 .hero.t-good{background:light-dark(#e6f6ea,#10291a)}.hero.t-good .hv{color:var(--good)}
 .hero.t-warn{background:light-dark(#fff5d6,#2c2508)}.hero.t-warn .hv{color:var(--warn)}
 .hero.t-bad{background:light-dark(#fde8ef,#32121f)}.hero.t-bad .hv{color:var(--bad)}
-.sh-infl{max-width:130px;margin-left:auto}
+.sh-in{max-width:150px;margin-left:auto}
 .note{background:var(--bg2);border-left:4px solid var(--btc);padding:10px 14px;border-radius:6px;font-size:15px}
 .mut{color:var(--mut)}.sm{font-size:14px}
 .disc{font-size:13px;color:var(--mut);margin-top:28px}

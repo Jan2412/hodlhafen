@@ -200,7 +200,17 @@ const ids = l => (l || []).map(x => x.id).join();
     SH.set({ model: "median" }); ok(load("haushalt").model === "floor", "danach behält der Plan seinen Wert");
     // Ausblick und Altersvorsorge-Vergleich
     SH.set({ inflation: 3 }); ok(SH.inflation(null) === 3 && SH.inflation(1) === 1 && SH.ownVergleich({ inflation: 2 }) === null && SH.ownVergleich({ inflation: 2, inflOwn: true }) === 2 && SH.ownVergleich({ inflation: 4 }) === 4, "Ausblick und Vergleich folgen, eigener Wert bleibt");
-    SH.setOn(false); ok(!SH.differs("haushalt", load("haushalt")).length && !SH.others().length, "ausgeschaltet: keine Hinweise");
+    // ETF-Steuer, Planungsalter und Bedarf: verschiedene Pläne bleiben verschieden, bis etwas festgelegt ist
+    B.calc = { fire: { DEFAULTS: { inflation: 3, model: "cycle", needMonthly: 3000, needBase: "today", endAge: 80, etf: 1, etfReturn: 5, tax: "DE", taxRate: 26, taxEtf: null }, etfRate: I => (I.taxEtf != null ? I.taxEtf : ({ DE: 18.5, AT: 27.5 })[I.tax]) / 100 }, haushalt: { DEFAULTS: { inflation: 2, model: "cycle", need: 5000, planAge: 92, etf: 1, etfReturn: 5, taxEtf: 0 } }, entnahme: { DEFAULTS: { inflationOn: true, inflation: 2, model: "cycle", need: 40000, needBase: "today", country: "DE", taxRate: 26 } } };
+    for (const id of ["fire", "haushalt", "entnahme"]) { B.store.del("in:" + id); B.store.del("plan:" + id); } old({});
+    B.store.set("in:fire", { needMonthly: 4000, inflation: 2 }); B.store.set("plan:fire", "a"); B.store.set("in:haushalt", { need: 5000, taxEtf: 0 }); B.store.set("plan:haushalt", "b");
+    ok(load("fire").needMonthly === 4000 && load("haushalt").need === 5000 && SH.each("need").map(e => e.x).join() === "4000,5000", "Bedarf 4.000 und 5.000 bleiben beim Update stehen", SH.each("need"));
+    ok(SH.differs("haushalt", load("haushalt")).join() === "etfTax" && !SH.differs("fire", load("fire")).includes("need"), "ohne ETF-Steuer gespeicherter Plan wird gemeldet, der Bedarf noch nicht", SH.differs("haushalt", load("haushalt")));
+    SH.set({ need: 4500 }); ok(load("fire").needMonthly === 4000 && load("haushalt").need === 5000 && SH.differs("fire", load("fire")).join() === "need" && load("entnahme").need === 54000, "gemeinsamer Bedarf: Pläne bleiben und melden sich, Entnahmeplan rechnet pro Jahr", load("entnahme"));
+    B.store.del("plan:haushalt"); ok(load("haushalt").need === 4500 && load("haushalt").taxEtf === 18.5, "ohne Plan gelten die gemeinsamen Werte", load("haushalt"));
+    B.store.set("in:entnahme", { need: 1, needBase: "start" }); const en = load("entnahme"); SH.push("entnahme", "need", en); ok(en.need === 1 && SH.values().need === 4500 && !SH.differs("entnahme", en).includes("need"), "Bedarf in späterer Kaufkraft bleibt außen vor", en);
+    SH.push("entnahme", "country", { country: "AT", taxRate: 27.5 }); ok(SH.values().etfTax === 27.5, "Land setzt die ETF-Steuer mit");
+    B.store.set("plan:haushalt", "b"); SH.setOn(false); ok(!SH.differs("haushalt", load("haushalt")).length && !SH.others().length, "ausgeschaltet: keine Hinweise");
     B.calc = D0; if (sa) B.store.set("shared:assumptions", sa); else B.store.del("shared:assumptions");
     for (const id in keep) [["in:", 0], ["plan:", 1]].forEach(([p, i]) => keep[id][i] != null ? B.store.set(p + id, keep[id][i]) : B.store.del(p + id));
   }
