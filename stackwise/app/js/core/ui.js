@@ -81,8 +81,9 @@
       }));
     }
     if (fd.type === "check") {
-      var c = h("input", { type: "checkbox", id: domId, checked: !!v, onchange: function () { onChange(fd.id, c.checked); } });
-      return h("label", { class: "chk" }, [c, " " + (fd.text || fd.label)]);
+      var off = !!(fd.off && fd.off(I));   // gesperrt: ausgegraut und ohne Haken
+      var c = h("input", { type: "checkbox", id: domId, checked: !!v && !off, disabled: off, onchange: function () { onChange(fd.id, c.checked); } });
+      return h("label", { class: "chk" + (off ? " off" : "") }, [c, " " + (fd.text || fd.label)]);
     }
     if (fd.type === "text") {
       var t = h("input", { id: domId, value: v == null ? "" : v, class: inline ? "inl" : "", onchange: function () { onChange(fd.id, t.value); } });
@@ -192,14 +193,17 @@
   }
   // Schalter: Start beim heutigen Kurs statt auf der Modellkurve. Der Hinweis darunter sagt, was er für das gewählte Modell ändert
   function fromTodayField() {
-    return { id: "fromToday", label: "Ab heutigem Kurs rechnen", type: "check", show: function (I) { return I.model !== "own"; }, note: fromTodayNote,
+    return { id: "fromToday", label: "Ab heutigem Kurs rechnen", type: "check", show: function (I) { return I.model !== "own"; }, off: function (I) { return BN.model.fromTodayLocked(I); }, note: fromTodayNote,
       help: "Der Plan startet beim heutigen Kurs, und der Kurs steigt oder fällt jedes Jahr so stark wie im gewählten Kursmodell. Ohne den Schalter wechselt der Plan auf die Kurse des Modells, auch wenn der heutige Kurs darüber oder darunter liegt." };
   }
   function fromTodayNote(I) {
-    if (!I.fromToday || I.model === "own") return null;
+    var m = BN.model;
+    if (m.fromTodayLocked(I)) return "Beim unteren Band gerade gesperrt: Der heutige Kurs ist mit " + Math.round(m.D.spot.USD / m.fairUSD(m.todayDay()) * 100) + "\u00a0% vom Fair Value selbst sehr niedrig. Bis " +
+      Math.round(m.lowLimit() * 100) + "\u00a0% rechnet der Plan hier immer vorsichtig mit den Kursen am unteren Band." + (I.fromToday ? " Du hast den Schalter eingeschaltet, er wirkt aber nur bei den anderen Kursmodellen." : "");
+    if (!m.fromTodayOn(I)) return null;
     var d = Math.round((BN.model.todayGap({ model: I.model, custom: I.custom }) - 1) * 100), floor = I.model === "floor", name = floor ? "dem unteren Band" : "der Modellkurve";
     return (d ? "Der heutige Kurs liegt " + f().num(Math.abs(d), 0) + "\u00a0% " + (d > 0 ? "über " : "unter ") + name + ". Um so viel " + (d > 0 ? "höher" : "niedriger") + " sind damit alle künftigen Kurse." : "Der heutige Kurs liegt fast genau auf " + name + ".") +
-      (floor && d >= 0 ? " Der Plan ist damit nicht mehr vorsichtig gerechnet." : "") + (I.model !== "cycle" ? " Median und Unteres Band steigen gleich stark und ergeben so denselben Plan." : "");
+      (floor && d >= 0 ? " Der Plan ist damit nicht mehr vorsichtig gerechnet." : "") + (I.model !== "cycle" && !m.fromTodayLocked({ model: "floor" }) ? " Median und Unteres Band steigen gleich stark und ergeben so denselben Plan." : "");
   }
   // Ein Formularfeld: Beschriftung, Eingabe, Zusatz. Kurze Hinweise stehen darunter, längere hinter dem Info-Symbol.
   function field(x, ctl, extra) {

@@ -73,7 +73,7 @@
             .concat(yrsPreset ? [] : [h("button", { type: "button", class: "on" }, [I.years + " J"])])),
           h("label", { for: "f-country" }, ["Land"]), fld({ id: "country", type: "select", label: "Land", options: COUNTRIES })]),
         h("div", { class: "vg-line" }, [h("span", { class: "l" }, ["Kursmodell Bitcoin"]), fld(mf), I.model === "own" ? h("label", { for: "f-ownReturn" }, [of.label]) : null, I.model === "own" ? fld(of) : null, mf.note ? h("small", { class: "mut" }, [mf.note]) : null]),
-        tOn ? h("div", { class: "vg-line" }, [fld(tf), BN.ui.info(tf.help, tf.label), tf.note(I) ? h("small", { class: "mut" }, [tf.note(I)]) : null]) : null,
+        tOn ? h("div", { class: "vg-line" }, [BN.ui.input(tf, I, set), BN.ui.info(tf.help, tf.label), tf.note(I) ? h("small", { class: "mut" }, [tf.note(I)]) : null]) : null,
         h("div", { class: "vg-line" }, [fld({ id: "floorOnly", type: "check", text: "Bitcoin nur am unteren Band" }), fld({ id: "real", type: "check", text: "Real rechnen (Inflation " + F().num(+I.inflation, 1) + " %)" })]),
         h("div", { class: "chips", role: "group", "aria-label": "Pfade" }, allowed.map(function (id) {
           var on = I.paths.indexOf(id) >= 0;

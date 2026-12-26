@@ -33,7 +33,7 @@
     var r = I.rate / 100;
     for (var i = 0; i < I.years; i++) {
       var y = y0 + i, P = m.priceUSD(y, opt) * fx, floorP = m.floorPrice(y, cur);
-      if (I.model === "own" || I.fromToday) floorP = Math.min(floorP, P);   // so gerechnet kann der Kurs auch unter dem Band liegen, der Absturz darf dann nicht besser aussehen
+      floorP = Math.min(floorP, P);   // der Kurs im Plan kann auch unter dem Band liegen, der Absturz darf dann nicht besser aussehen
       var w = I.overrides && I.overrides[y] != null ? +I.overrides[y] : I.income * Math.pow(1 + I.inflation / 100, i);
       var extraLoan = 0;
       (I.events || []).forEach(function (e) {

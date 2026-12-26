@@ -149,7 +149,7 @@
       var atFloor = r.rows.every(function (x) { return Math.abs(x.ltv - x.ltvFloor) < 1e-6; });   // Kursmodell ist schon das untere Band
       var top = Math.max(110, Math.min(300, Math.ceil(Math.max.apply(null, r.rows.map(function (x) { return x.ltvFloor * 100; })) / 10) * 10 + 10));
       return [
-        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation." + (atFloor ? (I.model === "own" ? " Mit deiner eigenen Rendite liegt der Kurs nie über dem unteren Band." : " " + (I.fromToday ? "Im Plan liegt der Kurs nie über dem unteren Band." : "Der Plan rechnet schon mit dem unteren Band.")) : " Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt."), config: {
+        { label: "LTV", note: "Gelb: Margin-Call-Zone, rot: Liquidation." + (atFloor ? (I.model === "own" ? " Mit deiner eigenen Rendite liegt der Kurs nie über dem unteren Band." : " " + (BN.model.fromTodayOn(I) ? "Im Plan liegt der Kurs nie über dem unteren Band." : "Der Plan rechnet schon mit dem unteren Band.")) : " Violett gepunktet: LTV, falls der Kurs auf das untere Band fällt."), config: {
           type: "line", data: { labels: years, datasets: [
             { label: "LTV", data: r.rows.map(function (x) { return x.ltv * 100; }), borderColor: "#228be6", backgroundColor: "#228be6", pointRadius: 2, borderWidth: 2.5, tension: 0.2 },
             { label: "LTV am unteren Band", data: r.rows.map(function (x) { return x.ltvFloor * 100; }), borderColor: ui.col("violet"), borderDash: [3, 4], pointRadius: 0, borderWidth: 2 },

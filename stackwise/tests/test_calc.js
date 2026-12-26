@@ -52,9 +52,9 @@ near(Math.pow(10, -16.18 + 5.592 * Math.log10(d2030)), Math.pow(10, m.PL.a + m.P
   const cmp = o => BN.analysis.compare(Object.assign({ paths: ["btc", "etf"] }, o)), t = m.D.today, cy = m.currentYear();
   for (const model of ["cycle", "median", "floor"]) near(cmp({ model }).btc.final, BN.calc.dca.run({ rate: 500, years: 20, model }).valueEnd, 1e-9, "Vergleich im Dezember = DCA-Plan ab Januar, " + model);
   const kauf = (r, k, y) => 500 * k / m.price(y, { model: "median" }, "EUR");
-  m.D.today = new Date(Date.UTC(cy, 5, 15)); const juni = cmp({ model: "median", years: 1 }); m.D.today = new Date(Date.UTC(cy, 0, 10)); const jan = cmp({ model: "median", years: 1 }); m.D.today = t;
-  near(juni.btc.rows[0].btc, kauf(juni, 6, cy) + kauf(juni, 6, cy + 1), 1e-9, "Vergleich im Juni: sechs Raten zum heutigen Kurs, sechs im nächsten Jahr");
-  near(jan.btc.rows[0].btc, kauf(jan, 11, cy) + kauf(jan, 1, cy + 1), 1e-9, "Vergleich im Januar: elf Raten im laufenden Jahr");
+  m.D.today = new Date(Date.UTC(cy, 5, 15)); const juni = cmp({ model: "median", years: 1 }), soll6 = kauf(juni, 6, cy) + kauf(juni, 6, cy + 1); m.D.today = new Date(Date.UTC(cy, 0, 10)); const jan = cmp({ model: "median", years: 1 }), soll1 = kauf(jan, 11, cy) + kauf(jan, 1, cy + 1); m.D.today = t;
+  near(juni.btc.rows[0].btc, soll6, 1e-9, "Vergleich im Juni: sechs Raten zum heutigen Kurs, sechs im nächsten Jahr");
+  near(jan.btc.rows[0].btc, soll1, 1e-9, "Vergleich im Januar: elf Raten im laufenden Jahr");
   ok(juni.first.year === cy && juni.first.month === 7 && cmp({}).first.year === cy + 1 && cmp({}).first.month === 1 && juni.deposits === 6000, "Vergleich: erste Rate im nächsten Monat", juni.first);
 }
 { // „Kurs fällt im Korrekturjahr aufs untere Band“ trifft das Band, nie höher als das Modell
@@ -760,9 +760,24 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   near(R.wealth(H.input, H.rows, h0, null, false, p => [[p, null], [50000, 6], [20000, 1]]), (sp * rb + 50000 * 6 + 20000) / (sp + 70000), 1e-9, "Vermögensrendite: erste Zeile mit dem Bestand zu Planbeginn");
 }
 
+// ---------------------------------------------------------------- Übergang vom heutigen Kurs zum Modell
+{
+  const D = m.D, cy = m.currentYear(), t = D.today, usd = D.spot.USD, at = (mo, d, fn) => { D.today = new Date(Date.UTC(cy, mo, d)); const r = fn(); D.today = t; return r; };
+  const fair = m.fairUSD(m.jan1(cy + 1)), p = (x, y) => m.priceUSD(y || cy + 1, { model: x });
+  near(at(11, 20, () => p("median")), usd, 1e-9, "Median: kurz vor Neujahr noch der heutige Kurs, kein Sprung in wenigen Tagen");
+  near(at(0, 1, () => p("median")), fair, 1e-9, "Median: ein Jahr vorher der Fair Value");
+  const mitte = at(6, 1, () => p("median")); ok(mitte > Math.min(usd, fair) && mitte < Math.max(usd, fair), "Median: dazwischen gleitend", mitte);
+  near(p("median", cy + 2), m.fairUSD(m.jan1(cy + 2)), 1e-9, "Median: ab dem zweiten Jahr das Modell");
+  D.spot.USD = fair * 0.2; near(at(11, 20, () => p("floor")), fair * 0.2, 1e-9, "Unteres Band: liegt der Kurs darunter, startet der Plan nicht darüber");
+  D.spot.USD = fair * 0.6; near(at(11, 20, () => p("floor")), fair * m.PL.floor, 1e-9, "Unteres Band: liegt der Kurs darüber, bleibt es beim Band");
+  D.spot.USD = usd;
+  ok(["cycle", "median", "floor"].every(x => BN.calc.bbd.run(Object.assign({}, BN.calc.bbd.DEFAULTS, { model: x })).rows.every(r => r.ltvFloor >= r.ltv - 1e-9)), "Buy Borrow Die: LTV am unteren Band nie besser als im Plan");
+}
+
 // ---------------------------------------------------------------- Ab heutigem Kurs rechnen
 {
-  const cy = m.currentYear(), spot = m.D.spot.USD, on = (model, x) => Object.assign({ model, fromToday: true }, x), C = BN.calc, ids = ["dca", "fire", "bbd", "entnahme", "haushalt"];
+  const D = m.D.spot, low = D.USD, high = m.fairUSD(m.todayDay()) * 0.45; D.USD = high;   // über der Grenze, ab der der Schalter beim unteren Band frei ist
+  const cy = m.currentYear(), spot = D.USD, on = (model, x) => Object.assign({ model, fromToday: true }, x), C = BN.calc, ids = ["dca", "fire", "bbd", "entnahme", "haushalt"];
   ["cycle", "median", "floor"].forEach(x => {
     ok(m.priceUSD(cy, on(x)) === spot, "Ab heutigem Kurs: Start beim heutigen Kurs, " + x);
     near(m.priceUSD(cy + 9, on(x)) / m.priceUSD(cy + 3, on(x)), m.priceUSD(cy + 9, { model: x }) / m.priceUSD(cy + 3, { model: x }), 1e-9, "Ab heutigem Kurs: gleiche Rendite wie das Modell, " + x);
@@ -773,6 +788,13 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   near(m.priceUSD(cy + 6, on("own", { own: 5 })), m.priceUSD(cy + 6, { model: "own", own: 5 }), 1e-12, "Ab heutigem Kurs: eigene Rendite rechnet immer so");
   near(m.priceUSD(cy + 4, on("median", { crashes: [{ year: cy + 4, depth: 0.75, recovery: 4 }] })) / m.priceUSD(cy + 3, on("median")), 0.25, 1e-9, "Ab heutigem Kurs: Crash");
   near(m.priceUSD(cy + 4, on("median", { custom: { factor: 0.8 } })), m.priceUSD(cy + 4, on("median")) * 0.8, 1e-9, "Ab heutigem Kurs: Faktor zählt einmal");
+  D.USD = low;
+  // Unteres Band: gesperrt bis 40 % vom Fair Value, bei den anderen Modellen nie
+  const at = (f, fn) => { D.USD = m.fairUSD(m.todayDay()) * f; const r = fn(); D.USD = low; return r; }, lock = x => m.fromTodayLocked({ model: x });
+  ok(at(0.39, () => lock("floor")) && !at(0.41, () => lock("floor")) && !at(0.2, () => lock("median") || lock("cycle") || lock("own")), "Ab heutigem Kurs: Sperre nur beim unteren Band und niedrigem Kurs");
+  m.setFloor(0.5); ok(at(0.49, () => lock("floor")) && !at(0.51, () => lock("floor")), "Ab heutigem Kurs: Sperre auch bis zu einem höher eingestellten Band"); m.setFloor(m.FLOOR_DEFAULT);
+  ids.forEach(id => ok(at(0.3, () => { const j = x => JSON.stringify(C[id].run(Object.assign({}, C[id].DEFAULTS, { model: "floor", calcMode: "exit" }, x)).rows); return j({}) === j({ fromToday: true }); }), "Ab heutigem Kurs: gesperrt ohne Wirkung, " + id));
+  D.USD = high;
   // Kein Sprung an Neujahr: Bei gleichem Kurs bleibt der Plan am 31.12. und am 1.1. gleich
   const day = m.D.today, gap = (y, d, x) => { m.D.today = new Date(Date.UTC(y, d ? 0 : 11, d || 31, d ? 0 : 23, 59)); const g = m.todayGap({ model: x }); m.D.today = day; return g; };
   ["cycle", "median"].forEach(x => near(gap(cy + 1, 1, x), gap(cy, 0, x), 1e-3, "Ab heutigem Kurs: kein Sprung an Neujahr, " + x));
@@ -788,6 +810,7 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   const K = f => BN.toolcalc.investValue(1000, "2020-01-01", (cy + 5) + "-01-01", "EUR", f);
   near(K(true).priceTo / K(false).priceTo, m.todayGap({ model: "cycle" }), 1e-9, "Ab heutigem Kurs: Kursrechner");
   ok(K(true).priceFrom === K(false).priceFrom, "Ab heutigem Kurs: vergangene Kurse bleiben");
+  D.USD = low;
 }
 
 // ---------------------------------------------------------------- Mein Plan
