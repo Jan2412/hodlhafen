@@ -25,7 +25,7 @@
     id: "haushalt", title: "Haushaltsplan", group: "Rechner", pro: true,
     lead: "Bitcoin, ETF, Renten und Miete in einem Plan: Wer bezahlt im Ruhestand was – und reicht es bis zum Schluss?",
     help: "<p>Bis zum Ruhestand sparst du in Bitcoin und ETFs – vom laufenden Jahr zählen die Monate, die noch kommen; die Rate dieses Monats steckt schon in deinem Bestand. Bitcoin kaufst du dabei zum Kurs vom 1. Januar des jeweiligen Jahres (im laufenden Jahr zum heutigen Kurs), der ETF-Sparbetrag eines Jahres wird zum Jahresbeginn angelegt. Mit Partner gibt es einen gemeinsamen Beginn, den du als dein Alter angibst: Bis dahin laufen alle Sparraten weiter, ab dann deckt der Plan den Bedarf für euch beide. Die Renten können für jede Person ab einem anderen Alter beginnen. Ab dem Ruhestand deckt der Plan euren Bedarf jedes Jahr in fester Reihenfolge: zuerst Renten und Miete, dann Verkäufe aus ETF und weiteren Anlagen, erst danach Bitcoin (zum Kurs vom 1. Januar). Was dann noch fehlt, ist die <b>Lücke</b>. Das Depot wächst im Ruhestand jeweils übers Jahr, bevor entnommen wird.</p>" +
-      "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ruhestand zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation. Auf Wunsch löst der Plan die Restschuld am 1. Januar des ersten Ruhestandsjahres ab. Vor dem Ruhestand zahlst du die Rate aus deinem laufenden Haushalt.</p><p>Bedarf, Renten und Miete gibst du in heutiger Kaufkraft an; sie steigen mit der Inflation. Mieteinnahmen vor dem Ruhestand fließen in deinen laufenden Haushalt, nicht ins Vermögen. Überschüsse im Ruhestand (Einkünfte größer als Bedarf) fließen ins Depot. Steuern sind stark vereinfacht: ein pauschaler Abzug auf Renten und Miete (Standard 0), ein Satz auf den Gewinnanteil bei ETF-Verkäufen (Standard 26,375 % mit 30 % Teilfreistellung, also 18,46 %; Gewinne vor Planbeginn zählen nicht) und einer für Bitcoin (0 % = in Deutschland nach einem Jahr Haltedauer steuerfrei). Der Plan läuft, bis beide das Planungsalter erreicht haben; Renten laufen bis zum Ende weiter (keine Hinterbliebenen-Regeln).</p><p>Die Krankenversicherung zwischen Ruhestand und Rente trägst du je Person extra ein. Sie kommt bis zum jeweiligen Rentenalter zum Bedarf dazu und steigt mit der Inflation. Ab der Rente gehen die Beiträge von der Rente ab. Trag die Renten deshalb nach Abzügen ein oder stell den Abzug auf Renten ein.</p>",
+      "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ruhestand zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation. Auf Wunsch löst der Plan die Restschuld am 1. Januar des ersten Ruhestandsjahres ab. Vor dem Ruhestand zahlst du die Rate aus deinem laufenden Haushalt.</p><p>Bedarf, Renten und Miete gibst du in heutiger Kaufkraft an; sie steigen mit der Inflation. Mieteinnahmen vor dem Ruhestand fließen in deinen laufenden Haushalt, nicht ins Vermögen. Überschüsse im Ruhestand (Einkünfte größer als Bedarf) fließen ins Depot. Steuern sind stark vereinfacht: ein pauschaler Abzug auf Renten und Miete (Standard 0), ein Satz auf den Gewinnanteil bei ETF-Verkäufen (Standard 26,375 % mit 30 % Teilfreistellung, also 18,46 %; Gewinne vor Planbeginn zählen nicht) und einer für Bitcoin (0 % = in Deutschland nach einem Jahr Haltedauer steuerfrei). Der Plan läuft, bis beide das Planungsalter erreicht haben; Renten laufen bis zum Ende weiter (keine Hinterbliebenen-Regeln).</p><p>Die Krankenversicherung zwischen Ruhestand und Rente trägst du je Person extra ein. Sie kommt bis zum jeweiligen Rentenalter zum Bedarf dazu und steigt mit der Inflation. Ab der Rente gehen die Beiträge von der Rente ab. Trag die Renten deshalb nach Abzügen ein oder stell den Abzug auf Renten ein.</p><p>Die eingetragene Rente gilt für Beiträge bis zum Rentenalter. Beginnt der Ruhestand früher, schätzt der Plan die kleinere Rente: Es zählt, was heute schon erreicht ist, und vom Rest der Anteil der Jahre bis zum Ruhestand. Ist der heutige Stand nicht eingetragen, nimmt der Plan gleichmäßige Beiträge ab 20 an.</p>",
     calc: C,
     holds: BN.planhalt.view,
     // Beim Einschalten ist der Partner zunächst so alt wie du, alles andere trägst du ein
@@ -73,8 +73,10 @@
         ] },
         { label: "Renten und Miete", inSimple: true, open: false, sub: function (I) { return F.money(I.pension1) + " ab " + I.pensionAge1 + (I.rent ? " · Miete " + F.money(I.rent) : ""); }, items: [
           { id: "pension1", label: "Deine Rente pro Monat (heutige Kaufkraft)", type: "money", suffix: mon(), min: 0, help: BN.PENSION_HELP },
+          BN.pensionHave(false),
           { id: "pensionAge1", suffix: "", label: "Rente ab Alter", type: "num", min: 50, max: 80 },
           { id: "rent", mine: true, label: "Mieteinnahmen netto pro Monat", type: "money", suffix: mon(), min: 0 },
+          BN.pensionCut(),
           { id: "pensionIndex", label: "Renten steigen mit der Inflation", type: "check" },
           { id: "rentIndex", label: "Miete steigt mit der Inflation", type: "check" }
         ] },
@@ -82,6 +84,7 @@
           { id: "partner", label: "Mit Partner planen", type: "check" },
           { id: "partnerBirthYear", label: "Geburtsjahr Partner", type: "year", min: cy - 100, max: cy - 18, note: "Wird " + cy + " " + I.partnerAge + ".", show: function (I) { return I.partner; } },
           { id: "pension2", label: "Rente Partner pro Monat (heutige Kaufkraft)", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; } },
+          BN.pensionHave(true),
           { id: "pensionAge2", suffix: "", label: "Rente Partner ab Alter", type: "num", min: 50, max: 80, show: function (I) { return I.partner; } },
           { id: "partnerBtc", mine: true, label: "Bitcoin Partner heute", type: "btc", dec: 4, min: 0, max: 10000, show: function (I) { return I.partner; } },
           { id: "partnerBtcSave", label: "Sparrate Bitcoin Partner pro Monat", type: "money", suffix: mon(), min: 0, show: function (I) { return I.partner; }, help: "Läuft bis zum gemeinsamen Ruhestand." }
@@ -101,12 +104,12 @@
     hero: function (r, I) {
       var W = we(I), t, last = r.rows[r.rows.length - 1];
       if (r.ok) {
-        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". " + incTxt(I) + " tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ")." + bonus(I);
+        t = W + " Geld deckt den Bedarf bis Alter " + I.planAge + (I.partner ? " (beide)" : "") + ". " + incTxt(I) + " tragen " + F.pct(r.incomeShare, 0) + " davon, am Ende bleiben " + F.money(r.totals.wealthEnd) + " (heutige Kaufkraft " + F.money(r.totals.wealthEndReal) + ")." + bonus(I) + BN.pensionCutText(I, r.retireYear);
         return { value: "Alter " + I.planAge, label: W + " Geld reicht bis zum Planungsalter", tone: "good", text: t };
       }
       var gapRow = r.rows.find(function (x) { return x.year === r.firstGap; });
       var before = r.firstGap <= r.retireYear;
-      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen " + incTxt(I, ", ") + " und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt." + bonus(I);
+      t = "Ab " + r.firstGap + " (Alter " + gapRow.age + ") reichen " + incTxt(I, ", ") + " und Ersparnisse nicht mehr. Bis " + last.year + " fehlen insgesamt " + F.money(r.totals.gap) + ". Mehr sparen, später in den Ruhestand gehen oder den Bedarf senken hilft – der Stress-Test zeigt, was am meisten bringt." + bonus(I) + BN.pensionCutText(I, r.retireYear);
       var share = (r.firstGap - r.retireYear) / Math.max(1, r.endYear - r.retireYear + 1);
       return { value: before ? "–" : String(r.reachYear), label: before ? "Schon im ersten Ruhestandsjahr fehlt Geld" : W + " Geld reicht bis " + r.reachYear + " (Alter " + (gapRow.age - 1) + ")", tone: share >= 0.8 ? "warn" : "bad", text: t };
     },

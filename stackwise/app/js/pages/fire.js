@@ -19,12 +19,12 @@
   var pens = function (I) { return +I.pension1 > 0 || !!I.partner && +I.pension2 > 0; };
   var kvOf = function (I) { return (+I.kv1 || 0) + (I.partner ? +I.kv2 || 0 : 0); };
   var included = function (r, I) {
-    var a = [], y = function (two) { return Math.max(r.exitYear, BN.rente.start(I, two)); };
-    if (+I.pension1 > 0) a.push(F.money(I.pension1) + " ab " + y(false));
-    if (I.partner && +I.pension2 > 0) a.push(F.money(I.pension2) + " ab " + y(true));
+    var cut = BN.pensionCutText(I, r.exitYear), a = [], y = function (two) { return Math.max(r.exitYear, BN.rente.start(I, two)); };
+    if (+I.pension1 > 0) a.push((cut ? "" : F.money(I.pension1) + " ") + "ab " + y(false));
+    if (I.partner && +I.pension2 > 0) a.push((cut ? "" : F.money(I.pension2) + " ") + "ab " + y(true));
     var kv = r.totals.kv > 0 ? "Krankenversicherung bis zur Rente (" + perMonth(kvOf(I)) + (I.partner && +I.kv1 > 0 && +I.kv2 > 0 ? " für beide" : "") + ")" : "";
     if (!a.length && !kv) return "";
-    return " Eingerechnet " + (a.length + (kv ? 1 : 0) > 1 ? "sind " : "ist ") + (a.length ? (a.length > 1 ? "die gesetzlichen Renten (" : "die gesetzliche Rente (") + a.join(" und ") + ")" : "") + (a.length && kv ? " und die " : kv ? "die " : "") + kv + ", in heutiger Kaufkraft.";
+    return " Eingerechnet " + (a.length + (kv ? 1 : 0) > 1 ? "sind " : "ist ") + (a.length ? (a.length > 1 ? "die gesetzlichen Renten (" : "die gesetzliche Rente (") + a.join(" und ") + ")" : "") + (a.length && kv ? " und die " : kv ? "die " : "") + kv + ", in heutiger Kaufkraft." + cut;
   };
 
   BN.calcPage({
@@ -33,7 +33,7 @@
     help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt. Mit Sicherheitsfaktor oder Puffer zeigt er auch das Jahr ohne diese Reserve.</p>" +
       "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Vom laufenden Jahr zählen die Monate, die noch kommen, zum heutigen Kurs; die Rate dieses Monats steckt schon in deinem Bestand. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
       "<p>ETF und Miete sind optional. In ETFs sparst du bis zum Ausstieg weiter, das Depot wächst jedes Jahr um die angegebene Rendite. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und erst danach aus Bitcoin, wie im Haushaltsplan. Miete über deinem Bedarf zählt nicht als Vermögen. Mieteinnahmen vor dem Ausstieg fließen in deinen Alltag, nicht in den Plan. Auf ETF-Gewinne rechnet der Plan vereinfacht 18,46 % in Deutschland (26,375 % mit 30 % Teilfreistellung), 27,5 % in Österreich, 0 % in der Schweiz und 15 % in den USA. Der heutige Depotwert gilt dabei als Einstand: Steuer auf bisherige Gewinne, Sparerpauschbetrag und Vorabpauschale fehlen.</p>" +
-      "<p>Gesetzliche Renten senken ab dem jeweiligen Rentenalter das, was du entnehmen musst. Rente über deinem Bedarf zählt nicht als Vermögen. Die Krankenversicherung zwischen Ausstieg und Rente trägst du je Person extra ein, sie kommt bis zum Rentenalter zum Bedarf dazu, der Sicherheitsfaktor gilt auch für sie. Beide steigen mit der Inflation. Planst du mit Partner, gilt der Bedarf für euch beide, und das Geld muss reichen, bis beide das Planungsalter erreicht haben.</p>" +
+      "<p>Gesetzliche Renten senken ab dem jeweiligen Rentenalter das, was du entnehmen musst. Rente über deinem Bedarf zählt nicht als Vermögen. Die Krankenversicherung zwischen Ausstieg und Rente trägst du je Person extra ein, sie kommt bis zum Rentenalter zum Bedarf dazu, der Sicherheitsfaktor gilt auch für sie. Beide steigen mit der Inflation. Planst du mit Partner, gilt der Bedarf für euch beide, und das Geld muss reichen, bis beide das Planungsalter erreicht haben.</p><p>Die eingetragene Rente gilt für Beiträge bis zum Rentenalter. Hörst du früher auf, schätzt der Plan für jedes Ausstiegsjahr die kleinere Rente: Es zählt, was heute schon erreicht ist, und vom Rest der Anteil der Jahre bis zum Ausstieg. Ist der heutige Stand nicht eingetragen, nimmt der Plan gleichmäßige Beiträge ab 20 an. Teilzeit zählt dabei nicht mit.</p>" +
       "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ausstieg zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation, der Sicherheitsfaktor gilt auch für sie. Auf Wunsch löst der Plan die Restschuld am 1. Januar des Ausstiegsjahres ab. Vor dem Ausstieg zahlst du die Rate aus deinem laufenden Einkommen.</p>" +
       "<p>Steuern auf Bitcoin vereinfacht: Deutschland – nach 1 Jahr Haltedauer steuerfrei, sonst Satz auf den Gewinn (Freigrenze 1.000 €); Österreich – Altbestand vor März 2021 frei, sonst 27,5 %; Schweiz – privat steuerfrei; USA – 15 % auf den Gewinn. Verkauft wird nach FIFO (älteste zuerst).</p>" +
       "<p>Im Stress-Test und im Monte Carlo bleiben Sparrate und Ausstiegsjahr so, wie sie gefunden wurden; geprüft wird, ob das Geld bis zum Planungsalter reicht. Übernimmst du einen Hebel, wechselt der Plan zu „Frühester Ausstieg“ mit festem Jahr.</p>",
@@ -87,12 +87,15 @@
         ] },
         { label: "Gesetzliche Renten", inSimple: true, open: false, sub: function (I) { return pens(I) ? F.money((+I.pension1 || 0) + (I.partner ? +I.pension2 || 0 : 0)) + " im Monat" : "nicht mitgerechnet"; }, items: [
           { id: "pension1", label: "Deine Rente pro Monat (heutige Kaufkraft)", type: "money", min: 0, help: BN.PENSION_HELP },
+          BN.pensionHave(false),
           { id: "pensionAge1", label: "Rente ab Alter", type: "num", min: 50, max: 80 },
           { id: "partner", label: "Mit Partner planen", type: "check", note: function (I) { return I.partner ? "Der Bedarf gilt für euch beide." : null; } },
           { id: "partnerBirthYear", label: "Geburtsjahr Partner", type: "year", min: cy() - 100, max: cy() - 18, show: function (I) { return I.partner; } },
           { id: "pension2", label: "Rente Partner pro Monat (heutige Kaufkraft)", type: "money", min: 0, show: function (I) { return I.partner; } },
+          BN.pensionHave(true),
           { id: "pensionAge2", label: "Rente Partner ab Alter", type: "num", min: 50, max: 80, show: function (I) { return I.partner; } },
           { id: "taxIncome", label: "Abzug auf Renten", type: "pct", dec: 1, min: 0, max: 60, show: pens, help: "Pauschal für Steuern und Sozialabgaben. 0 %, wenn du die Renten schon nach Abzügen eingetragen hast." },
+          BN.pensionCut(),
           { id: "pensionIndex", label: "Renten steigen mit der Inflation", type: "check", show: pens }
         ] },
         BN.kvFields("Ausstieg"),

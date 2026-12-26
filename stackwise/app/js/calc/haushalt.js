@@ -9,7 +9,9 @@
     etf: 120000, etfSave: 300, etfReturn: 5, other: 0, otherReturn: 2, saveIncrease: 0,
     rent: 650, rentIndex: true,
     pension1: 1400, pensionAge1: 67, pensionIndex: true,
-    partner: false, partnerAge: null, partnerBirthYear: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67, kv1: 0, kv2: 0,   // partnerAge null = so alt wie du; ist ein Geburtsjahr da, ergibt sich das Alter daraus
+    partner: false, partnerAge: null, partnerBirthYear: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67, kv1: 0, kv2: 0,
+    pensionHave1: 0, pensionHave2: 0, pensionCut: false,   // Renten bei frühem Ruhestand kürzen (core/rente.js); ohne geöffneten Plan setzt die Seite den gemeinsamen Wert ein
+    // partnerAge null = so alt wie du; ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR", inflation: 2,
     taxIncome: 0, taxEtf: null, etfTaxSeen: true, taxBtc: 0, hold: true,   // taxEtf null = ohne; die Seite setzt den gemeinsamen Satz ein
@@ -117,7 +119,7 @@
         if (lump > 0) pull(row, lump, P);
         // Depot wächst übers Jahr, entnommen wird am Jahresende; Bitcoin wird zum Kurs vom 1.1. verkauft
         etf *= 1 + rE; oth *= 1 + rO;
-        var pen = BN.rente.year(I, y), idxR = I.rentIndex ? defl : 1;
+        var pen = BN.rente.year(I, y, retireYear), idxR = I.rentIndex ? defl : 1;
         row.kv = pen.kv; tot.kv += pen.kv;   // Krankenversicherung bis zur Rente kommt zum Bedarf dazu
         var need = 12 * needBase * defl + (row.loan - lump) + row.kv;
         row.p1 = pen.p1; row.p2 = pen.p2;

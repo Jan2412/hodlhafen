@@ -77,8 +77,25 @@
     return { label: "Krankenversicherung bis zur Rente", inSimple: true, open: false, sub: function (I) { var v = (+I.kv1 || 0) + (I.partner ? +I.kv2 || 0 : 0); return v > 0 ? F().money(v) + " im Monat" : "nicht extra eingerechnet"; }, items: [
       item("kv1", "Dein Beitrag pro Monat", "pensionAge1", help), item("kv2", "Beitrag Partner pro Monat", "pensionAge2", help2, function (I) { return !!I.partner; })] };
   };
-  // Gesetzliche Renten: gemeint ist der Betrag, der auf dem Konto ankommt
-  BN.PENSION_HELP = "Der Betrag, der auf dem Konto ankommt, in heutiger Kaufkraft. Von der gesetzlichen Rente gehen für pflichtversicherte Rentner rund 12 bis 13\u00a0% für Kranken- und Pflegeversicherung ab, dazu je nach Einkommen Steuer. Trägst du den Betrag vor Abzügen ein, stell unten einen „Abzug auf Renten“ ein. Die Hochrechnung in der Renteninformation nimmt an, dass du bis zum Rentenalter weiter einzahlst. Hörst du früher auf, ist die Rente kleiner.";
+  // Gesetzliche Renten: gemeint ist die Hochrechnung bis zum Rentenalter
+  BN.PENSION_HELP = "In heutiger Kaufkraft. Nimm aus der Renteninformation den Betrag, den du bekommst, wenn du bis zum Rentenalter weiter einzahlst wie bisher, ohne angenommene Rentenerhöhungen. Er ist brutto: Für pflichtversicherte Rentner gehen rund 12 bis 13\u00a0% für Kranken- und Pflegeversicherung ab, dazu je nach Einkommen Steuer. Das trägst du bei „Abzug auf Renten“ ein. Hörst du früher auf, kürzt der Plan die Rente, solange „Renten bei frühem Ruhestand kürzen“ an ist.";
+  // Felder zur Kürzung; two: Person 2
+  BN.pensionHave = function (two) {
+    var id = two ? "pensionHave2" : "pensionHave1", full = two ? "pension2" : "pension1";
+    return { id: id, label: two ? "Rente Partner, heute schon erreicht" : "Deine Rente, heute schon erreicht", type: "money", min: 0, show: function (I) { return !!I.pensionCut && +I[full] > 0 && (!two || !!I.partner); },
+      note: function (I) { return +I[id] > +I[full] ? "Mehr als die ganze Rente, es zählt der kleinere Betrag." : +I[id] > 0 ? null : "0 = nicht eingetragen. Geschätzt sind rund " + F().money(Math.round(BN.rente.have(I, two) / 10) * 10) + ", bei gleichmäßigen Beiträgen ab " + BN.rente.CAREER + "."; },
+      help: "Die Rente ohne weitere Beiträge. In der Renteninformation steht sie als bisher erreichte Rentenanwartschaft. Trag sie genauso brutto oder netto ein wie die Rente selbst. Zahlt jemand schon heute nicht mehr ein, sind beide Beträge gleich." };
+  };
+  BN.pensionCut = function () {
+    return { id: "pensionCut", label: "Renten bei frühem Ruhestand kürzen", type: "check", show: function (I) { return +I.pension1 > 0 || !!I.partner && +I.pension2 > 0; },
+      help: "Ab dem Ruhestand zahlst du keine Beiträge mehr, deshalb fällt die Rente kleiner aus als hochgerechnet. Der Plan nimmt, was heute schon erreicht ist, und dazu den Teil, der bis zum Ruhestand noch dazukommt. Mit Partner hören beide gleichzeitig auf. Schalte es aus, wenn deine Beträge das schon berücksichtigen." };
+  };
+  // Satz beim Ergebnis; X = erstes Jahr im Ruhestand
+  BN.pensionCutText = function (I, X) {
+    var one = function (two) { var a = BN.rente.pension(I, X, two), b = +(two ? I.pension2 : I.pension1) || 0; return b - a >= 0.5 ? F().money(Math.round(a / 10) * 10) + " statt " + F().money(b) + (I.partner ? two ? " für deinen Partner" : " für dich" : "") : null; };
+    var a = [one(false), I.partner ? one(true) : null].filter(Boolean); if (!a.length) return "";
+    return " Weil " + (I.partner ? "ihr" : "du") + " ab " + X + " keine Rentenbeiträge mehr " + (I.partner ? "zahlt" : "zahlst") + ", rechnet der Plan mit geschätzt rund " + a.join(" und ") + " im Monat" + (+I.taxIncome > 0 ? ", vor dem Abzug von " + F().num(+I.taxIncome, 1) + "\u00a0%" : "") + ".";
+  };
 
   BN.calcPage = function (cfg) {
     BN.page(cfg.id, {
@@ -114,26 +131,31 @@
     pension2: { label: "Rente Partner im Monat", ids: { fire: "pension2", haushalt: "pension2" } },
     pensionAge2: { label: "Rente Partner ab Alter", ids: { fire: "pensionAge2", haushalt: "pensionAge2" } },
     kv2: { label: "Krankenversicherung Partner bis zur Rente", ids: { fire: "kv2", haushalt: "kv2" } },
+    pensionHave1: { label: "Deine Rente, heute schon erreicht", ids: { fire: "pensionHave1", haushalt: "pensionHave1" } },
+    pensionHave2: { label: "Rente Partner, heute schon erreicht", ids: { fire: "pensionHave2", haushalt: "pensionHave2" } },
+    pensionCut: { label: "Renten bei frühem Ruhestand kürzen", ids: { fire: "pensionCut", haushalt: "pensionCut" } },
     taxIncome: { label: "Abzug auf Renten", ids: { fire: "taxIncome", haushalt: "taxIncome" } },
     pensionIndex: { label: "Renten steigen mit der Inflation", ids: { fire: "pensionIndex", haushalt: "pensionIndex" } }
   };
   // Seit 1.45 gemeinsam. Bis dahin kannte sie nur der Haushaltsplan, von dort kommen sie beim ersten Mal (settle)
-  var RENTE = ["pension1", "pensionAge1", "kv1", "partner", "partnerBirthYear", "pension2", "pensionAge2", "kv2", "taxIncome", "pensionIndex"];
-  var OF_PARTNER = ["partnerBirthYear", "pension2", "pensionAge2", "kv2"];
+  var RENTE = ["pension1", "pensionAge1", "kv1", "partner", "partnerBirthYear", "pension2", "pensionAge2", "kv2", "taxIncome", "pensionIndex", "pensionHave1", "pensionHave2", "pensionCut"];
+  var OF_PARTNER = ["partnerBirthYear", "pension2", "pensionAge2", "kv2", "pensionHave2"];
   // Angaben, die nur zusammen einen Sinn ergeben, auch zusammen übernehmen
   function together(keys) {
     var out = keys.slice(), add = function (k) { if (out.indexOf(k) < 0) out.push(k); };
     if (out.indexOf("partner") >= 0) OF_PARTNER.forEach(add);
-    if (["pension1", "pension2", "kv1", "kv2"].some(function (k) { return out.indexOf(k) >= 0; })) ["pensionAge1", "pensionAge2", "taxIncome", "pensionIndex"].forEach(add);
+    if (["pension1", "pension2", "kv1", "kv2"].some(function (k) { return out.indexOf(k) >= 0; })) ["pensionAge1", "pensionAge2", "taxIncome", "pensionIndex", "pensionCut"].forEach(add);
+    if (out.indexOf("pensionCut") >= 0) ["pensionHave1", "pensionHave2"].forEach(add);
     return out;
   }
   // Dieselben Angaben im Altersvorsorge-Vergleich ("vergleich:in"); Inflation und ETF-Rendite regelt die Seite selbst
   var VFIELD = { model: "model", ownReturn: "ownReturn", fromToday: "fromToday", taxCountry: "country" };
   // Standard, solange nichts festgelegt ist. Persönliches (PERSONAL) hat keinen, bis dahin gelten die Beispielwerte der Rechner
-  var STD = { model: "cycle", ownReturn: 8, fromToday: false, custom: null, taxCountry: "DE", hold: true, etfReturn: 5 }, PERSONAL = ["birthYear", "planAge", "need"].concat(RENTE);
+  var STD = { model: "cycle", ownReturn: 8, fromToday: false, custom: null, taxCountry: "DE", hold: true, etfReturn: 5, pensionCut: true }, PERSONAL = ["birthYear", "planAge", "need"].concat(RENTE);
   function taxOf(c) { var T = BN.calc && BN.calc.fire && BN.calc.fire.TAX; return T && T[c] ? T[c].rate : 26; }
   var busy = false;   // während des Abgleichs
   function yes(x) { return x ? "ja" : "nein"; }
+  function given(x) { return +x > 0 ? money(x) : "geschätzt"; }
   function money(x) { return F().money(+x || 0); }
   var SHOW = {
     model: function (x) { return BN.model.label(x); },
@@ -141,10 +163,11 @@
     custom: function (x) { return x ? "an (Faktor " + F().num(x.factor || 1, 2) + ")" : "aus"; },
     taxCountry: function (x) { var t = BN.calc.fire.TAX[x]; return t ? t.label : x; },
     etfTax: function (x) { return F().num(+x, dec(x, 2)) + "\u00a0%"; }, birthYear: String, planAge: String, need: function (x) { return F().money(x); },
-    partner: yes, pensionIndex: yes, partnerBirthYear: String, pensionAge1: String, pensionAge2: String, pension1: money, pension2: money, kv1: money, kv2: money
+    partner: yes, pensionIndex: yes, pensionCut: yes, pensionHave1: given, pensionHave2: given, partnerBirthYear: String, pensionAge1: String, pensionAge2: String, pension1: money, pension2: money, kv1: money, kv2: money
   };
   function copy(x) { return x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : x; }
   // Zählt die Angabe bei diesen Eingaben? Ein Bedarf in Kaufkraft eines späteren Jahres ist ein anderer Betrag
+  function early(I) { return +I.pension1 > 0 && I.retireAge < I.pensionAge1 || !!I.partner && +I.pension2 > 0 && +(I.partnerAge == null ? I.age : I.partnerAge) + (I.retireAge - I.age) < I.pensionAge2; }
   function counts(k, I) {
     if (k === "inflation") return I.inflationOn !== false;
     if (k === "need") return I.inflationOn === false || !I.needBase || I.needBase === "today";
@@ -156,6 +179,9 @@
     if (k === "partnerBirthYear") return I[k] != null;
     if (k === "pensionAge1") return +I.pension1 > 0 || +I.kv1 > 0;
     if (k === "pensionAge2") return +I.pension2 > 0 || +I.kv2 > 0;
+    if (k === "pensionHave1") return !!I.pensionCut && +I.pension1 > 0;
+    if (k === "pensionHave2") return !!I.pensionCut && +I.pension2 > 0;
+    if (k === "pensionCut") return (+I.pension1 > 0 || !!I.partner && +I.pension2 > 0) && ("needMonthly" in I || early(I));   // im FIRE-Rechner steht das Jahr erst nach der Rechnung fest
     if (k === "pensionIndex" || k === "taxIncome") return +I.pension1 > 0 || !!I.partner && +I.pension2 > 0 || k === "taxIncome" && "retireAge" in I && !("needMonthly" in I) && +I.rent > 0;   // im Haushaltsplan auch auf die Miete
     if (k === "taxRate") return (I.tax || I.country) !== "CH";
     return true;
@@ -333,7 +359,7 @@
         var f = SHARED[k].ids[calcId]; if (!f || !(f in I) || !(k in v)) return false;
         if (!counts(k, I)) return false;
         if (k === "need" || k === "etfTax") return Math.abs(me.val(k, calcId, I) - v[k]) >= 0.01;
-        return k === "custom" || k === "fromToday" || k === "partner" || k === "pensionIndex" ? JSON.stringify(I[f] || null) !== JSON.stringify(v[k] || null) : String(I[f]) !== String(v[k]);
+        return k === "custom" || k === "fromToday" || k === "partner" || k === "pensionIndex" || k === "pensionCut" ? JSON.stringify(I[f] || null) !== JSON.stringify(v[k] || null) : String(I[f]) !== String(v[k]);
       });
     },
     // ETF-Steuer für Ausblick und Vergleich; country: Land des Vergleichs, weicht es ab, gilt dessen üblicher Satz

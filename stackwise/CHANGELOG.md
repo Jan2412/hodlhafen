@@ -1,3 +1,10 @@
+## 1.47.0
+
+- FIRE-Rechner und Haushaltsplan: Hörst du vor dem Rentenalter auf, fällt die gesetzliche Rente kleiner aus als in der Renteninformation, weil danach keine Beiträge mehr fließen. Das schätzt Stackwise jetzt je Person und je Ausstiegsjahr. Beim Ergebnis steht, mit welchem Betrag der Plan rechnet. Auch „Hält der Plan?“ berücksichtigt das.
+- Trag bei der Rente weiterhin den Betrag ein, den du mit Beiträgen bis zum Rentenalter bekommst. Neu ist „Deine Rente, heute schon erreicht“, der Wert steht ebenfalls in der Renteninformation. Fehlt er, nimmt der Plan gleichmäßige Beiträge ab 20 an.
+- Deine Ergebnisse können dadurch etwas ungünstiger werden. Berücksichtigen deine Beträge den früheren Ausstieg schon, schalte „Renten bei frühem Ruhestand kürzen“ aus, im Rechner oder unter „Meine Daten“.
+- Gespeicherte Pläne rechnen weiter ohne Kürzung, bis du sie übernimmst. Beim Ergebnis steht dann die Abweichung.
+
 ## 1.46.0
 
 - Haushaltsplan: Neue Übersicht „Hält der Plan?“ direkt unter dem Ergebnis. Eine Tabelle zeigt deinen Plan mit allen Kursmodellen, mit 8, 4 und 0 % eigener Bitcoin-Rendite und ganz ohne Bitcoin: bis zu welchem Jahr und Alter das Geld reicht und was am Ende in heutiger Kaufkraft bleibt oder fehlt. Die Zeile, mit der dein Plan gerade rechnet, ist hervorgehoben.

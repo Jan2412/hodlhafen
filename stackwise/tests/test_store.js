@@ -249,6 +249,13 @@ const ids = l => (l || []).map(x => x.id).join();
       F = SH.take("fire", F, SH.differs("fire", F)); ok(F.pension2 === 1000 && F.pensionAge2 === 66 && F.partnerBirthYear === 1981 && !SH.differs("fire", F).some(k => SH.RENTE.includes(k)), "Übernehmen nimmt alle Angaben zum Partner mit", F);
       fresh(); F = load("fire"); ok(F.pension1 === 0 && !("pension1" in SH.values()), "ohne Haushaltsplan keine Beispielrente im FIRE-Rechner", F);
       F.kv1 = 282; SH.push("fire", "kv1", F); ok(load("haushalt").kv1 === 282, "Krankenversicherung gilt in beiden Rechnern"); SH.reset(); ok(SH.values().kv1 === 282, "Zurücksetzen behält persönliche Angaben");
+      // Kürzung bei frühem Ruhestand (1.47): gilt für laufende Eingaben, geöffnete Pläne melden sie nur
+      B.calc.fire.DEFAULTS.pensionCut = B.calc.haushalt.DEFAULTS.pensionCut = false; ["fire", "haushalt"].forEach(id => Object.assign(B.calc[id].DEFAULTS, { pensionHave1: 0, pensionHave2: 0 }));
+      Object.assign(B.calc.haushalt.DEFAULTS, { age: 41, retireAge: 51 }); B.calc.fire.DEFAULTS.needMonthly = 3000;
+      fresh(); B.store.set("in:haushalt", clone(hh)); ok(load("haushalt").pensionCut === true && load("fire").pensionCut === true, "Kürzung gilt ohne geöffneten Plan");
+      B.store.set("plan:haushalt", "b"); F = load("haushalt"); ok(F.pensionCut === false && SH.differs("haushalt", F).includes("pensionCut"), "geöffneter Plan bleibt ungekürzt und meldet es", SH.differs("haushalt", F));
+      ok(!SH.differs("haushalt", Object.assign({}, F, { retireAge: 67, partnerAge: 41 })).includes("pensionCut"), "Ruhestand im Rentenalter: nichts zu melden");
+      SH.set({ pensionHave1: 700 }); F = SH.take("haushalt", F, ["pensionCut"]); ok(F.pensionCut === true && F.pensionHave1 === 700, "Übernehmen bringt den erreichten Anspruch mit", F);
     }
     B.calc = D0; if (sa) B.store.set("shared:assumptions", sa); else B.store.del("shared:assumptions");
     for (const id in keep) [["in:", 0], ["plan:", 1]].forEach(([p, i]) => keep[id][i] != null ? B.store.set(p + id, keep[id][i]) : B.store.del(p + id));
