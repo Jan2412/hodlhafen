@@ -12,7 +12,7 @@
     partner: false, partnerAge: null, partnerBirthYear: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67,   // partnerAge null = so alt wie du; ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR", inflation: 2,
-    taxIncome: 0, taxEtf: 0, taxBtc: 0,
+    taxIncome: 0, taxEtf: null, etfTaxSeen: true, taxBtc: 0,   // taxEtf null = ohne; die Seite setzt den gemeinsamen Satz ein
     loans: [], loanMode: "run",   // Kredite aus dem Gesamtvermögen in EUR, siehe core/kredit.js
     events: [],         // [{type:'ausgabe'|'einnahme'|'bedarf'|'pause', year, to, amount}]
     custom: null, crashes: null

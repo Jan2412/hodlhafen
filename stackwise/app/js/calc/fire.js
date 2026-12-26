@@ -19,7 +19,7 @@
     age: 40, birthYear: null, btc: 0,   // ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 60, needMonthly: 3000, endAge: 80,
     saveRate: 500, saveIncrease: 0, inflation: 3, needBase: "today",   // Bedarf in Kaufkraft von heute oder ('retire') des ersten Rentenjahrs
-    tax: "DE", taxRate: 26, costBasis: 0, startTaxFree: true, atAlt: false,   // costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
+    tax: "DE", taxRate: 26, taxEtf: null, costBasis: 0, startTaxFree: true, atAlt: false,   // taxEtf null = üblicher Satz des Landes; costBasis 0 = unbekannt: der ganze Erlös zählt als Gewinn; atAlt = AT: Bestand vor 1.3.2021 gekauft
     etf: 0, etfSave: 0, etfReturn: 5, rent: 0, rentIndex: true,
     bufferYears: 0, safety: 1, floorCheck: false,
     exitMode: "auto", exitYear: null,
@@ -47,7 +47,7 @@
     return true;                                         // US (vereinfacht Langfrist-Satz), anderes Land
   }
 
-  function etfRate(I) { var t = TAX[I.tax]; return (t && t.etf != null ? t.etf : +I.taxRate || 0) / 100; }
+  function etfRate(I) { var t = TAX[I.tax]; return (I.taxEtf != null ? +I.taxEtf : t && t.etf != null ? t.etf : +I.taxRate || 0) / 100; }
 
   /* Eine Simulation mit festem Ausstiegsjahr X (ab X keine Sparrate, Entnahmen ab X).
      prices[k] = Kurs (Währung) am 1.1. des Jahres y0+k, k = 0..n (n = Folgejahr für den Kaufkurs). */
@@ -160,7 +160,7 @@
   // Suche des frühesten tragfähigen Ausstiegsjahrs (ohne Crash/Override → bleibt im Stress-Test fest)
   var cache = new Map();
   function keyOf(tag, I, y0, n, fx, extra) {
-    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.costBasis, I.startTaxFree, I.atAlt,
+    return JSON.stringify([tag, extra, I.age, I.btc, I.saveRate, I.saveIncrease, I.need, I.inflation, I.needBase, I.endAge, I.tax, I.taxRate, I.taxEtf, I.costBasis, I.startTaxFree, I.atAlt,
       I.etf, I.etfSave, I.etfReturn, I.rent, I.rentIndex, I.bufferYears, I.safety, I.floorCheck, I.model, I.ownReturn, I.fromToday, BN.model.PL.floor, I.custom, I.cur, I.events, I.loans, I.loanMode, y0, n, fx, BN.model.D.spot.USD, BN.model.todayDay()]);
   }
   function remember(key, v) { if (cache.size > 60) cache.clear(); cache.set(key, v); return v; }

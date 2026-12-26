@@ -31,16 +31,23 @@
     injectCss();
     var I = Object.assign({}, A().VDEFAULTS, BN.store.get("vergleich:in", {}));
     I.ret = Object.assign({}, I.ret || {});
+    var ownInfl = BN.shared.ownVergleich(BN.store.get("vergleich:in", {}));   // selbst eingetragen, sonst gilt der Wert aus „Meine Daten“
+    I.inflation = BN.shared.inflation(ownInfl);
+    var ownEtf = I.ret.etf != null ? +I.ret.etf : null;   // ebenso die ETF-Rendite; ist auch dort nichts festgelegt, gilt der Startwert
+    function useEtf(v) { ownEtf = v != null && v !== BN.shared.etfReturn() ? v : null; var x = ownEtf != null ? ownEtf : BN.shared.etfReturn(); if (x != null) I.ret.etf = x; else delete I.ret.etf; }
+    useEtf(ownEtf);
+    function setInfl(v) { ownInfl = BN.shared.on() && +v === BN.shared.inflation() ? null : +v; I.inflation = BN.shared.inflation(ownInfl); }
+    function keep() { var o = Object.assign({}, I); delete o.inflation; delete o.inflOwn; o.ret = Object.assign({}, I.ret); if (ownEtf == null) delete o.ret.etf; if (ownInfl != null) { o.inflation = ownInfl; o.inflOwn = true; } BN.store.set("vergleich:in", o); }
     var S = { scale: BN.store.get("vergleich:scale", "lin") };
-    function set(id, v) { I[id] = v; BN.store.set("vergleich:in", I); draw(); }
+    function set(id, v) { I[id] = v; keep(); draw(); }
     BN.onChange(function () { if (el.isConnected) draw(); });
 
-    function fld(fd) { var o = {}; o[fd.id] = fd.get ? fd.get() : I[fd.id]; return BN.ui.input(fd, o, function (id, v) { if (fd.set) fd.set(v); else I[id] = v; BN.store.set("vergleich:in", I); draw(); }, !!fd.inline); }
+    function fld(fd) { var o = {}; o[fd.id] = fd.get ? fd.get() : I[fd.id]; return BN.ui.input(fd, o, function (id, v) { if (fd.set) fd.set(v); else I[id] = v; keep(); draw(); }, !!fd.inline); }
 
     function draw() {
       BN.ui.clearCharts();
       el.innerHTML = "";
-      var cur = BN.state.cur, R = A().compare(Object.assign({}, I, { cur: cur })), n = R.years, P = A().PRODUCTS;
+      var cur = BN.state.cur, R = A().compare(Object.assign({}, I, { cur: cur, taxEtf: BN.shared.etfTax(I.country) })), n = R.years, P = A().PRODUCTS;
       el.appendChild(h("header", { class: "phead" }, [
         h("div", { class: "crumb" }, ["Rechner / Altersvorsorge-Vergleich"]),
         h("h1", {}, ["Altersvorsorge-Vergleich"]),
@@ -51,7 +58,7 @@
           "<p><b>Höchstbeträge</b>: Bei bAV, Rürup und Altersvorsorgedepot ist der Höchstbetrag ein Förderdeckel – die ganze Rate fließt ins Produkt, gefördert wird nur der Teil bis zum Höchstbetrag. Bei Säule 3a, 401(k) und Roth IRA ist er eine gesetzliche Einzahlungsgrenze – ins Produkt geht nur der Höchstbetrag, der Überschuss wird im ETF angelegt (ausgewiesen als „+ Überschuss im ETF“).</p>" +
           "<p><b>Startkapital</b>: Es fließt zu Beginn in jeden Pfad, damit der Vergleich fair bleibt. Bei der Immobilie ist es das Eigenkapital. Bei Säule 3a, 401(k) und Roth IRA geht es wegen der Einzahlungsgrenze in den ETF.</p>" +
           "<p><b>Immobilie (Eigenkapital-Sicht)</b>: Gekauft wird sofort zu Beginn, auch ohne Eigenkapital. Das Darlehen (" + F().num(I.immoRate, 1) + " % Zins) ist so groß, dass die Monatsrate gleich der Sparrate ist und es bis zum Ende genau getilgt wird; Kaufpreis = Startkapital + Darlehen. Der Wert ist der Objektwert (" + F().num(I.immoGrowth, 1) + " % Wertsteigerung p. a.) minus Restschuld. Vereinfacht: Miete bzw. gesparte Miete deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern. Ohne Eigenkapital verlangen Banken oft einen höheren Zins, den kannst du unter „Erweitert“ anpassen.</p>" +
-          "<p>Steuern auf Erträge und Auszahlungen sind nicht berücksichtigt. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
+          "<p>Beim ETF, auch im Mix und beim Überschuss, geht Steuer auf den Gewinn ab, so als würdest du am Ende verkaufen. Den Satz legst du unter „Meine Daten“ fest. Bei allen anderen Wegen sind Steuern nicht berücksichtigt. Bitcoin und Gold sind in Deutschland nach einem Jahr steuerfrei, auf Auszahlungen aus geförderten Produkten fällt dagegen später Steuer an. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
       ]));
       el.appendChild(inputs(cur, R.endYear));
       if (!R.paths.length) { el.appendChild(h("p", { class: "note" }, ["Wähle mindestens einen Pfad aus."])); return; }
@@ -82,14 +89,16 @@
           } }, [P[id].label, P[id].pro ? null : null]);
         }))
       ]);
+      if (I.real && BN.shared.on() && I.inflation !== BN.shared.inflation()) card.appendChild(h("p", { class: "note" }, ["Dieser Vergleich rechnet mit " + F().num(I.inflation, 1) + "\u00a0% Inflation, unter ", h("a", { href: "#daten" }, ["Meine Daten"]), " stehen " + F().num(BN.shared.inflation(), 1) + "\u00a0%. ",
+        h("button", { class: "lnk", onclick: function () { setInfl(BN.shared.inflation()); keep(); draw(); } }, ["Hier mit " + F().num(BN.shared.inflation(), 1) + "\u00a0% rechnen"])]));
       var adv = [];
       allowed.forEach(function (id) {
         var p = P[id]; if (p.kind !== "rate") return;
-        adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { I.ret[id] = v; } }));
+        adv.push(fldBox(p.label + " Rendite", { id: "ret_" + id, type: "pct", label: p.label + " Rendite", min: -10, max: 30, get: function () { return I.ret[id] != null ? I.ret[id] : p.ret; }, set: function (v) { if (id === "etf") useEtf(v); else I.ret[id] = v; } }));
       });
       adv.push(fldBox("Immobilie: Zins", { id: "immoRate", type: "pct", label: "Zins", min: 0, max: 15 }));
       adv.push(fldBox("Immobilie: Wertsteigerung", { id: "immoGrowth", type: "pct", label: "Wertsteigerung", min: -5, max: 15 }));
-      adv.push(fldBox("Inflation (für „real“)", { id: "inflation", type: "pct", label: "Inflation", min: 0, max: 20 }));
+      adv.push(fldBox("Inflation (für „real“)", { id: "inflation", type: "pct", label: "Inflation", min: 0, max: 20, set: setInfl }));
       adv.push(fldBox("Mix: Anteil Bitcoin", { id: "mixShare", type: "pct", label: "Anteil Bitcoin im Mix", min: 0, max: 100, dec: 0 }));
       card.appendChild(h("details", { class: "grp vg-adv" }, [h("summary", {}, [h("b", {}, ["Erweitert"]), h("span", { class: "mut" }, [" Renditen und Annahmen ändern"])]), h("div", { class: "grid" }, adv)]));
       return card;
@@ -113,6 +122,7 @@
         if (p.extra.overCap && p.extra.excessEtf) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über der gesetzlichen Grenze von " + F().money(p.extra.capDisplay) + ". Ins Produkt fließen " + F().money(p.extra.inRate) + "/Monat, die übrigen " + F().money(p.extra.excessRate) + "/Monat in den ETF (" + F().num(I.ret.etf != null ? +I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
         else if (p.extra.overCap) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über dem Förderdeckel von " + F().money(p.extra.capDisplay) + ". Alles fließt ins Produkt, gefördert wird aber nur der Teil bis dahin.");
         if (p.hardCap && R.start > 0) notes.push(p.label + ": Das Startkapital von " + F().money(R.start) + " geht wegen der gesetzlichen Einzahlungsgrenze in den ETF.");
+        if (p.id === "etf" && BN.shared.etfTax(I.country) > 0) notes.push(p.label + ": nach " + F().num(BN.shared.etfTax(I.country), 1) + " % Steuer auf den Gewinn. Bei den anderen Wegen ist keine Steuer abgezogen.");
         if (p.id === "immo") notes.push("Immobilie: Kauf sofort, Kaufpreis " + F().money(p.extra.price) + ", davon Eigenkapital " + F().money(p.extra.equity0) + " (" + F().pct(p.extra.price > 0 ? 1 - p.extra.ltvActual : 0, 0) + ") und Darlehen " + F().money(p.extra.loan) + ", Rate = Sparrate " + F().money(+I.rate) + "/Monat.");
         if (p.id === "mix") notes.push("Mix: " + Math.round(p.extra.share * 100) + " % des Geldes in Bitcoin, Rest in den ETF (" + F().num(I.ret.etf != null ? I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
       });

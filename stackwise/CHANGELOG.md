@@ -1,3 +1,15 @@
+## 1.42.0
+
+- Gemeinsame Annahmen: Rechnet ein Rechner mit anderen Werten als den gemeinsamen, steht das jetzt direkt beim Ergebnis, etwa „Inflation 3,0 % statt 2,0 %“. Mit einem Klick übernimmst du die gemeinsamen Werte oder legst die Werte dieses Plans für alle fest. Bisher behielt ein geöffneter gespeicherter Plan seine Inflation, ohne dass es zu sehen war.
+- Meine Daten: Die Inflation legst du jetzt direkt unter „Gemeinsame Annahmen“ fest. Darunter steht, welche Rechner gerade mit anderen Werten rechnen, und ein Klick stellt alle um. Gespeicherte Pläne ändern sich dabei nicht.
+- Die Inflation gilt jetzt auch im Ausblick des Gesamtvermögens und im Altersvorsorge-Vergleich. Trägst du irgendwo eine andere ein, gilt sie nur dort und nicht mehr für alle Rechner.
+- Geöffnete gespeicherte Pläne behalten alle ihre Werte. Bisher rechnete Stackwise sie beim nächsten Öffnen mit gemeinsamem Kursmodell, Inflation und Steuer um, wenn du dort etwas festgelegt hattest. Beim Update ändert sich an ihnen nur die ETF-Steuer.
+- Neu gemeinsam sind ETF-Rendite, ETF-Steuer, Geburtsjahr, Planungsalter und Bedarf im Ruhestand. Du legst sie unter „Meine Daten“ fest oder änderst sie in einem Rechner. Bis dahin behält jeder Rechner seine Werte, „Meine Daten“ zeigt sie nebeneinander. Ein Bedarf in Kaufkraft eines späteren Jahres zählt nicht dazu.
+- ETF-Steuer: Überall, wo ETFs vorkommen, geht jetzt Steuer auf die Gewinne ab, in Deutschland 18,5 %. Neu ist das im Haushaltsplan, im Sparplan-Rechner samt Vergleich mit dem S&P 500, im Altersvorsorge-Vergleich und im Ausblick des Gesamtvermögens. Die Ergebnisse fallen dadurch niedriger aus. Bisher rechnete nur der FIRE-Rechner damit, dort lässt sich der Satz jetzt ändern.
+- Das gilt auch für gespeicherte Pläne, in denen die ETF-Steuer 0 % war. Beim Ergebnis steht dann ein Hinweis. Willst du ohne Steuer rechnen, trag danach 0 % ein, das bleibt so.
+- „Zurücksetzen“ nimmt auch bei einem geöffneten Plan die gemeinsamen Werte, bisher galten dann im FIRE-Rechner 3 % Inflation. Übernimmst du im Vergleich ein Szenario mit einem anderen Kursmodell, bleibt es auch nach dem nächsten Öffnen.
+- Soll-Ist-Vergleich: Unter „Plan“ stehen nur noch die Pläne eines Rechners. Hast du Pläne aus mehreren Rechnern gespeichert, wählst du davor unter „Rechner“ den passenden aus, etwa den Haushaltsplan. Bisher standen alle Pläne gemischt in einer Liste.
+
 ## 1.41.1
 
 - „Ab heutigem Kurs rechnen“: Beim Kursmodell „Unteres Band“ ist der Schalter ausgegraut, solange der Bitcoin-Kurs höchstens 40 % des Fair Value beträgt. Der Kurs ist dann selbst sehr niedrig, und der Plan rechnet vorsichtig mit den Kursen am unteren Band. Der Grund steht unter dem Schalter. War er schon eingeschaltet, wirkt er dort nicht mehr. Bei Median und 4-Jahres-Zyklus ändert sich am Schalter nichts.

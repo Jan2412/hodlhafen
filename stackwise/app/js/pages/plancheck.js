@@ -75,8 +75,17 @@
       var T = P().target(plan, { start: startOv || undefined });
       var pick = h("div", { class: "pc-pick" });
       if (!example) {
-        var sel = h("select", { id: "pc-plan", onchange: function () { BN.store.set("plancheck:plan", sel.value); draw(); } }, plans.map(function (p) {
-          return h("option", { value: p.id, selected: p.id === plan.id }, [p.name + " · " + P().TYPES[p.type]]);
+        // Zur Wahl stehen nur Pläne des gewählten Rechners. Die Rechner erscheinen, sobald es Pläne aus mehreren gibt
+        var ofType = function (t) { return plans.filter(function (p) { return p.type === t; }); };
+        var types = Object.keys(P().TYPES).filter(function (t) { return ofType(t).length; });
+        if (types.length > 1) {
+          var ts = h("select", { id: "pc-type", onchange: function () {   // zuletzt gespeicherter Plan des Rechners
+            BN.store.set("plancheck:plan", ofType(ts.value).reduce(function (a, p) { return p.updated > a.updated ? p : a; }).id); draw();
+          } }, types.map(function (t) { return h("option", { value: t, selected: t === plan.type }, [P().TYPES[t]]); }));
+          pick.appendChild(h("div", { class: "fld" }, [h("label", { for: "pc-type" }, ["Rechner"]), ts]));
+        }
+        var sel = h("select", { id: "pc-plan", onchange: function () { BN.store.set("plancheck:plan", sel.value); draw(); } }, ofType(plan.type).map(function (p) {
+          return h("option", { value: p.id, selected: p.id === plan.id }, [types.length > 1 ? p.name : p.name + " · " + P().TYPES[p.type]]);
         }));
         pick.appendChild(h("div", { class: "fld" }, [h("label", { for: "pc-plan" }, ["Plan"]), sel]));
         var mi = h("input", { type: "month", id: "pc-start", value: T.start, max: P().todayKey(), onchange: function () { if (/^\d{4}-\d{2}$/.test(mi.value)) { BN.store.set(startKey, mi.value); draw(); } } });

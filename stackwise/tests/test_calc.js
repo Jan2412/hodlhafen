@@ -951,5 +951,16 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   BN.store = old;
 }
 
+// ---------------------------------------------------------------- ETF-Steuer in Sparplan, Altersvorsorge-Vergleich und Ausblick
+{
+  const D = o => BN.calc.dca.run(Object.assign({ rate: 0, etf: 10000, etfSave: 100, etfReturn: 6, spReturn: 6, years: 10 }, o)), a = D({}), b = D({ taxEtf: 18.5 }), g = a.etf.value - 22000;
+  near(b.etf.value, a.etf.value - 0.185 * g, 1e-9, "DCA: Steuer nur auf den Gewinn"); near(b.sp.value, b.etf.value, 1e-9, "DCA: S&P-Vergleich ebenso nach Steuer"); near(b.total.value, b.valueEnd + b.etf.value, 1e-12, "DCA: Summe nach Steuer");
+  ok(D({ etfReturn: -5, taxEtf: 18.5 }).etf.tax === 0, "DCA: keine Steuer auf Verlust");
+  const C = o => BN.analysis.compare(Object.assign({ paths: ["btc", "etf", "gold", "mix"], rate: 300, start: 5000, years: 20 }, o)), p = (r, id) => r.paths.find(x => x.id === id), c0 = C({}), c1 = C({ taxEtf: 18.5 });
+  near(p(c1, "etf").final, p(c0, "etf").final - 0.185 * (p(c0, "etf").final - 77000), 1e-9, "Vergleich: ETF nach Steuer"); ok(p(c1, "gold").final === p(c0, "gold").final && p(c1, "btc").final === p(c0, "btc").final && p(c1, "mix").final < p(c0, "mix").final, "Vergleich: andere Wege unverändert, Mix anteilig");
+  const T = new Date("2026-12-22T00:00:00Z"), it = { id: "e", type: "etf", value: 10000, date: "2026-12-22" }, P = t => BN.prognose.run({ items: [it] }, { btc: 0, months: 120, etfReturn: 6, etfTax: t, btcSave: 0, fx: () => 1 }, T), l = r => r[r.length - 1].by.etf;
+  near(l(P(18.5)), l(P(0)) - 0.185 * (l(P(0)) - 10000), 1e-9, "Ausblick: Steuer auf Gewinne ab heute"); ok(P(18.5)[0].by.etf === P(0)[0].by.etf, "Ausblick: heutiger Wert unverändert");
+}
+
 console.log(fails ? fails + " von " + count + " Prüfungen fehlgeschlagen" : count + " Prüfungen, 0 Fehler");
 process.exit(fails ? 1 : 0);
