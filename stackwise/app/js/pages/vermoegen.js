@@ -246,7 +246,7 @@
         g.push(fld(it, "value", money(+it.units > 0 && it.lastPrice ? "Summe (nur ohne Kurs)" : "Summe"))); g.push(dayFld(it, "date", "Stand vom"));
         var ret = h("input", { id: "f-" + it.id + "-ret", inputmode: "decimal", value: it.ret == null ? "" : (+it.ret).toLocaleString("de-DE", { maximumFractionDigits: 2 }), placeholder: "wie im Ausblick", onchange: function () {
           var n = BN.ui.parseNum(ret.value, "pct"); it.ret = isFinite(n) ? Math.max(-10, Math.min(20, n)) : null; save(); } });
-        g.push(h("div", {}, [h("label", { for: ret.id }, ["Eigene Rendite im Ausblick, % im Jahr (optional)"]), ret]));
+        g.push(h("div", {}, [h("label", { for: ret.id }, ["Eigene Rendite in % p. a."]), ret]));
         if (+it.units > 0 && it.lastPrice) note = "Wert aus " + (+it.units).toLocaleString("de-DE", { maximumFractionDigits: 4 }) + " Stück × " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + (it.symbol ? " (" + it.symbol + ")" : "") + " vom " + it.lastDate.split("-").reverse().join(".") + "." + (isNaN(toEur(it.lastCur)) ? " Diese Währung kann Stackwise nicht umrechnen, trag die Summe von Hand ein." : "");
         else if (it.isin && +it.units > 0) note = it.quoteError || (BN.server && BN.server.on ? "Kurs wird geholt …" : "Den Kurs holt nur das Home-Assistant-Add-on. Hier zählt die Summe.");
         else if (it.isin) note = (it.quoteError ? it.quoteError + ". " : "") + "Trag noch die Stückzahl ein, dann rechnet Stackwise mit dem aktuellen Kurs" + (it.lastPrice ? " (zuletzt " + F().num(it.lastPrice, 2) + " " + (it.lastCur || "EUR") + ")" : "") + ". Bis dahin zählt die Summe.";
@@ -272,7 +272,7 @@
         if (props.length) g.push(fld(it, "linkTo", { type: "select", label: "Gehört zu", options: [{ v: "", l: "keiner Immobilie" }].concat(props.map(function (p) { return { v: p.id, l: p.name || "Immobilie" }; })) }));
         var L = V().loan(it, new Date());
         g.push(monthFld(it, "fixEnd", "Zinsbindung bis (optional)")); g.push(fld(it, "nextRate", { type: "pct", label: "Zins danach (Annahme)", dec: 2, min: 0, max: 30 }));
-        g.push(fld(it, "extraMax", money("Sondertilgung erlaubt im Jahr")));
+        g.push(fld(it, "extraMax", money("Max. Sondertilgung/Jahr")));
         note = L.never ? "Die Rate deckt nicht einmal die Zinsen, die Restschuld sinkt so nicht." : "Stackwise rechnet die Restschuld Monat für Monat mit Zins und Rate fort.";
       }
       return { g: g, note: note };

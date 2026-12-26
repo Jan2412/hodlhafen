@@ -143,6 +143,13 @@ select.inl{border-bottom:2px solid var(--btc);border-radius:0;text-align:left}
 .fld{display:flex;flex-direction:column;gap:4px}.fld.wide{grid-column:1/-1}.fld label{font-size:14px;color:var(--mut)}.fld small{font-size:13px;color:var(--mut)}
 /* Rechner-Formular: Beschriftung, Eingabe und Zusatz liegen je Reihe auf einer Linie, auch bei zweizeiligen Beschriftungen */
 .grid.form{gap:0 12px}.grid.form>.fld{display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:4px;align-content:start;margin-bottom:10px}.grid.form>.fld.wide{display:flex;grid-row:auto}
+/* Dasselbe für die übrigen Formulare: Bricht eine Beschriftung um, rutschen die Eingaben der ganzen Reihe gemeinsam nach unten */
+div:is(.vm-grid,.et-form,.st-form,.kf-form,.tl-form,.grid:not(.form)){row-gap:0;margin-bottom:0}
+div:is(.vm-grid,.et-form,.st-form,.kf-form,.tl-form,.grid:not(.form))>*{margin-bottom:12px}
+div:is(.vm-grid,.et-form,.st-form,.kf-form,.tl-form,.grid:not(.form))>:not(.wide){grid-row:span 5;align-self:start}
+div:is(.vm-grid,.et-form,.st-form,.kf-form,.tl-form,.grid:not(.form))>div:not(.wide):has(>label:first-child:not(.chk)){display:grid;grid-template-rows:subgrid;row-gap:0;align-self:stretch}
+div:is(.vm-grid,.et-form,.st-form,.kf-form,.tl-form,.grid:not(.form))>div:not(.wide)>label:first-child:not(.chk){align-self:end;margin-bottom:4px}
+div:is(.vm-grid,.et-form,.st-form,.kf-form,.tl-form,.grid:not(.form))>div:not(.wide)>label:first-child:not(.chk)~small{margin-top:4px}
 .lbl{display:flex;align-items:center;gap:6px;align-self:end}.fld.wide .lbl{align-self:start}
 .info{flex:none;position:relative;display:inline-grid;place-items:center;width:18px;height:18px;padding:0;border:1px solid var(--mut);border-radius:50%;background:none;color:var(--mut);font:600 11px/1 Inter,sans-serif;cursor:pointer}
 .info::after{content:"";position:absolute;inset:-9px}.info:hover,.info[aria-expanded=true]{color:var(--acc);border-color:var(--acc)}

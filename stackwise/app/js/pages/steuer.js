@@ -506,7 +506,7 @@
         f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €; für Jahre bis 2023 rechnet Stackwise dann mit 600 €", "money", { max: 1e6 }));
         f.push(h("div", { class: "fld" }, [h("label", {}, ["Veranlagung"]), BN.ui.input({ id: "joint", type: "check", label: "Zusammenveranlagung", text: "gemeinsam mit Ehe- oder Lebenspartner" }, { joint: !!R.joint }, function (k, v) { save({ joint: v }); }), h("small", {}, ["Freigrenze je Person, zusammen bis zu " + money(2 * (+R.freigrenze || 0))])]));
         f.push(num("incomeFreigrenze", "Freigrenze Erträge pro Jahr", "Staking, Zinsen, Mining: 256 €", "money", { max: 1e6 }));
-        f.push(num("lossCarry", "Verlustvortrag aus früheren Jahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
+        f.push(num("lossCarry", "Verlustvortrag aus Vorjahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
         if (L().isJoint(R)) f.push(num("lossCarryB", "Verlustvortrag des Partners", "aus früheren Jahren, zählt nur für eigene Gewinne des Partners", "money", { max: 1e9 }));
         f.push(h("div", { class: "fld" }, [h("label", {}, ["Verlustrücktrag"]), BN.ui.input({ id: "lossBack", type: "check", label: "Verlustrücktrag", text: "Verluste zuerst ins Vorjahr zurücktragen" }, { lossBack: R.lossBack !== false }, function (k, v) { save({ lossBack: v }); }), h("small", {}, ["gesetzlicher Normalfall; abwählen, wenn du darauf verzichtest"])]));
       }

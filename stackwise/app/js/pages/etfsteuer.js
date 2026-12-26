@@ -120,7 +120,7 @@
         if (p.base > 0 || it.baseDate || it.basePrice) {
           var bd = h("input", { type: "date", id: "et-d-" + it.id, max: todayIso(), value: it.baseDate || "", onchange: function () { set("baseDate", bd.value || null); } });
           var bp = h("input", { id: "et-p-" + it.id, inputmode: "decimal", value: +it.basePrice > 0 ? F().num(it.basePrice, 2) : "", onchange: function () { var n = BN.ui.parseNum(bp.value, "btc"); set("basePrice", n > 0 ? n : null); } });
-          f.push(fld("Stück ohne Buchung: gekauft am", bd, "bei mehreren Käufen ein mittleres Datum"), fld("Kaufpreis je Stück in €", bp, "Durchschnitt aus deiner Depotübersicht"));
+          f.push(fld("Kauf ohne Buchung am", bd, "bei mehreren Käufen ein mittleres Datum"), fld("Kaufpreis je Stück in €", bp, "Durchschnitt aus deiner Depotübersicht"));
         }
         var rows = Object.keys(p.years).map(Number).filter(function (k) { var o = p.years[k]; return k >= 2018 && (o.vp || o.dist || o.gain || o.noPrice || o.start); }).sort(function (a, b) { return b - a; });
         var off = V().soldOn(it, new Date(), toEur);
