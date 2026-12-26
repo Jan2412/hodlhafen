@@ -135,14 +135,14 @@
         { id: "etfDeposit", label: "Eingezahlt ETF", fmt: function (x) { return F.money(x.etfDeposit) + (x.etfOneOff ? " (inkl. Einmalkauf)" : ""); } },
         { id: "etf", label: "Wert ETF", fmt: function (x) { return F.money(x.etf); } },
         { id: "total", label: "Zusammen", fmt: function (x) { return F.money(x.total); } },
-        BN.wealthColumn(I, r.rows, function (x) { return [[x.value, null], [x.etf, +I.etfReturn || 0]]; }, true)
+        BN.wealthColumn(I, r.rows, function (x) { return [[x.value, null], [x.etf, +I.etfReturn || 0]]; }, function (p) { return [[(+I.startBtc || 0) * p, null], [+I.etf || 0, +I.etfReturn || 0]]; }, true)
       ] : [], [
         { id: "sp", label: "S&P 500", fmt: function (x) { return F.money(x.sp); }, def: false },
         { id: "multiple", label: "Faktor", fmt: function (x) { return F.num(x.multiple, 2) + "×"; } }
       ]);
     },
     whatif: [
-      { id: "floor", show: function (I) { return I.model !== "own" && !C.run(I).endInPast; }, label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
+      { id: "floor", show: function (I) { return I.model !== "own" && !C.run(I).endInPast; }, label: function () { return "Kurs nur am unteren Band"; }, apply: function (I) { return Object.assign({}, I, { model: "floor", fromToday: false }); } },
       { id: "endcrash", show: function (I) { return C.run(I).endYear > BN.model.currentYear(); }, label: function (I) { var r = C.run(I); return "Kurs halbiert sich im letzten Planjahr (" + r.endYear + ")"; },
         apply: function (I) { var r = C.run(I); return Object.assign({}, I, { crashes: (I.crashes || []).concat([{ year: r.endYear, depth: 0.5, recovery: 1 }]) }); } }
     ],

@@ -11,7 +11,7 @@
     pension1: 1400, pensionAge1: 67, pensionIndex: true,
     partner: false, partnerAge: null, partnerBirthYear: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67,   // partnerAge null = so alt wie du; ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 58, need: 5000, planAge: 92,
-    model: "cycle", ownReturn: 8, cur: "EUR", inflation: 2,
+    model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR", inflation: 2,
     taxIncome: 0, taxEtf: 0, taxBtc: 0,
     loans: [], loanMode: "run",   // Kredite aus dem Gesamtvermögen in EUR, siehe core/kredit.js
     events: [],         // [{type:'ausgabe'|'einnahme'|'bedarf'|'pause', year, to, amount}]
@@ -47,7 +47,7 @@
     var m = BN.model, I = m.ages(Object.assign({}, DEFAULTS, upgrade(inp)));
     if (I.partnerAge == null) I.partnerAge = I.age;
     var cy = m.currentYear(), y0 = cy + 1, fx = m.fx(I.cur);
-    var opt = { model: I.model, own: I.ownReturn, custom: I.custom, crashes: I.crashes, override: priceOverride };
+    var opt = { model: I.model, own: I.ownReturn, fromToday: I.fromToday, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var inf = 1 + (I.inflation || 0) / 100, rE = (I.etfReturn || 0) / 100, rO = (I.otherReturn || 0) / 100, sInc = 1 + (I.saveIncrease || 0) / 100;
     var tI = (I.taxIncome || 0) / 100, tE = (I.taxEtf || 0) / 100, tB = (I.taxBtc || 0) / 100;
     var partner = !!I.partner, ev = I.events || [], EL = ev.length, k;

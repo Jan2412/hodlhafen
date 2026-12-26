@@ -180,7 +180,7 @@
   // Auswahl der Kursmodelle, jedes mit der Rendite, die es bis zum 1.1. des Jahres end annimmt. I = Eingaben mit ownReturn und custom
   function modelField(end, I) {
     var any = false, c = I.custom || null, opts = BN.model.MODELS.map(function (m) {
-      var own = m.id === "own", y = own && !c ? I.ownReturn : BN.model.perYear(end, { model: m.id, own: I.ownReturn, custom: c }); if (y != null && !own) any = true;
+      var own = m.id === "own", y = own && !c ? I.ownReturn : BN.model.perYear(end, { model: m.id, own: I.ownReturn, custom: c, fromToday: I.fromToday }); if (y != null && !own) any = true;
       return { v: m.id, l: m.label, s: y == null ? null : perYear(y, own) };
     });
     return { id: "model", label: "Kursmodell", type: "seg", options: opts,
@@ -189,6 +189,17 @@
   function ownField() {
     return { id: "ownReturn", label: "Eigene Bitcoin-Rendite pro Jahr", type: "pct", dec: 1, min: -50, max: 100, show: function (I) { return I.model === "own"; },
       help: "Der Kurs steigt ab heute jedes Jahr um diesen Satz, ohne Zyklen und Abstürze. Gemeint ist die Rendite vor Abzug der Inflation. Mit einem Minus davor fällt der Kurs." };
+  }
+  // Schalter: Start beim heutigen Kurs statt auf der Modellkurve. Der Hinweis darunter sagt, was er für das gewählte Modell ändert
+  function fromTodayField() {
+    return { id: "fromToday", label: "Ab heutigem Kurs rechnen", type: "check", show: function (I) { return I.model !== "own"; }, note: fromTodayNote,
+      help: "Der Plan startet beim heutigen Kurs, und der Kurs steigt oder fällt jedes Jahr so stark wie im gewählten Kursmodell. Ohne den Schalter wechselt der Plan auf die Kurse des Modells, auch wenn der heutige Kurs darüber oder darunter liegt." };
+  }
+  function fromTodayNote(I) {
+    if (!I.fromToday || I.model === "own") return null;
+    var d = Math.round((BN.model.todayGap({ model: I.model, custom: I.custom }) - 1) * 100), floor = I.model === "floor", name = floor ? "dem unteren Band" : "der Modellkurve";
+    return (d ? "Der heutige Kurs liegt " + f().num(Math.abs(d), 0) + "\u00a0% " + (d > 0 ? "über " : "unter ") + name + ". Um so viel " + (d > 0 ? "höher" : "niedriger") + " sind damit alle künftigen Kurse." : "Der heutige Kurs liegt fast genau auf " + name + ".") +
+      (floor && d >= 0 ? " Der Plan ist damit nicht mehr vorsichtig gerechnet." : "") + (I.model !== "cycle" ? " Median und Unteres Band steigen gleich stark und ergeben so denselben Plan." : "");
   }
   // Ein Formularfeld: Beschriftung, Eingabe, Zusatz. Kurze Hinweise stehen darunter, längere hinter dem Info-Symbol.
   function field(x, ctl, extra) {
@@ -206,7 +217,7 @@
       if (!items.length) return null;
       return h("details", { class: "grp", open: g.open !== false, "data-k": "grp:" + g.label }, [
         h("summary", {}, [h("b", {}, [g.label]), g.sub ? h("span", { class: "mut" }, [" " + g.sub(I)]) : null, g.pro ? null : null]),
-        h("div", { class: "grid form" }, items.map(function (x) { return field(x, input(x, I, onChange, false), x.mine ? mineBtn(x, I, onChange) : null); }))
+        h("div", { class: "grid form" }, items.map(function (x) { return field(typeof x.note === "function" ? Object.assign({}, x, { note: x.note(I) }) : x, input(x, I, onChange, false), x.mine ? mineBtn(x, I, onChange) : null); }))
       ]);
     }));
   }
@@ -563,5 +574,5 @@
       tip.style.left = x + "px"; tip.style.top = Math.max(0, Math.min(box.clientHeight - tip.offsetHeight, tt.caretY - tip.offsetHeight / 2)) + "px";
     };
   }
-  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, colHead: colHead, watchTables: watchTables, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
+  BN.ui = { perYear: perYear, signed: signed, modelField: modelField, ownField: ownField, fromTodayField: fromTodayField, info: info, terms: terms, field: field, deferChange: deferChange, myBtc: myBtc, btcByOwner: btcByOwner, mineBtn: mineBtn, dragZoom: dragZoom, popMenu: popMenu, htmlTip: htmlTip, h: h, input: input, sentence: sentence, form: form, kpis: kpis, listRow: listRow, listHead: listHead, listArchive: listArchive, table: table, colHead: colHead, watchTables: watchTables, chart: chart, clearCharts: clearCharts, col: col, css: css, modal: modal, toast: toast, tabs: tabs, copyText: copyText, download: download, parseNum: parseNum };
 })(typeof window !== "undefined" ? window : globalThis);

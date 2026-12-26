@@ -186,7 +186,7 @@
         { id: "age", label: "Alter", fmt: function (x) { return x.age + (x.age2 != null ? " / " + x.age2 : ""); } },
         { id: "price", label: "BTC-Kurs", fmt: function (x) { return F.money(x.price); }, def: false },
         BN.returnColumn(I),
-        BN.wealthColumn(I, r.rows, parts),
+        BN.wealthColumn(I, r.rows, parts, function (p) { return [[((+I.btc || 0) + (I.partner ? +I.partnerBtc || 0 : 0)) * p, null], [+I.etf || 0, +I.etfReturn || 0], [+I.other || 0, +I.otherReturn || 0]]; }),
         { id: "need", label: "Bedarf", fmt: function (x) { return F.money(x.need); } },
         { id: "loan", label: "davon Kredite", short: "Kredite", fmt: function (x) { return x.loan ? F.money(x.loan) : "–"; }, def: r.totals.loan > 0 },
         { id: "p1", label: "Rente (du)", fmt: function (x) { return F.money(x.p1); } },
@@ -207,7 +207,7 @@
     },
     whatif: [
       { id: "nobtc", label: function () { return "Ganz ohne Bitcoin"; }, show: hasBtc, apply: noBtc },
-      { id: "floor", show: function (I) { return I.model !== "own"; }, label: function () { return "Kurs nur entlang des unteren Bands"; }, apply: function (I) { return Object.assign({}, I, { model: "floor" }); } },
+      { id: "floor", show: function (I) { return I.model !== "own"; }, label: function () { return "Kurs nur entlang des unteren Bands"; }, apply: function (I) { return Object.assign({}, I, { model: "floor", fromToday: false }); } },
       { id: "longer", label: function (I) { return "5 Jahre länger leben (bis " + (I.planAge + 5) + ")"; }, apply: function (I) { return Object.assign({}, I, { planAge: I.planAge + 5 }); } }
     ],
     events: [

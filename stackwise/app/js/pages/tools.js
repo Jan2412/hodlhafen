@@ -104,7 +104,7 @@
         out.innerHTML = "";
         var a = S.from, b = S.to, swapped = false;
         if (a > b) { var t = a; a = b; b = t; swapped = true; }
-        var r = TC().investValue(S.amount || 0, a, b, cur());
+        var r = TC().investValue(S.amount || 0, a, b, cur(), S.fromToday);
         var srcTxt = function (s, ph) { return s === "hist" ? "echter Kurs" : s === "spot" ? "Kurs heute" : "Zyklusmodell" + (ph ? " (" + ph + ")" : ""); };
         out.appendChild(h("p", { class: "tl-res" }, [money(S.amount || 0) + " am " + deDate(a) + " wären am " + deDate(b) + " ", h("b", {}, [money(r.value)]), " wert" + (r.srcTo === "model" ? " (Modellrechnung)." : ".")]));
         if (swapped) out.appendChild(h("p", { class: "mut sm" }, ["Die Daten waren vertauscht – gerechnet wird vom früheren zum späteren Datum."]));
@@ -117,6 +117,10 @@
         var notes = [];
         if (r.srcFrom === "hist" || r.srcTo === "hist") notes.push(fxNote());
         if (r.srcTo === "model" || r.srcFrom === "model") notes.push("Zukünftige Kurse stammen aus dem 4-Jahres-Zyklusmodell – ein Rechenwert, keine Prognose.");
+        if (r.srcTo === "model" || r.srcFrom === "model") {
+          var tf = BN.ui.fromTodayField(), I = { model: "cycle", fromToday: !!S.fromToday };
+          out.appendChild(BN.ui.field(Object.assign({}, tf, { note: tf.note(I) }), BN.ui.input(tf, I, set)));
+        }
         notes.forEach(function (n) { out.appendChild(h("p", { class: "tl-src" }, [n])); });
       }
       calc();

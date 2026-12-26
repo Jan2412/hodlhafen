@@ -1,3 +1,10 @@
+## 1.41.0
+
+- Alle Rechner mit Kursmodell: Neuer Schalter „Ab heutigem Kurs rechnen“. Der Plan startet dann beim heutigen Kurs, und der Kurs steigt oder fällt jedes Jahr so stark wie im gewählten Kursmodell. Bisher wechselte jeder Plan auf die Kurse des Modells, auch wenn der heutige Kurs darüber oder darunter lag. Der Schalter ist zunächst aus, deine Pläne rechnen also wie bisher.
+- Unter dem Schalter steht, wie weit der heutige Kurs vom Kursmodell entfernt ist. Beim unteren Band warnt ein Hinweis, wenn der Plan damit nicht mehr vorsichtig gerechnet ist.
+- Den Schalter gibt es im Sparplan-Rechner, FIRE-Rechner, Entnahmeplan, Haushaltsplan, bei Buy Borrow Die, im Altersvorsorge-Vergleich und im Kursrechner für Daten in der Zukunft. In den ersten fünf gilt er als gemeinsame Annahme. Unter „Szenarien vergleichen“ stellst du beide Rechenwege nebeneinander.
+- Tabellen der Rechner: „BTC-Rendite“ und „Vermögensrendite“ stehen jetzt auch in der ersten Zeile, etwa für 2027. Dort zählt die Rendite, die das gewählte Kursmodell für das Jahr vorsieht. Der Abstand zwischen dem heutigen Kurs und dem Modell zählt in dieser Zeile nicht mit. Für das laufende Jahr zeigt die Spalte, wie sich der echte Kurs seit dem 1. Januar verändert hat.
+
 ## 1.40.1
 
 - Tabellen: Spaltennamen stehen auf dem Bildschirm immer in einer Zeile. Bei wenig Platz steht ein kürzerer Name da, etwa „Verm.-Rendite“ statt „Vermögensrendite“ oder „Anlagen“ statt „ETF/Anlagen“. Der volle Name erscheint, wenn du mit der Maus auf den Spaltennamen zeigst.

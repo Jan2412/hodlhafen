@@ -730,7 +730,13 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
 {
   const cy = m.currentYear(), o = { model: "own", own: 8 };
   near(m.yearChange(cy + 5, o), 8, 1e-2, "Rendite zum Vorjahr: eigene Rendite");
-  ok(m.yearChange(cy, o) === null && m.yearChange(cy + 1, o) === null, "Rendite zum Vorjahr: nur volle Jahre");
+  near(m.yearChange(cy + 1, o), 8, 1e-2, "Rendite im nächsten Jahr: eigene Rendite");
+  near(m.yearChange(cy + 1, { model: "floor" }), (m.fairUSD(m.jan1(cy + 1)) / m.fairUSD(m.jan1(cy)) - 1) * 100, 1e-9, "Rendite im nächsten Jahr: Modellkurve, nicht der Abstand zum heutigen Kurs");
+  near(m.yearChange(cy + 1, { model: "median", custom: { factor: 0.8 } }), m.yearChange(cy + 1, { model: "median" }), 1e-9, "Rendite im nächsten Jahr: Faktor ist keine Rendite");
+  near(m.yearChange(cy + 1, { model: "floor", crashes: [{ year: cy + 1, depth: 0.75, recovery: 4 }] }), -75, 1e-9, "Rendite im nächsten Jahr: Crash");
+  ok(["cycle", "median", "floor"].every(x => { const a = m.yearChange(cy + 1, { model: x }), b = m.yearChange(cy + 5, { model: x }); return a > b && a < b + 40; }), "Rendite im nächsten Jahr passt zur Reihe (gleiche Zyklusphase vier Jahre später)");
+  ok(["drop", "floor"].every(c => isFinite(m.yearChange(cy + 1, { model: "cycle", custom: { factor: 0.8, correction: c, dropPct: 70 } }))), "Rendite im nächsten Jahr mit eigenen Kursannahmen");
+  near(m.yearChange(cy, o), (m.D.spot.USD / m.histUSD(m.jan1(cy)) - 1) * 100, 1e-9, "Rendite im laufenden Jahr: echter Kurs seit 1.1.");
   near(m.yearChange(cy + 4, { model: "cycle", crashes: [{ year: cy + 4, depth: 0.75, recovery: 4 }] }), -75, 1e-9, "Rendite zum Vorjahr: Crash");
   near(m.yearChange(cy - 2), (m.histUSD(m.jan1(cy - 2)) / m.histUSD(m.jan1(cy - 3)) - 1) * 100, 1e-12, "Rendite zum Vorjahr: echte Kurse in der Vergangenheit");
   // Produkt der Jahre = Kurs am Ende, und jede Zeile passt zum Kurs in der Tabelle
@@ -750,6 +756,38 @@ ok(MK.priceAt(MK.dayOf("2000-01-01")) === null && MK.reaction(m.todayDay(), 7) =
   // Einzahlungen ändern sie nur über die Aufteilung: reines Bitcoin-Vermögen hat genau die Bitcoin-Rendite
   const S = C.dca.run(Object.assign({}, C.dca.DEFAULTS, { rate: 500, startYear: cy + 1, years: 8 }));
   ok(S.rows.slice(2).every(x => Math.abs(R.wealth(S.input, S.rows, x, z => [[z.value, null]], true) - R.btc(S.input, x, true)) < 1e-9), "Vermögensrendite: Sparraten zählen nicht als Gewinn");
+  const h0 = H.rows[0], sp = m.spot("EUR"), rb = R.btc(H.input, h0);
+  near(R.wealth(H.input, H.rows, h0, null, false, p => [[p, null], [50000, 6], [20000, 1]]), (sp * rb + 50000 * 6 + 20000) / (sp + 70000), 1e-9, "Vermögensrendite: erste Zeile mit dem Bestand zu Planbeginn");
+}
+
+// ---------------------------------------------------------------- Ab heutigem Kurs rechnen
+{
+  const cy = m.currentYear(), spot = m.D.spot.USD, on = (model, x) => Object.assign({ model, fromToday: true }, x), C = BN.calc, ids = ["dca", "fire", "bbd", "entnahme", "haushalt"];
+  ["cycle", "median", "floor"].forEach(x => {
+    ok(m.priceUSD(cy, on(x)) === spot, "Ab heutigem Kurs: Start beim heutigen Kurs, " + x);
+    near(m.priceUSD(cy + 9, on(x)) / m.priceUSD(cy + 3, on(x)), m.priceUSD(cy + 9, { model: x }) / m.priceUSD(cy + 3, { model: x }), 1e-9, "Ab heutigem Kurs: gleiche Rendite wie das Modell, " + x);
+    near(m.priceUSD(cy + 5, on(x)) / m.priceUSD(cy + 5, { model: x }), m.todayGap({ model: x }), 1e-9, "Ab heutigem Kurs: Abstand zur Kurve bleibt, " + x);
+    near(m.yearChange(cy + 1, on(x)), m.yearChange(cy + 1, { model: x }), 1e-9, "Ab heutigem Kurs: Rendite für nächstes Jahr, " + x);
+  });
+  near(m.priceUSD(cy + 6, on("floor")), m.priceUSD(cy + 6, on("median")), 1e-9, "Ab heutigem Kurs: Median und unteres Band wachsen gleich");
+  near(m.priceUSD(cy + 6, on("own", { own: 5 })), m.priceUSD(cy + 6, { model: "own", own: 5 }), 1e-12, "Ab heutigem Kurs: eigene Rendite rechnet immer so");
+  near(m.priceUSD(cy + 4, on("median", { crashes: [{ year: cy + 4, depth: 0.75, recovery: 4 }] })) / m.priceUSD(cy + 3, on("median")), 0.25, 1e-9, "Ab heutigem Kurs: Crash");
+  near(m.priceUSD(cy + 4, on("median", { custom: { factor: 0.8 } })), m.priceUSD(cy + 4, on("median")) * 0.8, 1e-9, "Ab heutigem Kurs: Faktor zählt einmal");
+  // Kein Sprung an Neujahr: Bei gleichem Kurs bleibt der Plan am 31.12. und am 1.1. gleich
+  const day = m.D.today, gap = (y, d, x) => { m.D.today = new Date(Date.UTC(y, d ? 0 : 11, d || 31, d ? 0 : 23, 59)); const g = m.todayGap({ model: x }); m.D.today = day; return g; };
+  ["cycle", "median"].forEach(x => near(gap(cy + 1, 1, x), gap(cy, 0, x), 1e-3, "Ab heutigem Kurs: kein Sprung an Neujahr, " + x));
+  ids.forEach(id => {
+    const run = x => C[id].run(Object.assign({}, C[id].DEFAULTS, { model: "floor", calcMode: "exit" }, x)), j = x => JSON.stringify(run(x).rows);
+    ok(C[id].DEFAULTS.fromToday === false && j({}) === j({ fromToday: undefined }) && j({}) !== j({ fromToday: true }), "Ab heutigem Kurs: wirkt im Rechner und ist zunächst aus, " + id);
+    ok(BN.shared.FIELDS.fromToday.ids[id] === "fromToday", "Ab heutigem Kurs: gemeinsame Annahme, " + id);
+  });
+  const F = x => C.fire.run(Object.assign({}, C.fire.DEFAULTS, { model: "median", floorCheck: false, btc: 0.1, needMonthly: 3000 }, x)).needRate, a = F({}), b = F({ fromToday: true });
+  ok(a != null && a !== b && F({}) === a, "Ab heutigem Kurs: FIRE sucht die Sparrate neu", [a, b]);
+  const v = x => BN.analysis.compare(Object.assign({}, BN.analysis.VDEFAULTS, { model: "median" }, x)).btc.final;
+  ok(v({}) !== v({ fromToday: true }) && v({ floorOnly: true }) === v({ floorOnly: true, fromToday: true }), "Ab heutigem Kurs: Altersvorsorge-Vergleich, „nur am unteren Band“ bleibt vorsichtig");
+  const K = f => BN.toolcalc.investValue(1000, "2020-01-01", (cy + 5) + "-01-01", "EUR", f);
+  near(K(true).priceTo / K(false).priceTo, m.todayGap({ model: "cycle" }), 1e-9, "Ab heutigem Kurs: Kursrechner");
+  ok(K(true).priceFrom === K(false).priceFrom, "Ab heutigem Kurs: vergangene Kurse bleiben");
 }
 
 // ---------------------------------------------------------------- Mein Plan

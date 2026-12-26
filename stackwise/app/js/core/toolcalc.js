@@ -11,12 +11,13 @@
   function firstDay() { var h = M().D.history; return h.length ? h[0][0] : 0; }
 
   /* Kurs an einem Tag (USD): Vergangenheit echte Kurse (Historie), heute Spot, Zukunft Zyklusmodell
-     (Jahreswerte am 1.1. log-linear verbunden; im laufenden Jahr vom heutigen Kurs aus). */
-  function priceUSDOnDay(day) {
+     (Jahreswerte am 1.1. log-linear verbunden; im laufenden Jahr vom heutigen Kurs aus).
+     fromToday: Start beim heutigen Kurs, danach nur die Veränderungen des Modells */
+  function priceUSDOnDay(day, fromToday) {
     var m = M(), td = m.todayDay();
     if (day < td - 0.5) return { usd: m.histUSD(day), src: "hist" };
     if (day <= td + 0.5) return { usd: m.D.spot.USD, src: "spot" };
-    var y = yearOfDay(day), cy = m.currentYear(), opt = { model: "cycle" };
+    var y = yearOfDay(day), cy = m.currentYear(), opt = { model: "cycle", fromToday: !!fromToday };
     var a = y === cy ? td : m.jan1(y), pa = y === cy ? m.D.spot.USD : m.priceUSD(y, opt);
     var b = m.jan1(y + 1), pb = m.priceUSD(y + 1, opt), f = (day - a) / (b - a);
     return { usd: Math.exp(Math.log(pa) * (1 - f) + Math.log(pb) * f), src: "model", phase: m.phase(y) };
@@ -26,11 +27,11 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "") || isNaN(Date.parse(iso + "T00:00:00Z"))) return fallback;
     return iso < min ? min : iso > max ? max : iso;
   }
-  function priceOn(iso, cur) { var p = priceUSDOnDay(dayOf(iso)); p.price = p.usd * M().fx(cur); p.date = iso; return p; }
+  function priceOn(iso, cur, fromToday) { var p = priceUSDOnDay(dayOf(iso), fromToday); p.price = p.usd * M().fx(cur); p.date = iso; return p; }
 
   /* Was wäre mein Geld wert? amount in cur, investiert am from, Wert am to */
-  function investValue(amount, from, to, cur) {
-    var a = priceOn(from, cur), b = priceOn(to, cur);
+  function investValue(amount, from, to, cur, fromToday) {
+    var a = priceOn(from, cur, fromToday), b = priceOn(to, cur, fromToday);
     var btc = a.price > 0 ? amount / a.price : 0, value = btc * b.price;
     var years = (dayOf(to) - dayOf(from)) / 365.25;
     return {
