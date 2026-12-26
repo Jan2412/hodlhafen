@@ -20,7 +20,7 @@
     lead: "Wie viel musst du sparen, um mit Bitcoin in Rente zu gehen – oder ab wann kannst du aufhören? ETF und Miete rechnest du auf Wunsch mit.",
     help: "<p><b>Benötigte Sparrate</b> (Standard): Du legst fest, mit welchem Alter du aufhörst. Der Rechner sucht die kleinste monatliche Sparrate, mit der dein Geld bis zum Planungsalter reicht (plus Puffer). <b>Frühester Ausstieg</b>: Du gibst deine Sparrate vor, der Rechner probiert jedes Jahr ab " + (BN.model.currentYear() + 1) + " und nennt das erste, das trägt. Mit Sicherheitsfaktor oder Puffer zeigt er auch das Jahr ohne diese Reserve.</p>" +
       "<p>Bis zum Ausstieg kaufst du jedes Jahr für 12 Monatsraten Bitcoin zum Kurs am 1. Januar. Vom laufenden Jahr zählen die Monate, die noch kommen, zum heutigen Kurs; die Rate dieses Monats steckt schon in deinem Bestand. Ab dem Ausstieg verkaufst du jedes Jahr am 1. Januar so viel, dass nach Steuern dein Bedarf gedeckt ist. Der Bedarf steigt mit der Inflation – ab heute (Bedarf in heutiger Kaufkraft, Standard) oder auf Wunsch erst ab Rentenbeginn (Bedarf so, wie du ihn im ersten Rentenjahr brauchst).</p>" +
-      "<p>ETF und Miete sind optional. In ETFs sparst du bis zum Ausstieg weiter, das Depot wächst jedes Jahr um die angegebene Rendite. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und erst danach aus Bitcoin, wie im Haushaltsplan. Miete über deinem Bedarf zählt nicht als Vermögen. Mieteinnahmen vor dem Ausstieg fließen in deinen Alltag, nicht in den Plan. Auf ETF-Gewinne rechnet der Plan vereinfacht 18,5 % in Deutschland (nach Teilfreistellung), 27,5 % in Österreich, 0 % in der Schweiz und 15 % in den USA. Der heutige Depotwert gilt dabei als Einstand: Steuer auf bisherige Gewinne, Sparerpauschbetrag und Vorabpauschale fehlen.</p>" +
+      "<p>ETF und Miete sind optional. In ETFs sparst du bis zum Ausstieg weiter, das Depot wächst jedes Jahr um die angegebene Rendite. Ab dem Ausstieg senkt die Miete deinen Bedarf, dann kommt das Geld zuerst aus dem ETF-Depot und erst danach aus Bitcoin, wie im Haushaltsplan. Miete über deinem Bedarf zählt nicht als Vermögen. Mieteinnahmen vor dem Ausstieg fließen in deinen Alltag, nicht in den Plan. Auf ETF-Gewinne rechnet der Plan vereinfacht 18,46 % in Deutschland (26,375 % mit 30 % Teilfreistellung), 27,5 % in Österreich, 0 % in der Schweiz und 15 % in den USA. Der heutige Depotwert gilt dabei als Einstand: Steuer auf bisherige Gewinne, Sparerpauschbetrag und Vorabpauschale fehlen.</p>" +
       "<p>Laufende Kredite aus dem Gesamtvermögen kommen ab dem Ausstieg zum Bedarf dazu, mit Zinsbindung und Sondertilgungen, bis zur letzten Zahlung. Kreditraten steigen nicht mit der Inflation, der Sicherheitsfaktor gilt auch für sie. Auf Wunsch löst der Plan die Restschuld am 1. Januar des Ausstiegsjahres ab. Vor dem Ausstieg zahlst du die Rate aus deinem laufenden Einkommen.</p>" +
       "<p>Steuern auf Bitcoin vereinfacht: Deutschland – nach 1 Jahr Haltedauer steuerfrei, sonst Satz auf den Gewinn (Freigrenze 1.000 €); Österreich – Altbestand vor März 2021 frei, sonst 27,5 %; Schweiz – privat steuerfrei; USA – 15 % auf den Gewinn. Verkauft wird nach FIFO (älteste zuerst).</p>" +
       "<p>Im Stress-Test und im Monte Carlo bleiben Sparrate und Ausstiegsjahr so, wie sie gefunden wurden; geprüft wird, ob das Geld bis zum Planungsalter reicht. Übernimmst du einen Hebel, wechselt der Plan zu „Frühester Ausstieg“ mit festem Jahr.</p>",
@@ -33,7 +33,7 @@
     } },
     onInput: function (I, id) {
       if (id === "tax") I.taxRate = C.TAX[I.tax].rate;
-      if (id === "tax" || id === "taxRate" && C.TAX[I.tax].etf == null) { I.taxEtf = null; I.taxEtf = Math.round(C.etfRate(I) * 1e4) / 100; }
+      if (id === "tax" || id === "taxRate" && C.TAX[I.tax].etf == null) I.taxEtf = null;   // der übliche Satz folgt daraus
       if (id === "exitMode" && I.exitMode === "fixed" && !I.exitYear) { var r = C.run(Object.assign({}, I, { exitMode: "auto" })); I.exitYear = r.exitYear; }
       if (id === "calcMode" && I.calcMode === "exit") { var q = C.run(Object.assign({}, I, { calcMode: "rate" })); if (q.needRate != null) I.saveRate = q.needRate; I.exitMode = "auto"; }
       if ((id === "endAge" || id === "birthYear") && I.endAge <= I.age) I.endAge = I.age + 1;
@@ -78,12 +78,12 @@
         ] },
         { label: "Steuern", open: false, sub: function (I) { return C.TAX[I.tax].label + (I.tax === "CH" ? " · steuerfrei" : " · " + F.num(I.taxRate, 1) + "\u00a0%"); }, items: [
           { id: "tax", label: "Steuer-Land", type: "select", options: Object.keys(C.TAX).map(function (k) { return { v: k, l: C.TAX[k].label }; }) },
-          { id: "taxRate", label: "Steuersatz auf Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } },
-          { id: "taxEtf", label: "Steuer auf ETF-Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: usesEtf, help: "18,5 % ≈ Abgeltungsteuer in Deutschland nach Teilfreistellung." },
+          { id: "taxRate", label: "Steuersatz auf Bitcoin-Gewinne", type: "pct", dec: 1, min: 0, max: 60, show: function (I) { return I.tax !== "CH"; } }
+        ].concat(BN.shared.etfFields(I, usesEtf), [
           { id: "costBasis", label: "Einstandskurs deiner heutigen BTC (pro BTC)", type: "money", min: 0, show: function (I) { return I.tax !== "CH" && !(I.tax === "DE" && I.startTaxFree) && !(I.tax === "AT" && I.atAlt); }, help: "Durchschnittlicher Kaufkurs. 0 = unbekannt, dann zählt der ganze Erlös als Gewinn." },
           { id: "startTaxFree", label: "Heutige BTC länger als 1 Jahr gehalten (steuerfrei)", type: "check", show: function (I) { return I.tax === "DE"; } },
           { id: "atAlt", label: "Heutige BTC sind Altbestand (vor März 2021 gekauft, steuerfrei)", type: "check", show: function (I) { return I.tax === "AT"; } }
-        ] }
+        ]) }
       ];
       if (!isRate(I)) g.push({ label: "Ausstiegsjahr", open: false, sub: function (I) { return I.exitMode === "fixed" ? "fest " + I.exitYear : "automatisch (frühestes)"; }, items: [
         { id: "exitMode", label: "Ausstiegsjahr", type: "seg", options: [{ v: "auto", l: "frühestes suchen" }, { v: "fixed", l: "selbst festlegen" }] },

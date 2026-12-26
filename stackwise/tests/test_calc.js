@@ -320,9 +320,9 @@ ok(BN.calc.fire.crashRate({ needBase: "retire", btc: 0.1 }) === 0, "FIRE: Ernstf
   const rI = i => X({ rent: 1000, rentIndex: i, inflation: 2, needBase: "today" }).ok; ok(rI(true) && !rI(false), "FIRE: Miete mit und ohne Inflation");
   const b = X({ btc: 1, etf: 12000, etfReturn: 0, exitYear: 2027 });
   ok(b.rows[0].sold === 0 && b.rows[1].sold > 0 && b.rows[1].fromEtf === 0, "FIRE: erst ETF, dann Bitcoin", b.rows.slice(0, 2));
-  // 100.000 € verdoppeln sich bis zum Ausstieg: halber Gewinnanteil, 18,5 % darauf
+  // 100.000 € verdoppeln sich bis zum Ausstieg: halber Gewinnanteil, 18,4625 % darauf
   const t = X({ tax: "DE", etf: 100000, etfReturn: (Math.pow(2, 1 / 3) - 1) * 100 }).rows.find(r => r.year === 2030);
-  near(t.tax, 12000 / (1 - 0.185 / 2) - 12000, 1e-6, "FIRE: Steuer auf ETF-Gewinne", t.tax);
+  near(t.tax, 12000 / (1 - 0.184625 / 2) - 12000, 1e-6, "FIRE: Steuer auf ETF-Gewinne", t.tax);
   const need = o => FI.run(Object.assign({}, o)).needRate;
   ok(need({ etf: 50000 }) < need({}) && need({ rent: 1000 }) < need({}) && need({ etfSave: 200 }) < need({}), "FIRE: ETF und Miete senken die nötige Sparrate", [need({}), need({ etf: 50000 }), need({ rent: 1000 }), need({ etfSave: 200 })]);
 }

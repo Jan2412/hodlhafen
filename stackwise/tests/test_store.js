@@ -189,9 +189,9 @@ const ids = l => (l || []).map(x => x.id).join();
     SH.everywhere(); ok(!SH.others().length && load("haushalt").inflation === 2.5 && load("haushalt").model === "floor", "überall übernehmen", load("haushalt"));
     // eigener Wert in einem Rechner ohne Plan
     const f = load("fire"); f.inflation = 4; SH.push("fire", "inflation", f); B.store.set("in:fire", f);
-    ok(load("fire").inflation === 4 && load("bbd").inflation === 2.5 && SH.values().inflation === 2.5 && SH.others()[0].id === "fire", "andere Inflation gilt nur in diesem Rechner", SH.others());
+    ok(load("fire").inflation === 4 && load("bbd").inflation === 4 && SH.values().inflation === 4 && !SH.others().some(x => x.id !== "haushalt"), "andere Inflation gilt überall", SH.others());
     f.inflation = 2.5; SH.push("fire", "inflation", f); B.store.set("in:fire", f); SH.set({ inflation: 2 }); ok(load("fire").inflation === 2, "gleicher Wert folgt wieder", load("fire"));
-    f.inflation = 4; SH.push("fire", "inflation", f); B.store.set("in:fire", f); SH.reset(); ok(SH.values().inflation === 2 && load("fire").inflation === 4, "Vergessen: Standard gilt, der eigene Wert bleibt");
+    f.inflation = 4; SH.push("fire", "inflation", f); B.store.set("in:fire", f); SH.set({ need: 4321 }); SH.reset(); ok(load("fire").inflation === 2 && SH.values().need === 4321 && SH.values().model === "cycle", "Zurücksetzen: Standard gilt, der Bedarf bleibt"); { const g = SH.get(); delete g.v.need; SH.put(g); }
     f.tax = "AT"; f.taxRate = 27.5; SH.push("fire", "tax", f); ok(load("entnahme").country === "AT" && load("entnahme").taxRate === 27.5, "Steuer-Land gilt weiter gemeinsam", load("entnahme"));
     ok(!SH.differs("entnahme", Object.assign(load("entnahme"), { inflationOn: false, inflation: 9 })).length, "ausgeschaltete Inflation ist keine Abweichung");
     // Umstieg: Bis 1.41 festgelegte Werte wirkten auch in geöffneten Plänen, das Ergebnis bleibt gleich
@@ -201,18 +201,34 @@ const ids = l => (l || []).map(x => x.id).join();
     // Ausblick und Altersvorsorge-Vergleich
     SH.set({ inflation: 3 }); ok(SH.inflation(null) === 3 && SH.inflation(1) === 1 && SH.ownVergleich({ inflation: 2 }) === null && SH.ownVergleich({ inflation: 2, inflOwn: true }) === 2 && SH.ownVergleich({ inflation: 4 }) === 4, "Ausblick und Vergleich folgen, eigener Wert bleibt");
     // ETF-Steuer, Planungsalter und Bedarf: verschiedene Pläne bleiben verschieden, bis etwas festgelegt ist
-    B.calc = { fire: { DEFAULTS: { inflation: 3, model: "cycle", needMonthly: 3000, needBase: "today", endAge: 80, etf: 1, etfReturn: 5, tax: "DE", taxRate: 26, taxEtf: null }, etfRate: I => (I.taxEtf != null ? I.taxEtf : ({ DE: 18.5, AT: 27.5 })[I.tax]) / 100 }, haushalt: { DEFAULTS: { inflation: 2, model: "cycle", need: 5000, planAge: 92, etf: 1, etfReturn: 5, taxEtf: 0 } }, entnahme: { DEFAULTS: { inflationOn: true, inflation: 2, model: "cycle", need: 40000, needBase: "today", country: "DE", taxRate: 26 } } };
+    B.calc = { fire: { TAX: { DE: { rate: 26 }, AT: { rate: 27.5 } }, DEFAULTS: { inflation: 3, model: "cycle", needMonthly: 3000, needBase: "today", endAge: 80, etf: 1, etfReturn: 5, tax: "DE", taxRate: 26, taxEtf: null }, etfRate: I => (I.taxEtf != null ? I.taxEtf : ({ DE: 18.4625, AT: 27.5 })[I.tax]) / 100 }, haushalt: { DEFAULTS: { inflation: 2, model: "cycle", need: 5000, planAge: 92, etf: 1, etfReturn: 5, taxEtf: 0 } }, entnahme: { DEFAULTS: { inflationOn: true, inflation: 2, model: "cycle", need: 40000, needBase: "today", country: "DE", taxRate: 26 } } };
     for (const id of ["fire", "haushalt", "entnahme"]) { B.store.del("in:" + id); B.store.del("plan:" + id); } old({});
     B.store.set("in:fire", { needMonthly: 4000, inflation: 2 }); B.store.set("plan:fire", "a"); B.store.set("in:haushalt", { need: 5000, taxEtf: 0 }); B.store.set("plan:haushalt", "b");
-    ok(load("fire").needMonthly === 4000 && load("haushalt").need === 5000 && SH.each("need").map(e => e.x).join() === "4000,5000", "Bedarf 4.000 und 5.000 bleiben beim Update stehen", SH.each("need"));
-    const start0 = SH.withTax("haushalt", B.store.get("in:haushalt")); ok(SH.differs("haushalt", start0).join() === "" && start0.taxEtf === 18.5 && start0.etfTaxNew && !SH.differs("fire", load("fire")).includes("need"), "ohne ETF-Steuer gespeicherter Plan bekommt sie mit Hinweis, der Bedarf bleibt", SH.differs("haushalt", load("haushalt")));
-    ok(SH.withTax("haushalt", { taxEtf: 0, etfTaxSeen: true }).taxEtf === 0 && SH.withTax("haushalt", { taxEtf: 10 }).taxEtf === 10 && !SH.withTax("dca", {}).etfTaxNew && SH.withTax("dca", { etf: 1 }).taxEtf === 18.5, "bewusst eingetragene 0 % und eigene Sätze bleiben");
-    ok(SH.etfTax() === 18.5 && SH.etfTax("AT") === 27.5, "ETF-Steuer für Ausblick und Vergleich");
+    ok(load("fire").needMonthly === 4000 && load("haushalt").need === 5000 && SH.choices("need").map(e => e.x).join() === "4000,5000" && SH.get().open.need && !("need" in SH.values()), "Bedarf 4.000 und 5.000 bleiben beim Update stehen", SH.choices("need"));
+    const start0 = SH.withTax("haushalt", B.store.get("in:haushalt")); ok(SH.differs("haushalt", start0).join() === "" && start0.taxEtf === 18.4625 && start0.etfTaxNew && !SH.differs("fire", load("fire")).includes("need"), "ohne ETF-Steuer gespeicherter Plan bekommt sie mit Hinweis, der Bedarf bleibt", SH.differs("haushalt", load("haushalt")));
+    ok(SH.withTax("haushalt", { taxEtf: 0, etfTaxSeen: true }).taxEtf === 0 && SH.withTax("haushalt", { taxEtf: 10 }).taxEtf === 10 && !SH.withTax("dca", {}).etfTaxNew && SH.withTax("dca", { etf: 1 }).taxEtf === 18.4625, "bewusst eingetragene 0 % und eigene Sätze bleiben");
+    ok(SH.etfTax() === 18.4625 && SH.etfTax("AT") === 27.5, "ETF-Steuer für Ausblick und Vergleich");
     B.store.set("in:haushalt", start0); SH.set({ need: 4500 }); ok(load("fire").needMonthly === 4000 && load("haushalt").need === 5000 && SH.differs("fire", load("fire")).join() === "need" && load("entnahme").need === 54000, "gemeinsamer Bedarf: Pläne bleiben und melden sich, Entnahmeplan rechnet pro Jahr", load("entnahme"));
-    B.store.del("plan:haushalt"); ok(load("haushalt").need === 4500 && load("haushalt").taxEtf === 18.5, "ohne Plan gelten die gemeinsamen Werte", load("haushalt"));
+    B.store.del("plan:haushalt"); ok(load("haushalt").need === 4500 && load("haushalt").taxEtf === 18.4625, "ohne Plan gelten die gemeinsamen Werte", load("haushalt"));
     B.store.set("in:entnahme", { need: 1, needBase: "start" }); const en = load("entnahme"); SH.push("entnahme", "need", en); ok(en.need === 1 && SH.values().need === 4500 && !SH.differs("entnahme", en).includes("need"), "Bedarf in späterer Kaufkraft bleibt außen vor", en);
     SH.push("entnahme", "country", { country: "AT", taxRate: 27.5 }); ok(SH.values().etfTax === 27.5, "Land setzt die ETF-Steuer mit");
     B.store.set("plan:haushalt", "b"); SH.setOn(false); ok(!SH.differs("haushalt", load("haushalt")).length && !SH.others().length, "ausgeschaltet: keine Hinweise");
+    // Alles gilt überall: gleiche Werte werden gemeinsam, verschiedene bleiben bis zur Wahl stehen
+    for (const id of ["fire", "haushalt", "entnahme"]) { B.store.del("in:" + id); B.store.del("plan:" + id); } old({});
+    let w = SH.values(); ok(w.taxCountry === "DE" && w.taxRate === 26 && w.etfReturn === 5 && w.model === "cycle" && !("need" in w) && !Object.keys(SH.get().v).length, "nichts eingetragen: überall der Standard", w);
+    old({}); B.store.set("in:fire", { tax: "AT", taxRate: 27.5, etfReturn: 6 }); w = SH.values(); ok(w.taxCountry === "AT" && w.taxRate === 27.5 && w.etfTax === 27.5 && w.etfReturn === 6 && load("entnahme").country === "AT", "einziger Wert gilt für alle", w);
+    old({}); B.store.set("in:entnahme", { country: "DE", taxRate: 26, needBase: "today" }); w = SH.values(); ok(!("taxCountry" in w) && !("taxRate" in w) && load("fire").tax === "AT" && load("entnahme").country === "DE", "verschiedene Länder: keines wird überschrieben", w);
+    SH.set(SH.country("DE")); ok(load("fire").tax === "DE" && load("fire").taxRate === 26 && SH.values().etfTax === 18.4625, "nach der Wahl gilt es überall", load("fire"));
+    B.store.set("vergleich:in", { model: "floor", country: "DE" }); old({ model: "median" }); w = SH.takeV({ model: "floor", country: "DE" }); ok(w.model === "floor" && SH.others().some(x => x.id === "vergleich" && x.keys.join() === "model"), "Vergleich behält ein anderes Kursmodell und meldet es", SH.others());
+    SH.everywhere(); ok(SH.takeV({ model: "floor" }).model === "median" && !SH.others().length && B.store.get("vergleich:in").model === "median", "überall übernehmen gilt auch dort");
+    SH.pushV("country", { country: "AT" }); ok(load("entnahme").country === "AT" && load("fire").taxRate === 27.5, "Land im Vergleich gilt für alle"); B.store.del("vergleich:in");
+    // ETF-Steuer als Steuersatz mit Teilfreistellung
+    const ft = o => { const x = SH.fillTax(o); return [x.taxEtf, x.etfGross, x.etfTf].join(); };
+    ok(ft({ taxEtf: 18.5 }) === "18.4625,26.375,true" && ft({ taxEtf: null, tax: "DE" }) === "18.4625,26.375,true", "Standard: 26,375 % mit Teilfreistellung");
+    ok(ft({ taxEtf: 10 }) === "10,10,false" && ft({ taxEtf: 0 }) === "0,0,false" && ft({ taxEtf: 27.5, tax: "AT", etfTf: true }) === "27.5,27.5,false" && ft({ taxEtf: 18.5, etfTf: false }) === "18.5,18.5,false", "eigene Sätze und andere Länder rechnen wie bisher");
+    const ti = { etfGross: 26.375, etfTf: false, taxEtf: 18.4625 }; ok(SH.etfInput(ti, "etfTf") === "taxEtf" && ti.taxEtf === 26.375, "Häkchen weg: voller Satz", ti);
+    SH.push("dca", "taxEtf", Object.assign(ti, { etf: 1 })); B.calc.dca = { DEFAULTS: { etf: 1, taxEtf: null } }; const td = SH.apply("dca", { etf: 1, taxEtf: 5 }); ok(SH.values().etfTf === false && td.taxEtf === 26.375 && td.etfTf === false, "gilt samt Häkchen für alle", td);
+    SH.set(SH.country("DE")); ok(SH.values().etfTf && SH.values().etfGross === 26.375, "Land setzt beides zurück", SH.values());
     B.calc = D0; if (sa) B.store.set("shared:assumptions", sa); else B.store.del("shared:assumptions");
     for (const id in keep) [["in:", 0], ["plan:", 1]].forEach(([p, i]) => keep[id][i] != null ? B.store.set(p + id, keep[id][i]) : B.store.del(p + id));
   }

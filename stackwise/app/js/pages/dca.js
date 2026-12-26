@@ -14,7 +14,7 @@
     lead: "Jeden Monat einen festen Betrag in Bitcoin und, wenn du magst, parallel in ETFs. Sieh, wie viel du am Ende hättest.",
     help: "<p>Beim Sparplan (Dollar-Cost-Averaging) kaufst du jeden Monat für denselben Betrag. Ist der Kurs niedrig, bekommst du mehr Bitcoin, ist er hoch, weniger. So glättest du den Einstiegskurs.</p>" +
       "<p>Liegt der Start in der Vergangenheit, rechnet der Plan mit echten historischen Kursen (Monatsanfang). Für die Zukunft gilt für alle Käufe eines Jahres der Modellkurs dieses Jahres (1. Januar); der Wert am Ende ist dein Bestand mal Kurs des letzten Planjahres. Ein Startbestand in BTC zählt mit seinem Wert zum Start als Einsatz, ein Einmalbetrag wird im ersten Monat gekauft.</p>" +
-      "<p>Daneben kannst du einen ETF-Sparplan mit eigener Rate laufen lassen. Stackwise zeigt beide einzeln und zusammen. Der ETF wächst mit fester Rendite (Standard 5 % p. a. wie im FIRE-Rechner und Haushaltsplan, monatlich verzinst), auch wenn der Start in der Vergangenheit liegt. Vom ETF geht Steuer auf den Gewinn ab, so als würdest du am Ende verkaufen (Standard 18,5 %). Ein Depot, das du schon hast, zählt dabei mit seinem Wert zum Start als Einsatz. Kosten sind nicht abgezogen, und für Bitcoin gilt keine Steuer (in Deutschland nach einem Jahr Haltedauer steuerfrei).</p>" +
+      "<p>Daneben kannst du einen ETF-Sparplan mit eigener Rate laufen lassen. Stackwise zeigt beide einzeln und zusammen. Der ETF wächst mit fester Rendite (Standard 5 % p. a. wie im FIRE-Rechner und Haushaltsplan, monatlich verzinst), auch wenn der Start in der Vergangenheit liegt. Vom ETF geht Steuer auf den Gewinn ab, so als würdest du am Ende verkaufen (Standard 26,375 % mit 30 % Teilfreistellung, also 18,46 %). Ein Depot, das du schon hast, zählt dabei mit seinem Wert zum Start als Einsatz. Kosten sind nicht abgezogen, und für Bitcoin gilt keine Steuer (in Deutschland nach einem Jahr Haltedauer steuerfrei).</p>" +
       "<p>Zum Vergleich rechnet der Plan dieselben Einzahlungen in einen S&amp;P-500-Fonds mit fester Rendite (Standard 10 % p. a., monatlich verzinst, ohne Kosten). Auch davon geht am Ende die ETF-Steuer auf den Gewinn ab.</p>",
     calc: C,
     defaults: { startYear: BN.model.currentYear() + 1 },
@@ -37,9 +37,8 @@
         { label: "ETF-Sparplan", inSimple: true, open: C.usesEtf(I), sub: function (I) { return C.usesEtf(I) ? F.num(I.etfReturn, 1) + "\u00a0% Rendite" : "nicht mitgerechnet"; }, items: [
           { id: "etfSave", mine: true, label: "Sparrate ETF pro Monat", type: "money", min: 0, max: 1e7, help: "Läuft neben dem Bitcoin-Sparplan, mit gleichem Start und gleicher Dauer. 0 = nur Bitcoin." },
           { id: "etf", mine: true, label: "ETF-Depot zum Start", type: "money", min: 0 },
-          { id: "etfReturn", label: "ETF-Rendite p. a.", type: "pct", dec: 1, min: -10, max: 20 },
-          { id: "taxEtf", label: "Steuer auf ETF-Gewinne", type: "pct", dec: 1, min: 0, max: 60, help: "18,5 % ≈ Abgeltungsteuer in Deutschland nach Teilfreistellung. Gilt auch für den Vergleich mit dem S&P 500." }
-        ] },
+          { id: "etfReturn", label: "ETF-Rendite p. a.", type: "pct", dec: 1, min: -10, max: 20 }
+        ].concat(BN.shared.etfFields(I)) },
         { label: "Vergleich mit dem S&P 500", open: false, sub: function (I) { return I.spOn ? F.num(I.spReturn, 1) + " % p. a." : "aus"; }, items: [
           { id: "spOn", label: "Dieselben Einzahlungen im S&P 500 zeigen", type: "check", help: "Bitcoin und ETFs, die du schon hast, zählen auf beiden Seiten mit ihrem Wert zu Beginn." },
           { id: "spReturn", label: "Rendite S&P 500", type: "pct", dec: 1, min: -20, max: 30, show: function (I) { return I.spOn; }, help: "langjähriger Schnitt rund 10 % p. a. (nominal, Dividenden reinvestiert)" }
@@ -196,7 +195,7 @@
   }
   function chartBoth(r, years, tip) {
     var ui = BN.ui, col = function (k) { return r.rows.map(function (x) { return x[k]; }); };
-    return { label: "Wert vs. Einzahlungen", note: "Die Flächen liegen übereinander, die obere Kante ist beides zusammen. Bitcoin: Bestand am Jahresende × Kurs des Jahres (1. Januar), vergangene Jahre mit echtem Kurs zum Jahresende. ETF: feste Rendite von " + F.num(r.etf.rate, 1) + " % p. a." + (r.etf.tax > 0 ? ", Gewinne nach " + F.num(r.etf.taxRate, 1) + " % Steuer." : "") +
+    return { label: "Wert vs. Einzahlungen", note: "Die Flächen liegen übereinander, die obere Kante ist beides zusammen. Bitcoin: Bestand am Jahresende × Kurs des Jahres (1. Januar), vergangene Jahre mit echtem Kurs zum Jahresende. ETF: feste Rendite von " + F.num(r.etf.rate, 1) + " % p. a." + (r.etf.tax > 0 ? ", Gewinne nach " + BN.shared.show("etfTax", r.etf.taxRate) + " Steuer." : "") +
       (r.sp.on ? " Blau: alle Einzahlungen zusammen im S&P 500" + (r.total.start > 0 ? ", dazu der Wert deiner Startbestände." : ".") : ""), config: {
       type: "line", data: { labels: years, datasets: [
         { label: "ETF", data: col("etf"), borderColor: ui.col("good"), backgroundColor: "rgba(47,158,68,.18)", fill: "origin", pointRadius: 0, borderWidth: 2, tension: 0.2, stack: "v" },

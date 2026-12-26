@@ -499,13 +499,13 @@
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
     function setOutlook(k, v) { if (k === "etfReturn" && BN.shared.on()) BN.shared.set({ etfReturn: v }); D.outlook = Object.assign({}, D.outlook); D.outlook[k] = v; save(); }
-    // Inflation: die gemeinsame aus „Meine Daten“, ein anderer Wert gilt nur im Ausblick
+    // Inflation: die gemeinsame aus „Meine Daten“, eine Änderung gilt für alle Rechner
     function setInflation(v) {
-      D.outlook = Object.assign({}, D.outlook); if (BN.shared.on() && +v === BN.shared.inflation()) delete D.outlook.inflation; else D.outlook.inflation = v; save();
+      D.outlook = Object.assign({}, D.outlook); if (BN.shared.on()) { BN.shared.set({ inflation: +v }); delete D.outlook.inflation; } else D.outlook.inflation = v; save();
     }
     // Eigene Bitcoin-Rendite: dieselbe wie in den Rechnern, solange dort gemeinsame Annahmen gelten
     function ownReturn() {
-      var g = BN.shared.on() ? (BN.shared.get().v || {}).ownReturn : null, x = g != null ? g : (D.outlook || {}).btcReturn;
+      var g = BN.shared.on() ? BN.shared.values().ownReturn : null, x = g != null ? g : (D.outlook || {}).btcReturn;
       return x != null ? +x : BN.model.OWN_DEFAULT;
     }
     function setOwnReturn(v) {
@@ -555,7 +555,7 @@
       if (pots.length) n.push("Für " + pots.map(function (p) { return p.name || "einen Topf"; }).join(", ") + " gelten die Beträge aus „Mein Plan“" + (pots.some(function (p) { return +p.goal > 0; }) ? ", höchstens bis zum Ziel" : "") + "." + (pots.some(function (p) { return AP.loan(p, D.items); }) ? " Sondertilgungen gehen vom Topf dafür ab. Reicht er nicht, kommt der Rest von außerhalb." : ""));
       if (ret.length) n.push("Eine eigene Rendite hast du eingetragen für: " + ret.map(function (x) { return (x.name || "ETF") + " " + F().num(+x.ret, 1) + "\u00a0%"; }).join(", ") + ".");
       n.push((plans && !pots.length ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
-      if (etf && BN.shared.etfTax() > 0) n.push("Bei ETFs sind " + F().num(BN.shared.etfTax(), 1) + "\u00a0% Steuer auf Gewinne ab heute abgezogen, so als würdest du dann verkaufen. Den Satz änderst du unter „Meine Daten“.");
+      if (etf && BN.shared.etfTax() > 0) n.push("Bei ETFs sind " + BN.shared.show("etfTax", BN.shared.etfTax()) + " Steuer auf Gewinne ab heute abgezogen, so als würdest du dann verkaufen. Den Satz änderst du unter „Meine Daten“.");
       n.push("Nicht enthalten sind anderes Sparen" + (D.items.some(function (x) { return x.type === "immobilie" && +x.rent > 0; }) ? ", Mieteinnahmen" : "") + (etf && BN.shared.etfTax() > 0 ? " und Steuern auf andere Verkäufe" : " und Steuern beim Verkauf") + ". Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
       var inf = F().num(o.inflation, 1) + "\u00a0% Inflation im Jahr";
       n.push(o.real ? "Heutige Kaufkraft heißt: Alle Beträge im Ausblick sind um " + inf + " gekürzt, und auch dein Ziel gilt in heutigem Geld. Sparraten und Kreditraten bleiben im Betrag gleich und steigen nicht mit der Inflation." :
