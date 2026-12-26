@@ -1,3 +1,9 @@
+## 1.46.0
+
+- Haushaltsplan: Neue Übersicht „Hält der Plan?“ direkt unter dem Ergebnis. Eine Tabelle zeigt deinen Plan mit allen Kursmodellen, mit 8, 4 und 0 % eigener Bitcoin-Rendite und ganz ohne Bitcoin: bis zu welchem Jahr und Alter das Geld reicht und was am Ende in heutiger Kaufkraft bleibt oder fehlt. Die Zeile, mit der dein Plan gerade rechnet, ist hervorgehoben.
+- Darüber steht, um wie viel Prozent Bitcoin im Jahr mindestens steigen muss, damit das Geld bis zum Schluss reicht.
+- Die Zusammenfassung des Stress-Tests, bisher ganz unten unter „Wie belastbar ist dein Plan?“, steht im Haushaltsplan jetzt in derselben Karte. Die Übersicht ist auch im Bericht enthalten.
+
 ## 1.45.0
 
 - FIRE-Rechner: Gesetzliche Renten zählen jetzt mit, für dich und auf Wunsch für deinen Partner, jeweils ab dem eigenen Rentenalter. Hast du im Haushaltsplan schon Renten eingetragen, übernimmt der FIRE-Rechner sie. Der früheste Ausstieg kann dadurch früher liegen. Mit Partner muss das Geld reichen, bis beide das Planungsalter erreicht haben, wie im Haushaltsplan.
