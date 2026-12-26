@@ -5,6 +5,10 @@
 - Der Schalter wirkt im Sparplan-Rechner, FIRE-Rechner, Entnahmeplan, Haushaltsplan, Altersvorsorge-Vergleich und im Ausblick. „Buy. Borrow. Die.“ verkauft nie und braucht ihn nicht.
 - Gemeinsame Annahmen am Handy: Die Bezeichnung steht jetzt über der Eingabe, und die Felder nutzen die volle Breite.
 
+## 1.43.1
+
+- Rechner: Der Satz mit den Eingabefeldern, der Text beim Ergebnis und die Einleitung nutzen jetzt die ganze Breite der Seite. Bisher brachen sie auf großen Bildschirmen nach etwa zwei Dritteln um. Dasselbe gilt für die übrigen Seiten mit diesem Aufbau, etwa Käufe und Steuerplaner.
+
 ## 1.43.0
 
 - Gemeinsame Annahmen: Alles, was dort steht, gilt jetzt wirklich für alle Rechner. „je Rechner“ gibt es nicht mehr. Steuer-Land und Steuersatz legst du direkt unter „Meine Daten“ fest. Ist nichts eingetragen, gilt überall derselbe Standard.
