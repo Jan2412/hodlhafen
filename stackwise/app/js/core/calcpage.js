@@ -708,7 +708,7 @@
       var shared = Object.keys(SHARED).filter(function (k) { return SHARED[k].ids[cfg.id] && k !== "custom" && BN.shared.counts(k, S.I) && (k !== "fromToday" || todayOn(S.I)) && (RENTE.indexOf(k) < 0 || k in BN.shared.values()); });
       // Werte aus einem geöffneten Plan können abweichen; dann nicht behaupten, sie wären gemeinsam
       var dev = BN.shared.differs(cfg.id, S.I); shared = shared.filter(function (k) { return dev.indexOf(k) < 0; });
-      if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return RENTE.indexOf(k) >= 0 ? "Renten und Krankenversicherung" : SHARED[k].label; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
+      if (shared.length && BN.shared.on()) box.appendChild(h("p", { class: "mut sm shared-note" }, [shared.map(function (k) { return RENTE.indexOf(k) >= 0 ? "Renten samt Krankenversicherung" : SHARED[k].label; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ").replace(/, ([^,]*)$/, " und $1") +
         (shared.length > 1 ? " gelten" : " gilt") + " gemeinsam für alle Rechner. Eine Änderung hier übernehmen auch die anderen." + " ", h("a", { href: "#daten" }, ["Gemeinsame Annahmen"])]));
       // Was schon oben im Satz steht, hier nicht noch einmal zeigen
       var top = sentenceIds(), fields = cfg.fields(S.I).map(function (g) { return Object.assign({}, g, { items: g.items.filter(function (x) { return top.indexOf(x.id) < 0 && !x.box; }).map(function (x) { return x.id === "model" ? Object.assign({}, x, BN.ui.modelField(S.res.endYear, S.I)) : x; }) }); });
