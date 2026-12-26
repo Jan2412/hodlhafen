@@ -212,6 +212,9 @@
     var opt = { model: I.floorOnly ? "floor" : I.model, own: I.ownReturn, fromToday: I.fromToday && !I.floorOnly, custom: I.custom, crashes: I.crashes, override: priceOverride };
     var infl = I.real ? (+I.inflation || 0) / 100 : 0;
     function ret(id) { var r = I.ret && I.ret[id] != null ? +I.ret[id] : PRODUCTS[id].ret; return isFinite(r) ? r : 0; }
+    // Steuer auf ETF-Gewinne, als würde im jeweiligen Jahr alles verkauft
+    var tE = Math.max(0, +I.taxEtf || 0) / 100;
+    function taxed(rows) { return tE > 0 ? rows.map(function (r) { return Object.assign({}, r, { value: r.value - tE * Math.max(0, r.value - r.deposit) }); }) : rows; }
     var btcRows = null;
     function getBtc(r, st) { return btcPath(r, n, opt, cur, st); }
     var out = ids.map(function (id) {
@@ -219,7 +222,7 @@
       if (P.kind === "btc") rows = btcRows = getBtc(rate, start);
       else if (P.kind === "immo") { var im = immoPath(rate, n, start, +I.immoRate, +I.immoGrowth); rows = im.rows; extra = im; }
       else if (P.kind === "mix") {
-        var s = Math.min(100, Math.max(0, +I.mixShare)) / 100, a = getBtc(rate * s, start * s), b = ratePath(rate * (1 - s), n, ret("etf"), null, start * (1 - s));
+        var s = Math.min(100, Math.max(0, +I.mixShare)) / 100, a = getBtc(rate * s, start * s), b = taxed(ratePath(rate * (1 - s), n, ret("etf"), null, start * (1 - s)));
         rows = a.map(function (r, j) { return { k: r.k, deposit: r.deposit + b[j].deposit, bonus: 0, value: r.value + b[j].value, btcPart: r.value, etfPart: b[j].value }; });
         extra.share = s;
       } else {
@@ -228,10 +231,10 @@
         extra.overCap = extra.capDisplay != null && rate * 12 > extra.capDisplay + 1e-9;
         if (P.hardCap && (extra.overCap || start > 0)) {
           // gesetzliche Einzahlungsgrenze: ins Produkt nur bis Höchstbetrag, Überschuss und Startkapital in den ETF (ETF-Rendite)
-          var inRate = Math.min(rate, extra.capDisplay / 12), a2 = ratePath(inRate, n, ret(id), bfn), b2 = ratePath(rate - inRate, n, ret("etf"), null, start);
+          var inRate = Math.min(rate, extra.capDisplay / 12), a2 = ratePath(inRate, n, ret(id), bfn), b2 = taxed(ratePath(rate - inRate, n, ret("etf"), null, start));
           rows = a2.map(function (r, j) { return { k: r.k, deposit: r.deposit + b2[j].deposit, bonus: r.bonus, value: r.value + b2[j].value, productPart: r.value, etfPart: b2[j].value }; });
           extra.excessRate = rate - inRate; extra.inRate = inRate; extra.excessEtf = true;
-        } else rows = ratePath(rate, n, ret(id), bfn, start);
+        } else { rows = ratePath(rate, n, ret(id), bfn, start); if (id === "etf") rows = taxed(rows); }
       }
       rows.forEach(function (r) { r.year = y0 + r.k - 1; r.real = r.value / Math.pow(1 + infl, r.k); r.shown = I.real ? r.real : r.value; });
       var last = rows[rows.length - 1];

@@ -7,7 +7,7 @@
   var DEFAULTS = {
     rate: 500, startMonth: 1, startYear: null, years: 10, startBtc: 0, startAmount: 0, increase: 0,
     goalBtc: 0,                      // Sparziel in BTC (0 = aus)
-    etfSave: 0, etf: 0, etfReturn: 5, // ETF-Sparplan daneben: Rate pro Monat, Depot zum Start, Rendite % p. a. (wie FIRE und Haushaltsplan)
+    etfSave: 0, etf: 0, etfReturn: 5, taxEtf: null, etfTaxSeen: true, // ETF-Sparplan daneben: Rate pro Monat, Depot zum Start, Rendite % p. a. (wie FIRE und Haushaltsplan), Steuer auf Gewinne in % (null = ohne)
     spOn: true, spReturn: 10,        // Vergleich S&P 500 (Rendite % p. a.)
     model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR",
     events: [],          // [{type:'pause'|'rate'|'buy'|'etfRate'|'etfBuy', year, to, amount}]
@@ -42,6 +42,9 @@
     var ev = I.events || [], inc = (+I.increase || 0) / 100;
     var spOn = !!I.spOn, spM = Math.pow(1 + (+I.spReturn || 0) / 100, 1 / 12), sp = 0;
     var etfOn = usesEtf(I), etfM = Math.pow(1 + (+I.etfReturn || 0) / 100, 1 / 12), etfStart = +I.etf || 0, etf = etfStart, etfInv = 0;
+    var tE = (+I.taxEtf || 0) / 100, spDep = 0;
+    // Steuer auf den Gewinn, als würde zu diesem Zeitpunkt alles verkauft; das Depot zum Start zählt mit seinem Wert als Einsatz
+    function net(v, paid) { return v - tE * Math.max(0, v - paid); }
     var goal = +I.goalBtc || 0, goalYear = null;
     var btc = +I.startBtc || 0, invested = 0, bought = 0, rows = [], row = null;
     var startPrice = P(y0, mo0), startValue = btc * startPrice;
@@ -66,9 +69,9 @@
     function closeRow(isEnd) {
       if (!row) return;
       var vp = valuePrice(row.year, isEnd);
-      row.btc = btc; row.invested = invested; row.valuePrice = vp; row.value = btc * vp; row.sp = sp;
+      row.btc = btc; row.invested = invested; row.valuePrice = vp; row.value = btc * vp; row.sp = net(sp, startValue + etfStart + spDep);
       row.avgPrice = row.boughtBtc > 0 ? row.deposit / row.boughtBtc : 0;
-      row.etf = etf * etfM; row.etfInvested = etfInv;   // ein Monat Rendite nach der letzten Einzahlung = Stand am 1. des Folgemonats
+      row.etf = net(etf * etfM, etfInv + etfStart); row.etfTax = etf * etfM - row.etf; row.etfInvested = etfInv;   // ein Monat Rendite nach der letzten Einzahlung = Stand am 1. des Folgemonats
       row.total = row.value + row.etf; row.totalCapital = invested + startValue + etfInv + etfStart;
       row.multiple = row.totalCapital > 0 ? row.total / row.totalCapital : 0;
       if (goal > 0 && goalYear == null && btc >= goal - 1e-12) goalYear = row.year;
@@ -90,14 +93,15 @@
         if (ev[j].type === "etfBuy") { eAmt += +ev[j].amount; row.etfOneOff += +ev[j].amount; }
       }
       if (spOn) sp = t === 0 ? startValue + etfStart : sp * spM;    // S&P: startet mit dem Wert des Startbestands (Bitcoin und ETF); dann je Monat erst Rendite, dann Einzahlung
-      if (amt > 0) { var b = amt / p; btc += b; bought += b; invested += amt; row.deposit += amt; row.boughtBtc += b; if (spOn) sp += amt; }
+      if (amt > 0) { var b = amt / p; btc += b; bought += b; invested += amt; row.deposit += amt; row.boughtBtc += b; if (spOn) { sp += amt; spDep += amt; } }
       if (t > 0) etf *= etfM;                            // wie beim S&P: erst Rendite, dann Einzahlung
-      if (eAmt > 0) { etf += eAmt; etfInv += eAmt; row.etfDeposit += eAmt; if (spOn) sp += eAmt; }
+      if (eAmt > 0) { etf += eAmt; etfInv += eAmt; row.etfDeposit += eAmt; if (spOn) { sp += eAmt; spDep += eAmt; } }
       row.months++;
       if (p < minP) minP = p; if (p > maxP) maxP = p;
     }
     if (spOn) sp *= spM;                                 // letzter Monat bis zum Enddatum
     closeRow(true);
+    if (spOn) sp = rows[rows.length - 1].sp;             // nach Steuer
     var last = rows[rows.length - 1], endPrice = last.valuePrice, valueEnd = btc * endPrice, capital = invested + startValue;
     var etfEnd = last.etf, total = last.total, totalCap = last.totalCapital;
     return {
@@ -109,7 +113,7 @@
       gain: valueEnd - capital, minPrice: minP, maxPrice: maxP,
       goal: goal, goalYear: goalYear,
       sp: spOn ? { on: true, rate: +I.spReturn || 0, value: sp, diff: total - sp } : { on: false },
-      etf: { on: etfOn, rate: +I.etfReturn || 0, start: etfStart, invested: etfInv, capital: etfInv + etfStart, value: etfEnd, gain: etfEnd - etfInv - etfStart },
+      etf: { on: etfOn, rate: +I.etfReturn || 0, start: etfStart, invested: etfInv, capital: etfInv + etfStart, value: etfEnd, tax: last.etfTax, taxRate: tE * 100, gain: etfEnd - etfInv - etfStart },
       total: { invested: invested + etfInv, start: startValue + etfStart, capital: totalCap, value: total, gain: total - totalCap, multiple: totalCap > 0 ? total / totalCap : 0 },
       ok: total > totalCap
     };

@@ -81,7 +81,7 @@
     taxCountry: { label: "Steuer-Land", ids: { fire: "tax", entnahme: "country" } },
     taxRate: { label: "Steuersatz", ids: { fire: "taxRate", entnahme: "taxRate" } },
     etfReturn: { label: "ETF-Rendite", ids: { dca: "etfReturn", fire: "etfReturn", haushalt: "etfReturn" } },
-    etfTax: { label: "ETF-Steuer", ids: { fire: "taxEtf", haushalt: "taxEtf" } },
+    etfTax: { label: "ETF-Steuer", ids: { dca: "taxEtf", fire: "taxEtf", haushalt: "taxEtf" } },
     birthYear: { label: "Geburtsjahr", ids: { fire: "birthYear", haushalt: "birthYear" } },
     planAge: { label: "Planungsalter", ids: { fire: "endAge", haushalt: "planAge" } },
     need: { label: "Bedarf im Monat", ids: { fire: "needMonthly", haushalt: "need", entnahme: "need" }, times: { entnahme: 12 } }   // im Entnahmeplan pro Jahr
@@ -105,7 +105,7 @@
     return true;
   }
   // Übliche ETF-Steuer des Landes, solange im FIRE-Rechner nichts anderes eingetragen ist
-  function etfTax(I) { return Math.round(BN.calc.fire.etfRate(I) * 1e4) / 100; }
+  function etfTax(I) { return Math.round(BN.calc.fire.etfRate(I.tax ? I : { tax: "DE", taxEtf: I.taxEtf }) * 1e4) / 100; }
   function fillTax(I) { if (I.taxEtf === null && BN.calc.fire.etfRate) I.taxEtf = etfTax(I); return I; }
   BN.shared = {
     FIELDS: SHARED,
@@ -192,6 +192,17 @@
         return k === "custom" || k === "fromToday" ? JSON.stringify(I[f] || null) !== JSON.stringify(v[k] || null) : String(I[f]) !== String(v[k]);
       });
     },
+    // ETF-Steuer für Ausblick und Vergleich; country: Land des Vergleichs, weicht es ab, gilt dessen üblicher Satz
+    etfTax: function (country) {
+      var v = this.values(); return country && country !== (v.taxCountry || "DE") ? etfTax({ tax: country, taxRate: 25 }) : +v.etfTax || 0;
+    },
+    /* Bis 1.41 rechneten Haushaltsplan (0 %) und Sparplan-Rechner ohne ETF-Steuer. Solche Eingaben bekommen den gemeinsamen Satz, etfTaxNew
+       zeigt dazu einen Hinweis. etfTaxSeen steht in allen neueren Eingaben, ein später eingetragenes 0 % bleibt also. */
+    withTax: function (calcId, I) {
+      if (calcId !== "haushalt" && calcId !== "dca" || !I || !Object.keys(I).length || I.etfTaxSeen) return I;
+      var t = this.values().etfTax, add = !(+I.taxEtf > 0) && t > 0;
+      return Object.assign({}, I, { etfTaxSeen: true }, add ? { taxEtf: t, etfTaxNew: true } : {});
+    },
     // Inflation für Ausblick und Altersvorsorge-Vergleich. own = dort selbst eingetragener Wert oder null
     inflation: function (own) { return own != null ? +own : this.on() ? +this.values().inflation : 2; },
     // ETF-Rendite für Ausblick und Vergleich, null = nicht festgelegt
@@ -211,7 +222,7 @@
       ["dca", "fire", "haushalt", "entnahme", "bbd"].forEach(function (id) {
         var c = BN.calc && BN.calc[id], I = BN.store.get("in:" + id, null), plan = !!BN.store.get("plan:" + id, null), keys;
         if (!c || !I || !plan && !own[id]) return;
-        I = Object.assign({}, c.DEFAULTS, plan && c.upgrade ? c.upgrade(I) : I);
+        I = Object.assign({}, c.DEFAULTS, me.withTax(id, plan && c.upgrade ? c.upgrade(I) : I));
         if (I.birthYear === null) delete I.birthYear;   // noch aus dem Alter abzuleiten
         fillTax(I);
         keys = me.differs(id, I).filter(function (k) { return plan || k === "inflation"; });
@@ -291,7 +302,7 @@
   };
 
   // Eingaben aus älteren Versionen auf den heutigen Stand bringen
-  function upgrade(cfg, I) { return cfg.calc.upgrade ? cfg.calc.upgrade(I) : I; }
+  function upgrade(cfg, I) { return BN.shared.withTax(cfg.id, cfg.calc.upgrade ? cfg.calc.upgrade(I) : I); }
   // Bis 1.38.0 war statt des Geburtsjahrs das Alter gespeichert, eingetragen im Jahr 2026
   var AGE_YEAR = 2026;
   function withBirth(cfg, I) { return "birthYear" in cfg.calc.DEFAULTS ? BN.model.birth(Object.assign({}, I), AGE_YEAR) : I; }
@@ -347,6 +358,7 @@
         h("div", { class: "hero t-" + (hero.tone || "neutral") }, [
           h("div", { class: "hv" }, [hero.value]), h("div", { class: "hl" }, T(hero.label)), hero.text ? h("p", {}, T(hero.text)) : null
         ]),
+        taxNote(),
         sharedNote(),
         horizonNote(I, res),
         BN.ui.kpis(cfg.kpis(res, I).map(function (k) { return Object.assign({}, k, { label: T(k.label) }); }))
@@ -405,6 +417,14 @@
       if (span <= 15 || I.model === "own") return null;
       return h("p", { class: "note" }, ["Das Kursmodell rechnet " + span + " Jahre voraus, kennt aber erst rund 15 Jahre Bitcoin. Späte Werte sind nur Rechenwerte. ",
         h("button", { class: "lnk", onclick: function () { if (I.fromToday) set("fromToday", false); set("model", "floor"); } }, ["Vorsichtiger rechnen →"])]);
+    }
+
+    // Ältere Eingaben ohne ETF-Steuer: sagen, dass sie jetzt abgezogen wird und wie viel das ausmacht
+    function taxNote() {
+      if (!S.I.etfTaxNew || !counts("etfTax", S.I) || !(+S.I.taxEtf > 0)) return null;
+      var pick = function (r) { return r.total ? r.total.value : r.totals.wealthEnd; }, I = Object.assign({}, S.I, { cur: BN.state.cur }), d = pick(cfg.calc.run(Object.assign({}, I, { taxEtf: 0 }))) - pick(cfg.calc.run(I));
+      return h("p", { class: "note", id: "steuer-neu" }, ["Neu: Hier gehen jetzt " + F().num(+S.I.taxEtf, 1) + "\u00a0% Steuer auf ETF-Gewinne ab, bisher war es keine. " + (d >= 0.5 ? "Am Ende bleiben dadurch " + F().money(d) + " weniger. " : ""),
+        h("button", { class: "lnk", onclick: function () { S.I.etfTaxNew = false; BN.store.set("in:" + cfg.id, S.I); draw(); } }, ["Verstanden"])]);
     }
 
     // Rechnet diese Seite mit anderen Werten als den gemeinsamen, steht es direkt beim Ergebnis

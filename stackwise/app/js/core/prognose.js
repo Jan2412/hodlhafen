@@ -23,7 +23,7 @@
   }
 
   // Jeder Posten als Funktion step(monat, tag) → Wert am Monatsende; die Monate müssen der Reihe nach kommen
-  function stepper(it, today, fx, growth, plan, items) {
+  function stepper(it, today, fx, growth, plan, items, tax) {
     var now = iso(today).slice(0, 7), t = iso(today), v0 = V().value(it, today, fx);
     var A = BN.anlageplan, pot = A && plan ? A.potOf(plan, items, it) : null, pay = pot ? payer(A.loan(pot, items), today) : function () { return 0; };
     // Rate des Topfes, gekürzt auf das, was bis zum Ziel noch fehlt
@@ -51,11 +51,16 @@
     if (it.type !== "etf") return function () { return v0; };
     var v = isFinite(v0) ? v0 : +it.value || 0, last = today.getTime(), g = it.ret != null && it.ret !== "" ? Math.max(0, 1 + +it.ret / 100) : growth;
     var open = A.openNow(it, today);   // die Rate dieses Monats kommt noch, wenn ihr Tag bevorsteht
+    var paid = v, add = function (a) { v += a; paid += a; };   // Einsatz: der heutige Wert und alles, was dazukommt
     return function (m, day) {
       v = v * Math.pow(g, (day.getTime() - last) / YEAR);
-      if (open) v += put(now, v);
-      v += put(m, v); v -= Math.min(v, pay(m));
-      open = false; last = day.getTime(); return v;
+      if (open) add(put(now, v));
+      add(put(m, v));
+      var out = Math.min(v, pay(m));
+      if (out > 0) {   // Verkauf für die Sondertilgung: auch die Steuer auf den Gewinnanteil kommt aus dem ETF
+        var share = Math.max(0, 1 - paid / v), sell = Math.min(v, out / (1 - tax * share)); paid *= 1 - sell / v; v -= sell;
+      }
+      open = false; last = day.getTime(); return v - tax * Math.max(0, v - paid);
     };
   }
 
@@ -72,14 +77,14 @@
     };
   }
 
-  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), btcSave (EUR im Monat), btcReturn (eigene Rendite, % im Jahr), fx }
+  /* o: { btc: Bestand, plan: Daten aus „Mein Plan“ oder null, months, etfReturn (% im Jahr), etfTax (% auf Gewinne ab heute, als würde dann verkauft), btcSave (EUR im Monat), btcReturn (eigene Rendite, % im Jahr), fx }
      → [{ month, by: {konto, etf, …}, base (Nettovermögen ohne Bitcoin), btc: {flat, own, low, mid}, net: {…}, price: {…} }], erster Eintrag = heute */
   function run(data, o, today) {
     today = today || new Date();
     var now = iso(today).slice(0, 7), T = V().TYPES, save = Math.max(0, +o.btcSave || 0), units = {}, out = [];
     var growth = Math.max(0, 1 + (+o.etfReturn || 0) / 100), n = Math.max(0, Math.min(MAX, Math.round(o.months)));
     var items = (data.items || []).filter(function (it) { return T[it.type]; }).map(function (it) {
-      var v = V().value(it, today, o.fx); return { type: it.type, now: isFinite(v) ? v : +it.value || 0, step: stepper(it, today, o.fx, growth, o.plan, data.items) };
+      var v = V().value(it, today, o.fx); return { type: it.type, now: isFinite(v) ? v : +it.value || 0, step: stepper(it, today, o.fx, growth, o.plan, data.items, Math.max(0, +o.etfTax || 0) / 100) };
     });
     CASES.forEach(function (c) { units[c] = +o.btc || 0; });
     for (var k = 0; k <= n; k++) {

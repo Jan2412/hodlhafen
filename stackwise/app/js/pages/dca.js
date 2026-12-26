@@ -14,8 +14,8 @@
     lead: "Jeden Monat einen festen Betrag in Bitcoin und, wenn du magst, parallel in ETFs. Sieh, wie viel du am Ende hättest.",
     help: "<p>Beim Sparplan (Dollar-Cost-Averaging) kaufst du jeden Monat für denselben Betrag. Ist der Kurs niedrig, bekommst du mehr Bitcoin, ist er hoch, weniger. So glättest du den Einstiegskurs.</p>" +
       "<p>Liegt der Start in der Vergangenheit, rechnet der Plan mit echten historischen Kursen (Monatsanfang). Für die Zukunft gilt für alle Käufe eines Jahres der Modellkurs dieses Jahres (1. Januar); der Wert am Ende ist dein Bestand mal Kurs des letzten Planjahres. Ein Startbestand in BTC zählt mit seinem Wert zum Start als Einsatz, ein Einmalbetrag wird im ersten Monat gekauft.</p>" +
-      "<p>Daneben kannst du einen ETF-Sparplan mit eigener Rate laufen lassen. Stackwise zeigt beide einzeln und zusammen. Der ETF wächst mit fester Rendite (Standard 5 % p. a. wie im FIRE-Rechner und Haushaltsplan, monatlich verzinst), auch wenn der Start in der Vergangenheit liegt. Kosten und Steuern sind bei beiden nicht abgezogen.</p>" +
-      "<p>Zum Vergleich rechnet der Plan dieselben Einzahlungen in einen S&amp;P-500-Fonds mit fester Rendite (Standard 10 % p. a., monatlich verzinst, ohne Kosten und Steuern).</p>",
+      "<p>Daneben kannst du einen ETF-Sparplan mit eigener Rate laufen lassen. Stackwise zeigt beide einzeln und zusammen. Der ETF wächst mit fester Rendite (Standard 5 % p. a. wie im FIRE-Rechner und Haushaltsplan, monatlich verzinst), auch wenn der Start in der Vergangenheit liegt. Vom ETF geht Steuer auf den Gewinn ab, so als würdest du am Ende verkaufen (Standard 18,5 %). Ein Depot, das du schon hast, zählt dabei mit seinem Wert zum Start als Einsatz. Kosten sind nicht abgezogen, und für Bitcoin gilt keine Steuer (in Deutschland nach einem Jahr Haltedauer steuerfrei).</p>" +
+      "<p>Zum Vergleich rechnet der Plan dieselben Einzahlungen in einen S&amp;P-500-Fonds mit fester Rendite (Standard 10 % p. a., monatlich verzinst, ohne Kosten). Auch davon geht am Ende die ETF-Steuer auf den Gewinn ab.</p>",
     calc: C,
     defaults: { startYear: BN.model.currentYear() + 1 },
     sentence: function (I) {
@@ -37,7 +37,8 @@
         { label: "ETF-Sparplan", inSimple: true, open: C.usesEtf(I), sub: function (I) { return C.usesEtf(I) ? F.num(I.etfReturn, 1) + "\u00a0% Rendite" : "nicht mitgerechnet"; }, items: [
           { id: "etfSave", mine: true, label: "Sparrate ETF pro Monat", type: "money", min: 0, max: 1e7, help: "Läuft neben dem Bitcoin-Sparplan, mit gleichem Start und gleicher Dauer. 0 = nur Bitcoin." },
           { id: "etf", mine: true, label: "ETF-Depot zum Start", type: "money", min: 0 },
-          { id: "etfReturn", label: "ETF-Rendite p. a.", type: "pct", dec: 1, min: -10, max: 20 }
+          { id: "etfReturn", label: "ETF-Rendite p. a.", type: "pct", dec: 1, min: -10, max: 20 },
+          { id: "taxEtf", label: "Steuer auf ETF-Gewinne", type: "pct", dec: 1, min: 0, max: 60, help: "18,5 % ≈ Abgeltungsteuer in Deutschland nach Teilfreistellung. Gilt auch für den Vergleich mit dem S&P 500." }
         ] },
         { label: "Vergleich mit dem S&P 500", open: false, sub: function (I) { return I.spOn ? F.num(I.spReturn, 1) + " % p. a." : "aus"; }, items: [
           { id: "spOn", label: "Dieselben Einzahlungen im S&P 500 zeigen", type: "check", help: "Bitcoin und ETFs, die du schon hast, zählen auf beiden Seiten mit ihrem Wert zu Beginn." },
@@ -133,7 +134,7 @@
         { id: "value", label: "Wert" + B, fmt: function (x) { return F.money(x.value); } }
       ].concat(on ? [
         { id: "etfDeposit", label: "Eingezahlt ETF", fmt: function (x) { return F.money(x.etfDeposit) + (x.etfOneOff ? " (inkl. Einmalkauf)" : ""); } },
-        { id: "etf", label: "Wert ETF", fmt: function (x) { return F.money(x.etf); } },
+        { id: "etf", label: r.etf.tax > 0 ? "Wert ETF nach Steuer" : "Wert ETF", short: "Wert ETF", fmt: function (x) { return F.money(x.etf); } },
         { id: "total", label: "Zusammen", fmt: function (x) { return F.money(x.total); } },
         BN.wealthColumn(I, r.rows, function (x) { return [[x.value, null], [x.etf, +I.etfReturn || 0]]; }, function (p) { return [[(+I.startBtc || 0) * p, null], [+I.etf || 0, +I.etfReturn || 0]]; }, true)
       ] : [], [
@@ -168,7 +169,7 @@
   });
 
   function spKpi(r) {
-    return r.sp.on ? [{ label: (r.etf.on ? "Plan" : "Bitcoin") + " vs. S&P 500", value: F.money(Math.abs(r.sp.diff)) + (r.sp.diff >= 0 ? " besser" : " schlechter"), sub: "S&P 500 bei " + F.num(r.sp.rate, 1) + " % p. a.: " + F.money(r.sp.value), tone: r.sp.diff >= 0 ? "good" : "bad" }] : [];
+    return r.sp.on ? [{ label: (r.etf.on ? "Plan" : "Bitcoin") + " vs. S&P 500", value: F.money(Math.abs(r.sp.diff)) + (r.sp.diff >= 0 ? " besser" : " schlechter"), sub: "S&P 500 bei " + F.num(r.sp.rate, 1) + " % p. a.: " + F.money(r.sp.value) + (r.etf.taxRate > 0 ? " nach Steuer" : ""), tone: r.sp.diff >= 0 ? "good" : "bad" }] : [];
   }
   function goalKpi(r) {
     return r.goal > 0 ? [{ label: "Sparziel " + F.btc(r.goal), value: r.goalYear ? "erreicht " + r.goalYear : "nicht erreicht", sub: r.goalYear ? "" : "am Ende " + F.btc(r.btc), tone: r.goalYear ? "good" : "warn" }] : [];
@@ -178,7 +179,7 @@
   function heroBoth(r) {
     var t = r.total, e = r.etf;
     var s = "Du zahlst von " + mName(r.startMonth) + " " + r.startYear + " bis " + lastTxt(r) + " insgesamt " + F.money(t.invested) + " ein, davon " + F.money(r.invested) + " in Bitcoin und " + F.money(e.invested) + " in ETFs. Am Ende hast du " +
-      F.btc(r.btc) + (r.endInPast ? " (echter Kurs) im Wert von " : " im Wert von ") + F.money(r.valueEnd) + " und " + F.money(e.value) + " in ETFs" +
+      F.btc(r.btc) + (r.endInPast ? " (echter Kurs) im Wert von " : " im Wert von ") + F.money(r.valueEnd) + " und " + F.money(e.value) + " in ETFs" + (e.tax > 0.5 ? " nach " + F.money(e.tax) + " Steuer" : "") +
       (t.multiple >= 1 ? ", zusammen das " + F.num(t.multiple, 1) + "-Fache deines Einsatzes." : ", zusammen weniger als dein Einsatz.");
     if (r.goal > 0) s += r.goalYear ? " Dein Sparziel von " + F.btc(r.goal) + " erreichst du " + r.goalYear + "." : " Dein Sparziel von " + F.btc(r.goal) + " erreichst du in dieser Zeit nicht.";
     return { value: F.money(t.value), label: "Bitcoin und ETF am Ende (" + lastTxt(r) + ")", tone: t.multiple >= 1.5 ? "good" : t.multiple >= 1 ? "warn" : "bad", text: s };
@@ -188,14 +189,14 @@
     return [
       { label: "Investiert gesamt", value: F.money(t.invested), sub: t.start > 0 ? "plus Startbestand im Wert von " + F.money(t.start) : "Bitcoin " + F.money(r.invested) + ", ETF " + F.money(e.invested) },
       { label: "Bitcoin am Ende", value: F.money(r.valueEnd), sub: F.btc(r.btc) + " · " + plus(r.gain) },
-      { label: "ETF am Ende", value: F.money(e.value), sub: F.num(e.rate, 1) + "\u00a0% p. a. · " + plus(e.gain) },
+      { label: "ETF am Ende", value: F.money(e.value), sub: F.num(e.rate, 1) + "\u00a0% p. a. · " + plus(e.gain) + (e.tax > 0.5 ? " nach Steuer" : "") },
       { label: "Vervielfachung", value: F.num(t.multiple, 2) + "×", sub: plus(t.gain), tone: t.multiple >= 1 ? "good" : "bad" },
       { label: "Durchschnittskaufkurs", value: r.boughtBtc > 0 ? F.money(r.avgPrice) : "–", sub: "Spanne " + F.short(r.minPrice) + " bis " + F.short(r.maxPrice) }
     ].concat(spKpi(r), goalKpi(r));
   }
   function chartBoth(r, years, tip) {
     var ui = BN.ui, col = function (k) { return r.rows.map(function (x) { return x[k]; }); };
-    return { label: "Wert vs. Einzahlungen", note: "Die Flächen liegen übereinander, die obere Kante ist beides zusammen. Bitcoin: Bestand am Jahresende × Kurs des Jahres (1. Januar), vergangene Jahre mit echtem Kurs zum Jahresende. ETF: feste Rendite von " + F.num(r.etf.rate, 1) + " % p. a." +
+    return { label: "Wert vs. Einzahlungen", note: "Die Flächen liegen übereinander, die obere Kante ist beides zusammen. Bitcoin: Bestand am Jahresende × Kurs des Jahres (1. Januar), vergangene Jahre mit echtem Kurs zum Jahresende. ETF: feste Rendite von " + F.num(r.etf.rate, 1) + " % p. a." + (r.etf.tax > 0 ? ", Gewinne nach " + F.num(r.etf.taxRate, 1) + " % Steuer." : "") +
       (r.sp.on ? " Blau: alle Einzahlungen zusammen im S&P 500" + (r.total.start > 0 ? ", dazu der Wert deiner Startbestände." : ".") : ""), config: {
       type: "line", data: { labels: years, datasets: [
         { label: "ETF", data: col("etf"), borderColor: ui.col("good"), backgroundColor: "rgba(47,158,68,.18)", fill: "origin", pointRadius: 0, borderWidth: 2, tension: 0.2, stack: "v" },
