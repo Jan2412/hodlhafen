@@ -1,3 +1,10 @@
+## 1.44.0
+
+- Steuersatz für Bitcoin: Jetzt steht dabei, wofür er gilt. In Deutschland zählt er nur für Bitcoin, die du innerhalb eines Jahres nach dem Kauf verkaufst, und zwar dein persönlicher Einkommensteuersatz. Länger gehaltene bleiben steuerfrei, so rechnete Stackwise schon bisher.
+- Neu unter „Meine Daten“ und in den Rechnern: „Haltefrist 1 Jahr gilt“. Das Häkchen ist gesetzt, an deinen Ergebnissen ändert sich nichts. Ohne Häkchen rechnet Stackwise durch, was der Entwurf für die Zeit ab 2027 bedeuten würde: 26,375 % Steuer auf Gewinne aus neuen Käufen, egal wie lange du sie hältst. Was bis Ende 2026 gekauft ist, bleibt nach einem Jahr steuerfrei. Beschlossen ist das nicht.
+- Der Schalter wirkt im Sparplan-Rechner, FIRE-Rechner, Entnahmeplan, Haushaltsplan, Altersvorsorge-Vergleich und im Ausblick. „Buy. Borrow. Die.“ verkauft nie und braucht ihn nicht.
+- Gemeinsame Annahmen am Handy: Die Bezeichnung steht jetzt über der Eingabe, und die Felder nutzen die volle Breite.
+
 ## 1.43.0
 
 - Gemeinsame Annahmen: Alles, was dort steht, gilt jetzt wirklich für alle Rechner. „je Rechner“ gibt es nicht mehr. Steuer-Land und Steuersatz legst du direkt unter „Meine Daten“ fest. Ist nichts eingetragen, gilt überall derselbe Standard.

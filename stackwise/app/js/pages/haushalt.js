@@ -92,7 +92,8 @@
           { id: "inflation", label: "Inflation p. a.", type: "pct", dec: 1, min: 0, max: 20 },
           { id: "taxIncome", label: "Abzug auf Renten, Miete, Einkommen", type: "pct", dec: 1, min: 0, max: 60, help: "Pauschal für Steuern und Sozialabgaben." }
         ].concat(BN.shared.etfFields(I), [
-          { id: "taxBtc", label: "Steuer auf Bitcoin-Gewinne", type: "pct", dec: 1, min: 0, max: 60, help: "0 % = in Deutschland nach über einem Jahr Haltedauer steuerfrei." }
+          { id: "taxBtc", label: "Steuer auf Bitcoin-Gewinne", type: "pct", dec: 1, min: 0, max: 60, note: I.hold === false && BN.shared.isDE(I) ? "Gilt für alles, was bis Ende 2026 gekauft ist." : null, help: "0 % passt in Deutschland, wenn du beim Verkauf alles länger als ein Jahr hältst. Dieser Rechner prüft das nicht für jeden Kauf einzeln." },
+          BN.shared.holdField()
         ]) }
       ];
     },

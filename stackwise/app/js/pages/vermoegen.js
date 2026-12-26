@@ -494,7 +494,7 @@
       var P = BN.prognose, o = Object.assign({}, P.DEFAULTS, D.outlook), T = new Date(), n = o.years * 12;
       if (!(n > 0) || !(s.gross > 0 || s.debt > 0)) return { o: o, rows: null };
       o.btcReturn = ownReturn(); if (BN.shared.etfReturn() != null) o.etfReturn = BN.shared.etfReturn(); o.inflation = BN.shared.inflation((D.outlook || {}).inflation);
-      var all = P.run(D, { btcReturn: o.btcReturn, btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, etfTax: BN.shared.etfTax(), btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
+      var all = P.run(D, { btcReturn: o.btcReturn, btc: b.btc, months: o.goal > 0 ? P.MAX : n, etfReturn: o.etfReturn, etfTax: BN.shared.etfTax(), hold: BN.shared.hold(), btcSave: o.btcSave, fx: toEur, plan: BN.anlageplan.data() }, T);
       if (o.real) all = P.real(all, o.inflation, T);
       return { o: o, rows: all.slice(0, n + 1), reach: o.goal > 0 ? P.reach(all, o.goal) : null, until: all[all.length - 1].month, span: b.btc > 0 || o.btcSave > 0 };
     }
@@ -556,6 +556,7 @@
       if (ret.length) n.push("Eine eigene Rendite hast du eingetragen für: " + ret.map(function (x) { return (x.name || "ETF") + " " + F().num(+x.ret, 1) + "\u00a0%"; }).join(", ") + ".");
       n.push((plans && !pots.length ? "ETF-Sparpläne laufen mit zurzeit " + eur(plans) + " im Monat weiter, bis zu ihrem Ende. " : "") + "Zinsen, Raten, Sondertilgungen und die Wertänderung deiner Immobilien kommen aus deinen Posten.");
       if (etf && BN.shared.etfTax() > 0) n.push("Bei ETFs sind " + BN.shared.show("etfTax", BN.shared.etfTax()) + " Steuer auf Gewinne ab heute abgezogen, so als würdest du dann verkaufen. Den Satz änderst du unter „Meine Daten“.");
+      if (o.btcSave > 0 && !BN.shared.hold()) n.push("Bitcoin sind ohne Haltefrist gerechnet: Auf Gewinne aus Käufen ab 2027 gehen " + F().num(BN.model.HOLD.rate, 3) + "\u00a0% Steuer ab.");
       n.push("Nicht enthalten sind anderes Sparen" + (D.items.some(function (x) { return x.type === "immobilie" && +x.rent > 0; }) ? ", Mieteinnahmen" : "") + (etf && BN.shared.etfTax() > 0 ? " und Steuern auf andere Verkäufe" : " und Steuern beim Verkauf") + ". Fällt eine Kreditrate weg, zählt das frei werdende Geld nicht als gespart.");
       var inf = F().num(o.inflation, 1) + "\u00a0% Inflation im Jahr";
       n.push(o.real ? "Heutige Kaufkraft heißt: Alle Beträge im Ausblick sind um " + inf + " gekürzt, und auch dein Ziel gilt in heutigem Geld. Sparraten und Kreditraten bleiben im Betrag gleich und steigen nicht mit der Inflation." :

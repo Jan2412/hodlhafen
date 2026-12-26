@@ -176,13 +176,13 @@
   }
   /* Bitcoin wie Sparplan-Rechner: Monatskäufe zum Modellkurs des Jahres (1.1.), im laufenden Jahr zum heutigen Kurs. Die erste Rate kommt im nächsten Monat,
      so zählen nur Monate, die wirklich noch kommen. Planjahr k endet nach 12·k Raten im Jahr cy + k und wird zu dessen Kurs am 1.1. bewertet. */
-  function btcPath(rate, years, opt, cur, start) {
+  function btcPath(rate, years, opt, cur, start, hold) {
     var m = M(), cy = m.currentYear(), mo0 = m.D.today.getUTCMonth() + 1, P = BN.calc.dca.monthPricer(opt, cy, cy + years + 1, m.fx(cur));
-    var btc = start > 0 ? start / P.year(cy) : 0, dep = start || 0, rows = [];
+    var btc = start > 0 ? start / P.year(cy) : 0, dep = start || 0, rows = [], bN = 0, paidN = 0;   // Käufe, für die keine Haltefrist gilt
     for (var k = 1; k <= years; k++) {
-      for (var mo = 0; mo < 12; mo++) { btc += rate / P(cy, mo0 + 12 * (k - 1) + mo); dep += rate; }
-      var px = P.year(cy + k);
-      rows.push({ k: k, deposit: dep, bonus: 0, value: btc * px, btc: btc, price: px });
+      for (var mo = 0; mo < 12; mo++) { var i = mo0 + 12 * (k - 1) + mo, b = rate / P(cy, i); btc += b; dep += rate; if (m.holdTax({ hold: hold }, cy + Math.floor(i / 12))) { bN += b; paidN += rate; } }
+      var px = P.year(cy + k), tax = m.HOLD.rate / 100 * Math.max(0, bN * px - paidN);   // wie beim ETF: als würde dann alles verkauft
+      rows.push({ k: k, deposit: dep, bonus: 0, value: btc * px - tax, tax: tax, btc: btc, price: px });
     }
     return rows;
   }
@@ -216,7 +216,7 @@
     var tE = Math.max(0, +I.taxEtf || 0) / 100;
     function taxed(rows) { return tE > 0 ? rows.map(function (r) { return Object.assign({}, r, { value: r.value - tE * Math.max(0, r.value - r.deposit) }); }) : rows; }
     var btcRows = null;
-    function getBtc(r, st) { return btcPath(r, n, opt, cur, st); }
+    function getBtc(r, st) { return btcPath(r, n, opt, cur, st, I.hold); }
     var out = ids.map(function (id) {
       var P = PRODUCTS[id], rows, extra = {};
       if (P.kind === "btc") rows = btcRows = getBtc(rate, start);

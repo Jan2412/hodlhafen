@@ -81,6 +81,7 @@
     inflation: { label: "Inflation", ids: { fire: "inflation", bbd: "inflation", entnahme: "inflation", haushalt: "inflation" } },
     taxCountry: { label: "Steuer-Land", ids: { fire: "tax", entnahme: "country" } },
     taxRate: { label: "Steuersatz Bitcoin", ids: { fire: "taxRate", entnahme: "taxRate" } },
+    hold: { label: "Haltefrist Bitcoin", ids: { dca: "hold", fire: "hold", entnahme: "hold", haushalt: "hold" } },
     etfReturn: { label: "ETF-Rendite", ids: { dca: "etfReturn", fire: "etfReturn", haushalt: "etfReturn" } },
     etfTax: { label: "ETF-Steuer", ids: { dca: "taxEtf", fire: "taxEtf", haushalt: "taxEtf" } },
     birthYear: { label: "Geburtsjahr", ids: { fire: "birthYear", haushalt: "birthYear" } },
@@ -90,12 +91,12 @@
   // Dieselben Angaben im Altersvorsorge-Vergleich ("vergleich:in"); Inflation und ETF-Rendite regelt die Seite selbst
   var VFIELD = { model: "model", ownReturn: "ownReturn", fromToday: "fromToday", taxCountry: "country" };
   // Standard, solange nichts festgelegt ist. Geburtsjahr, Planungsalter und Bedarf haben keinen, bis dahin gelten die Beispielwerte der Rechner
-  var STD = { model: "cycle", ownReturn: 8, fromToday: false, custom: null, taxCountry: "DE", etfReturn: 5 }, PERSONAL = ["birthYear", "planAge", "need"];
+  var STD = { model: "cycle", ownReturn: 8, fromToday: false, custom: null, taxCountry: "DE", hold: true, etfReturn: 5 }, PERSONAL = ["birthYear", "planAge", "need"];
   function taxOf(c) { var T = BN.calc && BN.calc.fire && BN.calc.fire.TAX; return T && T[c] ? T[c].rate : 26; }
   var busy = false;   // während des Abgleichs
   var SHOW = {
     model: function (x) { return BN.model.label(x); },
-    fromToday: function (x) { return x ? "an" : "aus"; },
+    fromToday: function (x) { return x ? "an" : "aus"; }, hold: function (x) { return x === false ? "entfällt" : "gilt"; },
     custom: function (x) { return x ? "an (Faktor " + F().num(x.factor || 1, 2) + ")" : "aus"; },
     taxCountry: function (x) { var t = BN.calc.fire.TAX[x]; return t ? t.label : x; },
     etfTax: function (x) { return F().num(+x, dec(x, 2)) + "\u00a0%"; }, birthYear: String, planAge: String, need: function (x) { return F().money(x); }
@@ -108,6 +109,7 @@
     if (k === "etfReturn" || k === "etfTax") return +I.etf > 0 || +I.etfSave > 0;
     if (k === "ownReturn") return I.model === "own";
     if (k === "fromToday") return I.model !== "own";
+    if (k === "hold") return BN.shared.isDE(I);
     if (k === "taxRate") return (I.tax || I.country) !== "CH";
     return true;
   }
@@ -131,12 +133,27 @@
     FIELDS: SHARED,
     counts: counts,
     fillTax: fillTax,
+    // Rechnen diese Eingaben mit deutschen Regeln? Ohne eigenes Land gilt das gemeinsame
+    isDE: function (I) { return (I.tax || I.country || this.on() && this.values().taxCountry || "DE") === "DE"; },
+    // Haltefrist für Ausblick und Vergleich
+    hold: function (country) { return !(this.on() && this.isDE({ country: country }) && this.values().hold === false); },
+    holdField: function () {
+      var me = this, R = F().num(BN.model.HOLD.rate, 3) + "\u00a0%";
+      return { id: "hold", label: "Haltefrist 1 Jahr gilt", type: "check", show: function (I) { return me.isDE(I); },
+        note: function (I) { return I.hold === false ? "Käufe ab 2027 kosten beim Verkauf immer " + R + " Steuer auf den Gewinn. Was bis Ende 2026 gekauft ist, bleibt nach einem Jahr steuerfrei." : "Bitcoin, die du länger als ein Jahr hältst, verkaufst du steuerfrei."; },
+        help: "So ist es heute. Nach einem Entwurf des Finanzministeriums soll die Haltefrist für Käufe ab 2027 wegfallen, beschlossen ist das nicht (Stand Dezember 2026). Ohne Häkchen rechnet Stackwise nach diesem Entwurf, ohne Freibeträge. Dein heutiger Bestand gilt als bis Ende 2026 gekauft." };
+    },
+    // Steuersatz für Bitcoin: In Deutschland zählt er nur innerhalb der Haltefrist
+    btcRate: function (I) {
+      return this.isDE(I) ? { label: "Steuersatz für Bitcoin unter 1 Jahr", help: "Gilt nur für Bitcoin, die du innerhalb eines Jahres nach dem Kauf wieder verkaufst. Trag deinen persönlichen Einkommensteuersatz samt Soli ein, 26 % sind nur ein Platzhalter. Die Abgeltungsteuer gilt dafür nicht." } :
+        { label: "Steuersatz auf Bitcoin-Gewinne", help: "Österreich 27,5 %, USA vereinfacht 15 % (langfristig 0/15/20 %)." };
+    },
     // Nach einer Eingabe bei Steuersatz oder Teilfreistellung den wirksamen Satz bilden; id des Feldes, das für alle gilt
     etfInput: function (I, id) { if (id !== "etfGross" && id !== "etfTf") return id; I.taxEtf = r4((+I.etfGross || 0) * (I.etfTf ? TF : 1)); return "taxEtf"; },
     // Die beiden Felder dazu, show(I): nur wenn ETFs vorkommen
     etfFields: function (I, show) {
       var me = this, ok = show || function () { return true; }, eff = function (I) { return "Abgezogen werden " + me.show("etfTax", I.taxEtf) + " vom Gewinn."; };
-      var tf = function (I) { return ok(I) && (I.etfTf || (I.tax || me.on() && me.values().taxCountry || "DE") === "DE"); };
+      var tf = function (I) { return ok(I) && (I.etfTf || me.isDE(I)); };
       return [{ id: "etfGross", label: "Steuersatz auf ETF-Gewinne", type: "pct", dec: dec(I.etfGross || 0, 3), min: 0, max: 60, show: ok, note: function (I) { return tf(I) ? null : eff(I); },
         help: "In Deutschland 26,375 %: 25 % Abgeltungsteuer plus Solidaritätszuschlag, mit Kirchensteuer rund 28 %. Gilt nicht für Bitcoin." },
         { id: "etfTf", label: "Teilfreistellung 30 % (Aktien-ETF)", type: "check", show: tf, note: eff, help: "Bei Aktien-ETFs sind in Deutschland 30 % des Gewinns steuerfrei. Bei Misch- und Anleihen-ETFs ist es weniger oder nichts." }];

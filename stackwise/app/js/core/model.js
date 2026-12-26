@@ -157,7 +157,13 @@
   function spot(cur) { return D.spot[cur || "EUR"]; }
   function fairToday(cur) { return fairUSD(todayDay()) * fx(cur); }
 
+  /* Haltefrist für Bitcoin in Deutschland. I.hold === false rechnet ihren Wegfall nach dem Entwurf von September 2026: Gewinne aus Käufen nach HOLD.until
+     kosten unabhängig von der Haltedauer HOLD.rate, ältere Käufe bleiben nach einem Jahr steuerfrei. → Steuersatz (0 bis 1) für einen Kauf im Jahr y, 0 = alte Regel */
+  var HOLD = { until: 2026, rate: 26.375 };
+  function holdTax(I, y) { return I.hold === false && y > HOLD.until ? HOLD.rate / 100 : 0; }
+
   BN.model = {
+    HOLD: HOLD, holdTax: holdTax,
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay, ages: ages, birth: birth,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
     priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, startWeight: startWeight, todayGap: todayGap, fromTodayOn: fromTodayOn, fromTodayLocked: fromTodayLocked, lowLimit: lowLimit, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,

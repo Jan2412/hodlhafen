@@ -15,7 +15,7 @@
     btc: 1, years: 20, startYear: cy0, need: 40000, model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR",
     inflationOn: true, inflation: 2, realTerms: false,
     needBase: "today",                // Bedarf in Kaufkraft von heute oder ('start') des Startjahrs; ohne Inflation gleich
-    country: "DE", taxRate: 26, freigrenze: 1000,
+    country: "DE", taxRate: 26, hold: true, freigrenze: 1000,
     buyPrice: 0, buyYear: 0,          // optional: Einstandskurs + Kaufjahr des Gesamtbestands (0 = unbekannt)
     atAlt: false,                     // AT: Bestand vor 1.3.2021 gekauft (Altbestand, steuerfrei)
     tranchesOn: false, tranches: [],  // [{btc, kaufjahr, kaufkurs}] – FIFO
@@ -41,18 +41,20 @@
 
   /* Kleinstes Brutto B (in Währung), sodass B − Steuer(B) ≥ N. Verkauf FIFO über die Posten.
      Gewinn G(B) ist stückweise linear (je Posten Steigung a = Gewinnanteil, 0 wenn steuerfrei).
+     newTax(Kaufjahr) = Steuersatz ohne Haltefrist und Freigrenze für neuere Käufe, sonst 0 (BN.model.holdTax).
      Rückgabe: {gross, tax, gain, free (Brutto aus steuerfreien Posten), net, full (Bedarf gedeckt)} */
-  function sellFor(N, lots, P, y, country, t, thr) {
+  function sellFor(N, lots, P, y, country, t, thr, newTax) {
+    var nw = function (lot) { return newTax ? newTax(lot.k) : 0; }, up = function (lot) { return Math.max(0, P - lot.c) / P; };
     var total = 0, i, L = lots.length;
     for (i = 0; i < L; i++) total += lots[i].btc * P;
     var best = null;
     if (N <= 0) best = 0;
     else {
-      var Bs = 0, Gs = 0;
+      var Bs = 0, Gs = 0, Ts = 0;   // Ts = bisher angefallene Steuer auf neuere Käufe
       for (i = 0; i < L && best == null; i++) {
         var lot = lots[i]; if (lot.btc <= 0) continue;
         var v = lot.btc * P, Be = Bs + v;
-        var a = exempt(country, lot, y) ? 0 : (P - lot.c) / P;
+        var s = nw(lot) * up(lot), a = nw(lot) || exempt(country, lot, y) ? 0 : (P - lot.c) / P;
         var cand = Infinity;
         // a) steuerfreier Bereich (Gewinn unter der Grenze): Netto = Brutto
         var lo = Bs, hi = Be, freeAtStart = thr > 0 ? Gs < thr : Gs <= 0;
@@ -60,35 +62,35 @@
           var Bc = Bs + (thr - Gs) / a;     // hier erreicht G die Grenze
           if (a > 0) hi = Math.min(hi, thr > 0 ? Bc - 1e-9 : Bc); else lo = Math.max(lo, Bc + 1e-9);
         } else if (!freeAtStart) hi = -1;
-        var fb = Math.max(lo, N);
+        var fb = Math.max(lo, (N + Ts - s * Bs) / (1 - s));
         if (fb <= hi && fb <= Be + 1e-9) cand = fb;
         // b) besteuerter Bereich: Netto = B − t·(Gs + a(B−Bs))
-        if (t > 0 && t * a < 1) {
-          var Bt = (N + t * (Gs - a * Bs)) / (1 - t * a);
+        if (t > 0 && t * a + s < 1) {
+          var Bt = (N + Ts - s * Bs + t * (Gs - a * Bs)) / (1 - t * a - s);
           if (Bt >= Bs - 1e-7 && Bt <= Be + 1e-7) {
             var Gt = Gs + a * (Bt - Bs);
             if ((thr > 0 ? Gt >= thr - 1e-9 : Gt > 0) && Bt < cand) cand = Bt;
           }
         }
         if (cand < Infinity) best = Math.min(cand, Be);
-        Bs = Be; Gs += a * v;
+        Bs = Be; Gs += a * v; Ts += s * v;
       }
     }
     var full = best != null;
     var B = full ? best : total;
     // Gewinn und steuerfreien Anteil für B exakt bestimmen
-    var rest = B, G = 0, free = 0;
+    var rest = B, G = 0, free = 0, Gn = 0, Tn = 0;
     for (i = 0; i < L && rest > 0; i++) {
       var lt = lots[i]; if (lt.btc <= 0) continue;
       var x = Math.min(rest, lt.btc * P);
-      if (exempt(country, lt, y)) free += x; else G += x * (P - lt.c) / P;
+      if (nw(lt)) { Gn += x * up(lt); Tn += x * up(lt) * nw(lt); } else if (exempt(country, lt, y)) free += x; else G += x * (P - lt.c) / P;
       rest -= x;
     }
-    var tax = taxOf(G, t, thr), net = B - tax;
+    var tax = taxOf(G, t, thr) + Tn, net = B - tax;
     if (full && net < N - 1e-6) { // Rundungsschutz
       full = net >= N - 0.01;
     }
-    return { gross: B, tax: tax, gain: G, free: free, net: net, full: full };
+    return { gross: B, tax: tax, gain: G + Gn, free: free, net: net, full: full };
   }
   // BTC im Wert B FIFO aus den Posten entfernen; Rückgabe verkaufte BTC
   function consume(lots, B, P) {
@@ -112,7 +114,7 @@
       return lots;
     }
     var hasBasis = I.buyPrice > 0 && I.buyYear > 0;
-    if (I.country === "DE") lots.push(hasBasis ? { btc: I.btc, k: I.buyYear, c: I.buyPrice } : { btc: I.btc, k: y0 - 5, c: 0 });
+    if (I.country === "DE") lots.push(hasBasis ? { btc: I.btc, k: I.buyYear, c: I.buyPrice } : { btc: I.btc, k: Math.min(y0 - 5, BN.model.HOLD.until), c: 0 });   // Bestand von heute, auch bei spätem Start
     else lots.push({ btc: I.btc, k: I.buyYear > 0 ? I.buyYear : y0 - 5, c: I.buyPrice > 0 ? I.buyPrice : 0, alt: I.country === "AT" && (I.atAlt || (I.buyYear > 0 && I.buyYear <= 2020)) });
     return lots;
   }
@@ -146,7 +148,7 @@
       var btc = 0; for (k = 0; k < lots.length; k++) btc += lots[k].btc;
       var value = btc * P;
       var wt = I.wealthTax ? Math.max(0, value - (I.wealthTaxFree || 0)) * (I.wealthTaxRate || 0) / 100 : 0;
-      var s = sellFor(need + wt, lots, P, y, I.country, t, thr);
+      var s = sellFor(need + wt, lots, P, y, I.country, t, thr, I.country === "DE" ? function (k) { return m.holdTax(I, k); } : null);
       var sold = consume(lots, s.gross, P);
       // Was übrig bleibt, geht zuerst an die Vermögenssteuer, der Rest an den Lebensbedarf
       var wtPaid = Math.min(wt, s.net), net = (s.full ? need : Math.max(0, s.net - wtPaid)) + fromInflow;

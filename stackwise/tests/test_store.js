@@ -229,6 +229,11 @@ const ids = l => (l || []).map(x => x.id).join();
     const ti = { etfGross: 26.375, etfTf: false, taxEtf: 18.4625 }; ok(SH.etfInput(ti, "etfTf") === "taxEtf" && ti.taxEtf === 26.375, "Häkchen weg: voller Satz", ti);
     SH.push("dca", "taxEtf", Object.assign(ti, { etf: 1 })); B.calc.dca = { DEFAULTS: { etf: 1, taxEtf: null } }; const td = SH.apply("dca", { etf: 1, taxEtf: 5 }); ok(SH.values().etfTf === false && td.taxEtf === 26.375 && td.etfTf === false, "gilt samt Häkchen für alle", td);
     SH.set(SH.country("DE")); ok(SH.values().etfTf && SH.values().etfGross === 26.375, "Land setzt beides zurück", SH.values());
+    // Haltefrist: Standard gilt, ausgeschaltet wirkt sie überall, aber nur mit deutschen Regeln
+    for (const id of ["fire", "haushalt"]) { B.store.del("in:" + id); B.store.del("plan:" + id); B.calc[id].DEFAULTS.hold = true; }
+    ok(SH.values().hold === true && SH.hold() && load("fire").hold === true, "Haltefrist gilt als Standard"); SH.push("fire", "hold", { hold: false, tax: "DE" });
+    ok(!SH.hold() && !SH.hold("DE") && SH.hold("AT") && load("haushalt").hold === false, "Haltefrist aus: gilt für alle, nicht für Österreich");
+    B.store.set("in:fire", { hold: true }); B.store.set("plan:fire", "a"); ok(SH.differs("fire", load("fire")).includes("hold"), "Plan mit Haltefrist wird gemeldet"); SH.set({ hold: true });
     B.calc = D0; if (sa) B.store.set("shared:assumptions", sa); else B.store.del("shared:assumptions");
     for (const id in keep) [["in:", 0], ["plan:", 1]].forEach(([p, i]) => keep[id][i] != null ? B.store.set(p + id, keep[id][i]) : B.store.del(p + id));
   }

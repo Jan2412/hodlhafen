@@ -12,7 +12,7 @@
     partner: false, partnerAge: null, partnerBirthYear: null, partnerBtc: 0, partnerBtcSave: 0, pension2: 0, pensionAge2: 67,   // partnerAge null = so alt wie du; ist ein Geburtsjahr da, ergibt sich das Alter daraus
     retireAge: 58, need: 5000, planAge: 92,
     model: "cycle", ownReturn: 8, fromToday: false, cur: "EUR", inflation: 2,
-    taxIncome: 0, taxEtf: null, etfTaxSeen: true, taxBtc: 0,   // taxEtf null = ohne; die Seite setzt den gemeinsamen Satz ein
+    taxIncome: 0, taxEtf: null, etfTaxSeen: true, taxBtc: 0, hold: true,   // taxEtf null = ohne; die Seite setzt den gemeinsamen Satz ein
     loans: [], loanMode: "run",   // Kredite aus dem Gesamtvermögen in EUR, siehe core/kredit.js
     events: [],         // [{type:'ausgabe'|'einnahme'|'bedarf'|'pause', year, to, amount}]
     custom: null, crashes: null
@@ -55,7 +55,7 @@
     var endYear = cy + Math.max(I.planAge - I.age, partner ? I.planAge - I.partnerAge : 0);
     if (endYear < y0) endYear = y0;
     var retireYear = Math.max(y0, cy + (I.retireAge - I.age));   // mit Partner für beide gemeinsam
-    var btc = I.btc + (partner ? I.partnerBtc || 0 : 0), btcBas = I.btcBasis || 0, etf = I.etf, etfBas = I.etf, oth = I.other, othBas = I.other;
+    var btc = I.btc + (partner ? I.partnerBtc || 0 : 0), btcBas = I.btcBasis || 0, bN = 0, basN = 0, etf = I.etf, etfBas = I.etf, oth = I.other, othBas = I.other;
     var rows = [], tot = { need: 0, income: 0, gap: 0, etf: 0, btc: 0, loan: 0 }, firstGap = null, wealthRetire = null, wealthRetireReal = null;
     // Betrag aus ETF, dann weiteren Anlagen, dann Bitcoin holen
     function pull(row, spend, P) {
@@ -68,9 +68,14 @@
         got += d[1]; rest -= d[1];
       }
       row.fromEtf += got;
-      if (rest > 1e-9) {
+      if (rest > 1e-9) {   // zuerst der ältere Bestand, dann Käufe, für die keine Haltefrist gilt
         var V = btc * P; d = draw(V, btcBas, tB, rest);
         if (d[0] > 0) { var q = d[0] / P; btcBas *= btc > 0 ? 1 - q / btc : 0; btc -= q; row.btcSold += q; }
+        row.fromBtc += d[1]; rest -= d[1];
+      }
+      if (rest > 1e-9 && bN > 0) {
+        d = draw(bN * P, basN, m.HOLD.rate / 100, rest);
+        if (d[0] > 0) { var qn = d[0] / P; basN *= 1 - qn / bN; bN -= qn; row.btcSold += qn; }
         row.fromBtc += d[1]; rest -= d[1];
       }
       row.gap += rest > 0.01 ? rest : 0;
@@ -94,14 +99,14 @@
       }
       if (inflow > 0) { etf += inflow; etfBas += inflow; }
       var row = { year: y, age: a1, age2: partner ? a2 : null, price: P, retired: retired, need: 0, p1: 0, p2: 0, inc2: 0, rent: 0, fromEtf: 0, fromBtc: 0, gap: 0, saveBtc: 0, saveEtf: 0, surplus: 0, btcSold: 0, loan: 0 };
-      row.wealthBefore = btc * P + etf + oth;   // Stand am 1.1.
+      row.wealthBefore = (btc + bN) * P + etf + oth;   // Stand am 1.1.
       var spend = oneOff;   // einmalige Ausgaben auch in der Ansparphase aus den Töpfen
       if (!retired) {
         var n = y === cy ? rest : 12, gE = Math.pow(1 + rE, n / 12), gO = Math.pow(1 + rO, n / 12);
         var f = Math.pow(sInc, i), se = pause ? 0 : n * I.etfSave * f;
         var sb = pause ? 0 : n * f * (I.btcSave + (partner ? I.partnerBtcSave || 0 : 0));
         // Bitcoin: alle Monatsraten des Jahres zum Kurs vom 1.1.; ETF: Jahressparbetrag zum Jahresbeginn, dann Rendite bis Jahresende
-        if (P > 0 && sb > 0) { btc += sb / P; btcBas += sb; }
+        if (P > 0 && sb > 0) { if (m.holdTax(I, y)) { bN += sb / P; basN += sb; } else { btc += sb / P; btcBas += sb; } }
         etf = (etf + se) * gE;
         etfBas += se; oth *= gO;
         row.saveBtc = sb; row.saveEtf = se;
@@ -128,8 +133,8 @@
       if (spend > 0) pull(row, spend, P);
       tot.etf += row.fromEtf; tot.btc += row.fromBtc; tot.gap += row.gap;
       if (row.gap > 0 && firstGap == null) firstGap = y;
-      if (btc < 1e-12) btc = 0; if (etf < 1e-9) etf = 0; if (oth < 1e-9) oth = 0;
-      row.btc = btc; row.btcValue = btc * P; row.etfValue = etf + oth; row.othValue = oth; row.wealth = row.btcValue + row.etfValue;
+      if (btc < 1e-12) btc = 0; if (bN < 1e-12) bN = basN = 0; if (etf < 1e-9) etf = 0; if (oth < 1e-9) oth = 0;
+      row.btc = btc + bN; row.btcValue = row.btc * P; row.etfValue = etf + oth; row.othValue = oth; row.wealth = row.btcValue + row.etfValue;
       row.wealthReal = row.wealth / defl; row.defl = defl;
       if (y === retireYear - 1) { wealthRetire = row.wealth; wealthRetireReal = wealthRetire / defl; }   // Stand am Ende des letzten Sparjahres
       if (y > cy) rows.push(row);

@@ -47,7 +47,7 @@
     function draw() {
       BN.ui.clearCharts();
       el.innerHTML = "";
-      var cur = BN.state.cur, R = A().compare(Object.assign({}, I, { cur: cur, taxEtf: BN.shared.etfTax(I.country) })), n = R.years, P = A().PRODUCTS;
+      var cur = BN.state.cur, R = A().compare(Object.assign({}, I, { cur: cur, taxEtf: BN.shared.etfTax(I.country), hold: BN.shared.hold(I.country) })), n = R.years, P = A().PRODUCTS;
       el.appendChild(h("header", { class: "phead" }, [
         h("div", { class: "crumb" }, ["Rechner / Altersvorsorge-Vergleich"]),
         h("h1", {}, ["Altersvorsorge-Vergleich"]),
@@ -58,7 +58,7 @@
           "<p><b>Höchstbeträge</b>: Bei bAV, Rürup und Altersvorsorgedepot ist der Höchstbetrag ein Förderdeckel – die ganze Rate fließt ins Produkt, gefördert wird nur der Teil bis zum Höchstbetrag. Bei Säule 3a, 401(k) und Roth IRA ist er eine gesetzliche Einzahlungsgrenze – ins Produkt geht nur der Höchstbetrag, der Überschuss wird im ETF angelegt (ausgewiesen als „+ Überschuss im ETF“).</p>" +
           "<p><b>Startkapital</b>: Es fließt zu Beginn in jeden Pfad, damit der Vergleich fair bleibt. Bei der Immobilie ist es das Eigenkapital. Bei Säule 3a, 401(k) und Roth IRA geht es wegen der Einzahlungsgrenze in den ETF.</p>" +
           "<p><b>Immobilie (Eigenkapital-Sicht)</b>: Gekauft wird sofort zu Beginn, auch ohne Eigenkapital. Das Darlehen (" + F().num(I.immoRate, 1) + " % Zins) ist so groß, dass die Monatsrate gleich der Sparrate ist und es bis zum Ende genau getilgt wird; Kaufpreis = Startkapital + Darlehen. Der Wert ist der Objektwert (" + F().num(I.immoGrowth, 1) + " % Wertsteigerung p. a.) minus Restschuld. Vereinfacht: Miete bzw. gesparte Miete deckt Nebenkosten und Instandhaltung, keine Kaufnebenkosten, keine Steuern. Ohne Eigenkapital verlangen Banken oft einen höheren Zins, den kannst du unter „Erweitert“ anpassen.</p>" +
-          "<p>Beim ETF, auch im Mix und beim Überschuss, geht Steuer auf den Gewinn ab, so als würdest du am Ende verkaufen. Den Satz legst du unter „Meine Daten“ fest. Bei allen anderen Wegen sind Steuern nicht berücksichtigt. Bitcoin und Gold sind in Deutschland nach einem Jahr steuerfrei, auf Auszahlungen aus geförderten Produkten fällt dagegen später Steuer an. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
+          "<p>Beim ETF, auch im Mix und beim Überschuss, geht Steuer auf den Gewinn ab, so als würdest du am Ende verkaufen. Den Satz legst du unter „Meine Daten“ fest. Bei allen anderen Wegen sind Steuern nicht berücksichtigt. Bitcoin und Gold sind in Deutschland nach einem Jahr steuerfrei (schaltest du die Haltefrist unter „Meine Daten“ aus, gilt das nur noch für Käufe bis Ende 2026), auf Auszahlungen aus geförderten Produkten fällt dagegen später Steuer an. „Real“ zinst alle Werte mit der Inflation auf heutige Kaufkraft ab.</p>" })])
       ]));
       el.appendChild(inputs(cur, R.endYear));
       if (!R.paths.length) { el.appendChild(h("p", { class: "note" }, ["Wähle mindestens einen Pfad aus."])); return; }
@@ -122,7 +122,8 @@
         if (p.extra.overCap && p.extra.excessEtf) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über der gesetzlichen Grenze von " + F().money(p.extra.capDisplay) + ". Ins Produkt fließen " + F().money(p.extra.inRate) + "/Monat, die übrigen " + F().money(p.extra.excessRate) + "/Monat in den ETF (" + F().num(I.ret.etf != null ? +I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
         else if (p.extra.overCap) notes.push(p.label + ": Deine Jahreseinzahlung (" + F().money(+I.rate * 12) + ") liegt über dem Förderdeckel von " + F().money(p.extra.capDisplay) + ". Alles fließt ins Produkt, gefördert wird aber nur der Teil bis dahin.");
         if (p.hardCap && R.start > 0) notes.push(p.label + ": Das Startkapital von " + F().money(R.start) + " geht wegen der gesetzlichen Einzahlungsgrenze in den ETF.");
-        if (p.id === "etf" && BN.shared.etfTax(I.country) > 0) notes.push(p.label + ": nach " + BN.shared.show("etfTax", BN.shared.etfTax(I.country)) + " Steuer auf den Gewinn. Bei den anderen Wegen ist keine Steuer abgezogen.");
+        if (p.id === "etf" && BN.shared.etfTax(I.country) > 0) notes.push(p.label + ": nach " + BN.shared.show("etfTax", BN.shared.etfTax(I.country)) + " Steuer auf den Gewinn. Bei den anderen Wegen ist keine Steuer abgezogen" + (BN.shared.hold(I.country) ? "." : ", außer bei Bitcoin."));
+        if (p.id === "btc" && !BN.shared.hold(I.country)) notes.push("Bitcoin: ohne Haltefrist gerechnet, auf Gewinne aus Käufen ab 2027 gehen " + F().num(BN.model.HOLD.rate, 3) + "\u00a0% Steuer ab. Das änderst du unter „Meine Daten“.");
         if (p.id === "immo") notes.push("Immobilie: Kauf sofort, Kaufpreis " + F().money(p.extra.price) + ", davon Eigenkapital " + F().money(p.extra.equity0) + " (" + F().pct(p.extra.price > 0 ? 1 - p.extra.ltvActual : 0, 0) + ") und Darlehen " + F().money(p.extra.loan) + ", Rate = Sparrate " + F().money(+I.rate) + "/Monat.");
         if (p.id === "mix") notes.push("Mix: " + Math.round(p.extra.share * 100) + " % des Geldes in Bitcoin, Rest in den ETF (" + F().num(I.ret.etf != null ? I.ret.etf : A().PRODUCTS.etf.ret, 1) + " %).");
       });
