@@ -66,7 +66,7 @@
      custom (optional, Pro): { factor:1, peakAdj:0 (z.B. 0.3), correction:'cycle'|'floor'|'drop', dropPct:70, damping:0 (Exponent-Abzug, z.B. 0.3) }
      crashes (optional): [{year, depth:0.75, recovery:4}] – im Crashjahr Vorjahreskurs × (1 − depth), danach log-linear zurück zum Modellkurs
      override (optional): {jahr: usdPreis}  – harte Vorgabe (Szenarien)
-     fromToday (optional, nicht für 'own'): Start beim heutigen Kurs, der jedes Jahr so stark steigt oder fällt wie die Modellkurve
+     fromToday (optional, wirkt nur mit fromTodayOn): Start beim heutigen Kurs, der jedes Jahr so stark steigt oder fällt wie die Modellkurve
      pure (optional): nur die Modellkurve, ohne echte Kurse und ohne Übergang vom heutigen Kurs (für yearChange) */
   function priceUSD(year, opt) {
     opt = opt || {};
@@ -78,7 +78,7 @@
     var p;
     if (opt.override && opt.override[year] != null) return opt.override[year];
     if (year === cy) p = D.spot.USD;                         // aktuelles Jahr = heutiger Kurs
-    else if (opt.fromToday && !opt.pure && opt.model !== "own") p = curveUSD(year, opt) * todayGap(opt);
+    else if (!opt.pure && fromTodayOn(opt)) p = curveUSD(year, opt) * todayGap(opt);
     else if (opt.model === "median") p = fair;
     else if (opt.model === "floor") p = fair * PL.floor;
     else if (opt.model === "own") p = D.spot.USD * ownFactor(opt.own, jan1(year) - todayDay());
@@ -96,6 +96,12 @@
     if (opt.crashes && opt.crashes.length) p *= crashFactor(year, opt.crashes, p, opt);
     return p;
   }
+  /* „Ab heutigem Kurs rechnen“ gilt für diese Eingaben. Die eigene Rendite rechnet immer so. Beim unteren Band ist der Schalter gesperrt,
+     solange der Kurs selbst sehr niedrig ist: Der Abstand zum Band ist dann klein, und der Plan soll vorsichtig bleiben. */
+  function fromTodayOn(opt) { return !!opt.fromToday && opt.model !== "own" && !fromTodayLocked(opt); }
+  function fromTodayLocked(opt) { return opt.model === "floor" && D.spot.USD <= fairUSD(todayDay()) * lowLimit(); }
+  // Grenze als Anteil am Fair Value: etwas über dem ursprünglichen unteren Band (0,35), damit kleine Schwankungen nicht ständig umschalten
+  function lowLimit() { return Math.max(0.4, PL.floor); }
   // Reine Modellkurve am 1.1. des Jahres, ohne Faktor aus den eigenen Annahmen und ohne Crashs
   function curveUSD(year, opt) { return priceUSD(year, { model: opt.model, custom: opt.custom ? Object.assign({}, opt.custom, { factor: 1 }) : null, pure: true }); }
   // Heutiger Kurs im Verhältnis zur Modellkurve von heute (zwischen den Jahreswerten log-linear verbunden): 1,2 = 20 % darüber
@@ -151,7 +157,7 @@
   BN.model = {
     PL: PL, FLOOR_DEFAULT: FLOOR_DEFAULT, setFloor: setFloor, floorTxt: floorTxt, D: D, setData: setData, fx: fx, spot: spot, currentYear: currentYear, todayDay: todayDay, ages: ages, birth: birth,
     daysSince: daysSince, jan1: jan1, fairUSD: fairUSD, histUSD: histUSD, phase: phase, PHASES: PHASES,
-    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, todayGap: todayGap, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
+    priceUSD: priceUSD, price: price, perYear: perYear, yearChange: yearChange, todayGap: todayGap, fromTodayOn: fromTodayOn, fromTodayLocked: fromTodayLocked, lowLimit: lowLimit, ownFactor: ownFactor, OWN_DEFAULT: OWN_DEFAULT, fair: fair, floorPrice: floorPrice, fairToday: fairToday, series: series,
     crashFactor: crashFactor, floorCrash: floorCrash, nextCorrectionYear: nextCorrectionYear,
     MODELS: [{ id: "cycle", label: "4-Jahres-Zyklus" }, { id: "median", label: "Median (Power Law)" }, { id: "floor", label: "Unteres Band" }, { id: "own", label: "Eigene Rendite" }],
     label: function (id, own) {   // Name des Kursmodells für Texte, bei „Eigene Rendite“ samt Wert

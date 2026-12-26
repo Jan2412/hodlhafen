@@ -1,3 +1,7 @@
+## 1.41.1
+
+- „Ab heutigem Kurs rechnen“: Beim Kursmodell „Unteres Band“ ist der Schalter ausgegraut, solange der Bitcoin-Kurs höchstens 40 % des Fair Value beträgt. Der Kurs ist dann selbst sehr niedrig, und der Plan rechnet vorsichtig mit den Kursen am unteren Band. Der Grund steht unter dem Schalter. War er schon eingeschaltet, wirkt er dort nicht mehr. Bei Median und 4-Jahres-Zyklus ändert sich nichts.
+
 ## 1.41.0
 
 - Alle Rechner mit Kursmodell: Neuer Schalter „Ab heutigem Kurs rechnen“. Der Plan startet dann beim heutigen Kurs, und der Kurs steigt oder fällt jedes Jahr so stark wie im gewählten Kursmodell. Bisher wechselte jeder Plan auf die Kurse des Modells, auch wenn der heutige Kurs darüber oder darunter lag. Der Schalter ist zunächst aus, deine Pläne rechnen also wie bisher.
