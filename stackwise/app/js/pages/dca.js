@@ -118,6 +118,7 @@
         } }
       ];
     },
+    keep: ["value", "total", "btc", "etf", "btcReturn", "deposit", "boughtBtc"],
     columns: function (r, I) {
       var on = r.etf.on, B = on ? " Bitcoin" : "";
       return [

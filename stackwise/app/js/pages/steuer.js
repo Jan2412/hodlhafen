@@ -346,7 +346,7 @@
       return h("div", { class: "row" }, [h("span", { class: "kl" }, ["Steuerjahr"]), BN.ui.tabs(ys.map(function (y) { return { id: y, label: String(y) }; }), function (y) { S.year = y; draw(); }, S.year)]);
     }
     function annexTable(rows, ctx) {
-      return h("div", { class: "scroll" }, [h("table", { class: "data" }, [
+      return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": "6,1,7,5" }, [
         h("thead", {}, [h("tr", {}, ["Kaufdatum", "Verkaufsdatum", "Wallet", "Menge", "Einstand", "Erlös", "Gewinn", "Status", "Haltedauer"].map(function (x) { return h("th", {}, [x]); }))]),
         h("tbody", {}, rows.map(function (r) {
           return h("tr", {}, [h("td", {}, [fmtDate(r.acquired)]), h("td", {}, [fmtDate(r.date) + (r.type === "spend" ? " (Ausgabe)" : "")]), h("td", {}, [ctx.wname(r.wallet)]), h("td", {}, [btcF(r.btc)]),
@@ -387,7 +387,7 @@
       return ty.persons ? h("ul", { class: "st-list" }, ty.persons.map(function (p) { return h("li", {}, [personText(p, ctx, ty.year)]); })) : null;
     }
     function incomeTable(rows, ctx) {
-      return h("div", { class: "scroll" }, [h("table", { class: "data" }, [
+      return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": "3,2" }, [
         h("thead", {}, [h("tr", {}, ["Zufluss", "Wallet", "Menge", "Wert am Tag", "Notiz"].map(function (x) { return h("th", {}, [x]); }))]),
         h("tbody", {}, rows.map(function (r) { return h("tr", {}, [h("td", {}, [fmtDate(r.date)]), h("td", {}, [ctx.wname(r.wallet)]), h("td", {}, [btcF(r.btc)]), h("td", {}, [money(r.value)]), h("td", {}, [r.note || ""])]); }))])]);
     }
@@ -420,7 +420,7 @@
         { id: "left", label: "Restlaufzeit", fmt: function (l) { return l.free ? "–" : l.firstFreeDay ? holdText(l.daysLeft) : "–"; } },
         { id: "hd", label: "Gehalten", fmt: function (l) { return holdText(l.holdDays); }, def: false }
       ];
-      box.appendChild(lots.length ? BN.ui.table("steuer-hold", cols, lots) : h("p", { class: "mut" }, ["Keine offenen Posten."]));
+      box.appendChild(lots.length ? BN.ui.table("steuer-hold", cols, lots, { keep: ["btc", "ff", "gain", "st", "val"] }) : h("p", { class: "mut" }, ["Keine offenen Posten."]));
       main.appendChild(box);
     }
     function secSim(main, ctx) {
@@ -506,7 +506,7 @@
         f.push(num("freigrenze", "Freigrenze pro Jahr", "seit 2024: 1.000 €; für Jahre bis 2023 rechnet Stackwise dann mit 600 €", "money", { max: 1e6 }));
         f.push(h("div", { class: "fld" }, [h("label", {}, ["Veranlagung"]), BN.ui.input({ id: "joint", type: "check", label: "Zusammenveranlagung", text: "gemeinsam mit Ehe- oder Lebenspartner" }, { joint: !!R.joint }, function (k, v) { save({ joint: v }); }), h("small", {}, ["Freigrenze je Person, zusammen bis zu " + money(2 * (+R.freigrenze || 0))])]));
         f.push(num("incomeFreigrenze", "Freigrenze Erträge pro Jahr", "Staking, Zinsen, Mining: 256 €", "money", { max: 1e6 }));
-        f.push(num("lossCarry", "Verlustvortrag aus früheren Jahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
+        f.push(num("lossCarry", "Verlustvortrag aus Vorjahren", "aus deinem letzten Steuerbescheid, gilt vor deiner ersten Buchung", "money", { max: 1e9 }));
         if (L().isJoint(R)) f.push(num("lossCarryB", "Verlustvortrag des Partners", "aus früheren Jahren, zählt nur für eigene Gewinne des Partners", "money", { max: 1e9 }));
         f.push(h("div", { class: "fld" }, [h("label", {}, ["Verlustrücktrag"]), BN.ui.input({ id: "lossBack", type: "check", label: "Verlustrücktrag", text: "Verluste zuerst ins Vorjahr zurücktragen" }, { lossBack: R.lossBack !== false }, function (k, v) { save({ lossBack: v }); }), h("small", {}, ["gesetzlicher Normalfall; abwählen, wenn du darauf verzichtest"])]));
       }

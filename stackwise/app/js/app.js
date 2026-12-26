@@ -331,6 +331,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") openMenu(false); });
     window.addEventListener("hashchange", function () { BN.route(); });
     watchDevices();
+    BN.ui.watchTables();
     BN.server.init(function () {
       applyStored();
       BN.route(true);

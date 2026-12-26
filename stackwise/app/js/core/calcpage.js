@@ -285,7 +285,7 @@
         if (c.note) box.appendChild(h("p", { class: "mut sm" }, T(c.note)));
       } else {
         var tc = cfg.columns(res, I, set), wc = tc.find(function (c) { return c.id === "wealthReturn"; });
-        box.appendChild(BN.ui.table(cfg.id, tc, cfg.rows ? cfg.rows(res) : res.rows, { note: (cfg.tableNote ? cfg.tableNote + " " : "") + BN.returnNote + (wc ? " " + wc.note : ""), rowClass: cfg.rowClass }));
+        box.appendChild(BN.ui.table(cfg.id, tc, cfg.rows ? cfg.rows(res) : res.rows, { note: (cfg.tableNote ? cfg.tableNote + " " : "") + BN.returnNote + (wc ? " " + wc.note : ""), rowClass: cfg.rowClass, keep: cfg.keep }));
       }
       return box;
     }
@@ -309,8 +309,8 @@
       }
       var fd = null; cfg.fields(S.I).forEach(function (g) { g.items.forEach(function (x) { if (x.id === "loanMode") fd = x; }); });
       box.appendChild(BN.ui.input(fd, S.I, set));
-      var table = function (head, rows) {
-        return h("div", { class: "scroll" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, head.map(function (c) { return h("th", {}, [c]); }))]),
+      var table = function (head, rows, keep) {
+        return h("div", { class: "scroll" }, [h("table", { class: "data", "data-keep": keep }, [h("thead", {}, [h("tr", {}, head.map(function (c) { return h("th", {}, [c]); }))]),
           h("tbody", {}, rows.map(function (r) { return h("tr", {}, r.map(function (c) { return h("td", {}, [c]); })); }))])]);
       };
       var k = BN.model.fx(I.cur) / BN.model.fx("EUR"), start = new Date(Date.UTC(X, 0, 15));
@@ -321,17 +321,26 @@
 
       var run = function (mode, floor) { return cfg.calc.run(Object.assign({}, I, { loanMode: mode }, floor ? { model: "floor", custom: null } : {})); };
       var val = function (r) { return r.n == null ? -Infinity : r.n * r.better; };
-      var judge = function (floor) {   // → { label, run, payoff, win }
+      // Unterschied zum anderen Weg, steht unter dem besseren Wert: „€ 74.087 mehr“
+      var gap = function (x, y) {
+        if (x.n == null || y.n == null || x.n === y.n) return null;
+        var d = val(x) > val(y) ? x.n - y.n : y.n - x.n;
+        return x.diff ? x.diff(d) : Math.abs(d) < 0.5 ? null : f.money(Math.abs(d)) + (d > 0 ? " mehr" : " weniger");
+      };
+      var judge = function (floor) {   // → { label, wealth, run, payoff, diff, better, win }
         var a = cfg.loans.rows(run("run", floor)), b = cfg.loans.rows(run("payoff", floor)), i = 0;
         var same = function (x, y) { return x === y || Math.abs(x - y) <= 0.005 * Math.max(Math.abs(x), Math.abs(y)); };
         while (i < a.length - 1 && (a[i].exact ? val(a[i]) === val(b[i]) : same(val(a[i]), val(b[i])))) i++;
         var x = val(a[i]), y = val(b[i]);
-        return { label: a[i].label, run: a[i].fmt(a[i].n), payoff: b[i].fmt(b[i].n), win: !a[i].exact && same(x, y) || x === y ? "" : x > y ? "run" : "payoff" };
+        return { label: a[i].label, run: a[i].fmt(a[i].n), payoff: b[i].fmt(b[i].n), wealth: !!a[i].wealth, diff: gap(a[i], b[i]), better: x > y ? "run" : "payoff", win: !a[i].exact && same(x, y) || x === y ? "" : x > y ? "run" : "payoff" };
       };
       var isFloor = I.model === "own" || I.model === "floor" && !I.custom,   // neben einer eigenen Rendite wäre das untere Band oft der höhere Kurs
          m = judge(false), lo = isFloor ? null : judge(true);
       box.appendChild(h("h3", {}, ["Lohnt sich die Ablösung?"]));
-      box.appendChild(table(["", "Rate weiterzahlen", "Ablösen"], [["Zahlungen ab " + X, f.money(L.pay + L.left), f.money(L.bal)], [m.label + (lo ? ", dein Kursmodell" : ""), m.run, m.payoff]].concat(lo ? [[lo.label + ", Kurs am unteren Band", lo.run, lo.payoff]] : [])));
+      var less = function (d) { return d >= 0.5 ? h("small", {}, [f.money(d) + " weniger"]) : null; }, paid = L.pay + L.left - L.bal;
+      var row = function (j, add) { var c = function (k) { return h("span", {}, [j[k], j.diff && j.better === k ? h("small", {}, [j.diff]) : null]); }; return [j.label + add, c("run"), c("payoff")]; };
+      box.appendChild(table(["", "Rate weiterzahlen", "Ablösen"], [["Zahlungen ab " + X, h("span", {}, [f.money(L.pay + L.left), less(-paid)]), h("span", {}, [f.money(L.bal), less(paid)])], row(m, lo ? ", dein Kursmodell" : "")].concat(lo ? [row(lo, ", Kurs am unteren Band")] : []), "all"));
+      if (m.wealth || lo && lo.wealth) p(["Das Vermögen am Planende (" + res.endYear + ") ist alles, was dann noch da ist, also Bitcoin und Anlagen. Es ist keine Restschuld" + (L.last && L.left <= 0.5 ? ": Zahlst du weiter, " + (L.list.length === 1 ? "ist der Kredit" : "sind die Kredite") + " im " + mon(L.last) + " abbezahlt." : ".")], "mut sm");
       var saves = L.interest > 1 ? "Ablösen spart " + f.money(L.interest) + " Zinsen. " : "", name = { run: "Weiterzahlen", payoff: "Ablösen" };
       p([saves + (!lo || m.win === lo.win ? (m.win ? "Für den Plan ist " + name[m.win] + " besser" + (lo ? ", auch wenn der Kurs nur am unteren Band liegt." : ".") : "Am Ergebnis des Plans ändert sich kaum etwas.") :
         "Es hängt vom Bitcoin-Kurs ab: Mit deinem Kursmodell " + (m.win ? "ist " + name[m.win] + " besser" : "macht es kaum einen Unterschied") + ", am unteren Band " + (lo.win ? "ist " + name[lo.win] + " besser" : "macht es kaum einen Unterschied") + ".")]);
@@ -793,7 +802,7 @@
       if (hk >= 0 && (!kp[0][hk] || !kp[0][hk].better)) hk = -1;
       if (hk >= 0) kp.forEach(function (x, i) { if (x[hk] && x[hk].n != null && (kp[lead][hk].n == null || (x[hk].n - kp[lead][hk].n) * kp[0][hk].better > 0)) lead = i; });
       if (hk >= 0) body.appendChild(h("div", { class: "sc-verdict" }, [h("small", {}, [SC && SC.headline ? SC.headline : "Vorne"]), h("b", { style: "color:" + BN.ui.col(colors[lead]) }, [V[lead].name]), " · " + kp[lead][hk].label + " " + kp[lead][hk].value + (lead ? " statt " + kp[0][hk].value : "")]));
-      body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp" }, [h("thead", {}, [head]), h("tbody", {}, rows)])]));
+      body.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp", "data-keep": "all" }, [h("thead", {}, [head]), h("tbody", {}, rows)])]));
       body.appendChild(h("p", { class: "mut sm" }, ["★ bester Wert der Zeile. Grün besser, rot schlechter als dein Plan (erste Spalte)."]));
       var mode = BN.store.get("cmp:chart", "gap"), years = [];
       res.forEach(function (r) { r.rows.forEach(function (x) { if (years.indexOf(x.year) < 0) years.push(x.year); }); }); years.sort();
@@ -884,7 +893,7 @@
         h("div", { class: "kpi" }, [h("span", { class: "kl" }, ["Mischung · " + Math.round(s * 100) + " % aus Verkauf"]), h("small", {}, [F.btc(mixSellBtc) + " zum Verkaufen, den Rest beleihen. Der Verkaufsteil reicht genau bis zum Ende, für den Rest nimmst du weniger Kredit auf."])])]));
       box.appendChild(h("div", { class: "row" }, [h("span", { class: "kl" }, ["Anteil aus Verkauf"]), BN.ui.tabs([{ id: 0.25, label: "25 %" }, { id: 0.5, label: "50 %" }, { id: 0.75, label: "75 %" }], function (v) { mixShare = v; draw(); }, mixShare)]));
       var tr = function (lab, f, bi) { return h("tr", {}, [h("td", {}, [lab])].concat(col.map(function (c, i) { return h("td", { class: i === bi ? "best" : "" }, [f(c) + (i === bi ? " ★" : "")]); }))); };
-      box.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp" }, [h("thead", {}, [h("tr", {}, [h("th", {}, ["Was zählt"])].concat(col.map(function (c) { return h("th", {}, [c.name]); })))]),
+      box.appendChild(h("div", { class: "scroll" }, [h("table", { class: "data cmp", "data-keep": "all" }, [h("thead", {}, [h("tr", {}, [h("th", {}, ["Was zählt"])].concat(col.map(function (c) { return h("th", {}, [c.name]); })))]),
         h("tbody", {}, [tr("Zum Leben", function (c) { return F.money(c.live) + (c.miss > 0.5 ? " (für Zinsen fehlen " + F.money(c.miss) + ")" : ""); }, -1), tr("Bitcoin " + endY, function (c) { return F.btc(c.btc, 2); }, bBtc), tr("Nettovermögen " + endY, function (c) { return F.money(c.net); }, bN),
           tr("Kosten", function (c) { return F.money(c.cost) + " " + c.costTxt; }, bC),
           h("tr", {}, [h("td", {}, ["Risiko im Crash", h("small", { class: "mut", style: "display:block" }, ["−75 % im ersten Jahr, Erholung in 4 Jahren"])])].concat(risk.map(function (t) { return h("td", {}, [t]); })))])])]));

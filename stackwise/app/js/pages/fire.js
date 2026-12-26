@@ -22,10 +22,10 @@
       "<p>Im Stress-Test und im Monte Carlo bleiben Sparrate und Ausstiegsjahr so, wie sie gefunden wurden; geprüft wird, ob das Geld bis zum Planungsalter reicht. Übernimmst du einen Hebel, wechselt der Plan zu „Frühester Ausstieg“ mit festem Jahr.</p>",
     calc: C,
     loans: { word: "Ausstieg", rows: function (r) {
-      var end = { label: "Am Ende übrig (heutige Kaufkraft)", n: r.endValueReal - (r.input.loanMode === "run" && r.loan ? r.loan.left : 0) / r.endDefl, better: 1, fmt: F.money };
+      var end = { label: "Dein Vermögen am Planende (heutige Kaufkraft)", wealth: true, n: r.endValueReal - (r.input.loanMode === "run" && r.loan ? r.loan.left : 0) / r.endDefl, better: 1, fmt: F.money };
       if (r.mode === "rate") return [{ label: "Benötigte Sparrate", n: r.rateFound ? r.needRate : null, better: -1, fmt: function (v) { return v == null ? "nicht erreichbar" : perMonth(v); } }, end];
-      return (r.auto ? [{ label: "Frühester Ausstieg", n: r.found ? r.exitYear : null, better: -1, exact: true, fmt: function (v) { return v == null ? "keiner" : String(v); } }] : [])
-        .concat([{ label: "Geld reicht bis", n: r.ok ? r.endYear : r.brokeYear - 1, better: 1, exact: true, fmt: function (v) { return v < r.exitYear ? "reicht nicht" : String(v); } }, end]);
+      return (r.auto ? [{ label: "Frühester Ausstieg", n: r.found ? r.exitYear : null, better: -1, exact: true, diff: function (d) { return Math.abs(d) + (Math.abs(d) === 1 ? " Jahr " : " Jahre ") + (d > 0 ? "später" : "früher"); }, fmt: function (v) { return v == null ? "keiner" : String(v); } }] : [])
+        .concat([{ label: "Geld reicht bis", n: r.ok ? r.endYear : r.brokeYear - 1, better: 1, exact: true, diff: function (d) { return Math.abs(d) + (Math.abs(d) === 1 ? " Jahr " : " Jahre ") + (d > 0 ? "länger" : "kürzer"); }, fmt: function (v) { return v < r.exitYear ? "reicht nicht" : String(v); } }, end]);
     } },
     onInput: function (I, id) {
       if (id === "tax") I.taxRate = C.TAX[I.tax].rate;
@@ -200,6 +200,7 @@
       ];
     },
     rowClass: function (x) { return x.short > 0 ? "c-bad" : ""; },
+    keep: ["value", "btc", "net", "short", "etfValue", "wealthReturn", "btcReturn", "saved", "price", "tax", "gross"],
     columns: function (r, I) {
       return [
         { id: "year", label: "Jahr", fmt: function (x) { return x.year + (x.year === r.exitYear ? " · Ausstieg" : I.model === "cycle" ? " · " + x.phase : ""); } },

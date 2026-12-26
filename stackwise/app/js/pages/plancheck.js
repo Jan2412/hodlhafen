@@ -268,7 +268,7 @@
         { id: "ok", label: "Rate eingehalten", fmt: function (r) { var s = sp[r.month]; return s ? h("span", { class: s.ok ? "pc-ok" : "pc-no" }, [s.ok ? "ja" : "nein"]) : "–"; } }
       ];
       var d = h("details", { class: "card" }, [h("summary", { style: "cursor:pointer" }, [h("b", {}, ["Monat für Monat"]), h("span", { class: "mut" }, [" " + rows.length + " Monate"])])]);
-      d.appendChild(BN.ui.table("plancheck", cols, rows));
+      d.appendChild(BN.ui.table("plancheck", cols, rows, { keep: ["ist", "d", "soll", "ok"] }));
       return d;
     }
 

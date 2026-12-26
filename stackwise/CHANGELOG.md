@@ -1,3 +1,10 @@
+## 1.40.0
+
+- Alle Tabellen passen jetzt ohne seitliches Scrollen auf den Bildschirm. Reicht der Platz nicht, stehen die wichtigsten Spalten da, und ein Tippen auf die Zeile zeigt die übrigen Werte. Spalten, die du unter „Spalten“ selbst einblendest, bleiben zuerst stehen.
+- Im gedruckten Bericht stehen weiterhin alle Spalten, in kleinerer Schrift, damit rechts nichts abgeschnitten wird.
+- Haushaltsplan und FIRE-Rechner, Kredite: „Am Ende übrig“ heißt jetzt „Dein Vermögen am Planende“ (mit Partner „Euer“). Unter dem besseren Wert steht, wie groß der Unterschied zwischen Weiterzahlen und Ablösen ist, und ein Satz erklärt, dass es nicht um die Restschuld geht.
+- Eingabefelder nebeneinander sitzen in allen Formularen auf einer Linie, auch wenn eine Beschriftung zwei Zeilen braucht. Einige lange Beschriftungen sind kürzer, etwa „Max. Sondertilgung/Jahr“ beim Kredit.
+
 ## 1.39.1
 
 - ETF-Steuer: Liefert die Kursquelle einmal keine früheren Kurse, versucht Stackwise es beim nächsten Öffnen wieder. Bisher galt der leere Verlauf für den ganzen Monat, und der Kurs vom Jahresanfang fehlte so lange. Eine leere Antwort löscht auch keine Kurse mehr, die schon da sind.

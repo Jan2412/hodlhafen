@@ -141,7 +141,7 @@
       rows.push(h("tr", {}, [h("td", {}, [I().DEFS[id].label + (id === "miner" ? " (Verhältnis)" : "")])].concat([0, 1, 2, 3, 4].map(function (i) { return h("td", { class: p === 5 - i ? "hit" : "" }, [cmp(id, i)]); }))
         .concat([h("td", {}, [t ? fmtVal(id, t.v[id]) : ""])])));
     });
-    return h("div", { class: "scroll" }, [h("table", { class: "data in-tbl" }, [
+    return h("div", { class: "scroll" }, [h("table", { class: "data in-tbl", "data-keep": "6" }, [
       h("thead", {}, [h("tr", {}, ["Indikator", "5 Kaufzone", "4 Günstig", "3 Neutral", "2 Teuer", "1 Überhitzt", "Heute"].map(function (x) { return h("th", {}, [x]); }))]),
       h("tbody", {}, rows)])]);
   }

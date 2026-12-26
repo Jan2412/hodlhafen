@@ -37,9 +37,9 @@
     },
     loans: { word: "Ruhestand", rows: function (r) {
       return [
-        { label: "Geld reicht bis", n: r.ok ? r.endYear : r.reachYear, better: 1, exact: true, fmt: function (v) { return v < r.retireYear ? "reicht nicht" : String(v); } },
+        { label: "Geld reicht bis", n: r.ok ? r.endYear : r.reachYear, better: 1, exact: true, diff: function (d) { return Math.abs(d) + (Math.abs(d) === 1 ? " Jahr " : " Jahre ") + (d > 0 ? "länger" : "kürzer"); }, fmt: function (v) { return v < r.retireYear ? "reicht nicht" : String(v); } },
         { label: "Lücke gesamt", n: r.totals.gap, better: -1, fmt: F.money },
-        { label: "Am Ende übrig (heutige Kaufkraft)", n: r.totals.wealthEndReal - (r.input.loanMode === "run" && r.loan ? r.loan.left : 0) / r.endDefl, better: 1, fmt: F.money }
+        { label: we(r.input) + " Vermögen am Planende (heutige Kaufkraft)", wealth: true, n: r.totals.wealthEndReal - (r.input.loanMode === "run" && r.loan ? r.loan.left : 0) / r.endDefl, better: 1, fmt: F.money }
       ];
     } },
     sentence: function (I) {
@@ -178,6 +178,7 @@
       ];
     },
     rowClass: function (x) { return x.gap > 0 ? "c-bad" : ""; },
+    keep: ["btcValue", "etfValue", "need", "gap", "wealthReturn", "fromBtc", "fromEtf", "p1", "p2", "btcReturn"],
     columns: function (r, I) {
       var parts = function (x) { return [[x.btcValue, null], [x.etfValue - x.othValue, +I.etfReturn || 0], [x.othValue, +I.otherReturn || 0]]; }; parts.note = "Bitcoin, ETF und weitere Anlagen zusammen";
       return [
